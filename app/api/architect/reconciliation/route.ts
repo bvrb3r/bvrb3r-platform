@@ -23,7 +23,12 @@ export async function GET() {
     const {data:stripe,error:stripeError}=await db.rpc("qa_stripe_report");
     if(stripeError || !stripe || !Number.isInteger(stripe.matched) || !Number.isInteger(stripe.exceptions)) return unavailable();
     const stripeStatus=stripe.exceptions>0?"review":stripe.matched>0?"matched":"no_evidence";
-    return NextResponse.json({stripe,stripeStatus,scope:"staging_booking_ledger",bankSettlementVerified:false,days:data},{headers});
+    const {data:refunds,error:refundError}=await db.rpc("qa_refund_report");
+    const checked=Date.parse(refunds?.checked_at);
+    if(refundError || refunds?.summary?.simulationOnly!==true || refunds.summary.policy!=="2.6"
+      || !Number.isInteger(refunds.summary.openReviews) || !Number.isFinite(checked)
+      || Date.now()-checked>26*3600000 || checked>Date.now()+60000) return unavailable();
+    return NextResponse.json({refunds,stripe,stripeStatus,scope:"staging_booking_ledger",bankSettlementVerified:false,days:data},{headers});
   } catch {
     return unavailable();
   }

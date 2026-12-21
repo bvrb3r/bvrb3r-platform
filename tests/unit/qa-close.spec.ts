@@ -31,8 +31,9 @@ it("fails closed on stale or missing reports and labels fresh ledger evidence",a
   }
   rpc.mockImplementation(async (name:string)=>name==="qa_stripe_report"
     ? {data:{matched:0,exceptions:0,issues:[]}}
+    : name==="qa_refund_report" ? {data:{checked_at:new Date().toISOString(),summary:{policy:"2.6",simulationOnly:true,openReviews:1}}}
     : {data:[{checked_at:new Date().toISOString(),status:"no_activity"}]});
   const res=await GET();
   expect(res.headers.get("Cache-Control")).toContain("no-store");
-  expect(await res.json()).toMatchObject({bankSettlementVerified:false,stripeStatus:"no_evidence",days:[{status:"no_activity"}]});
+  expect(await res.json()).toMatchObject({refunds:{summary:{openReviews:1,simulationOnly:true}},bankSettlementVerified:false,stripeStatus:"no_evidence",days:[{status:"no_activity"}]});
 });

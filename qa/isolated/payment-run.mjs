@@ -16,4 +16,4 @@ execFileSync(process.execPath,['node_modules/vitest/vitest.mjs','run','qa/isolat
  ISOLATED_STRIPE_REHEARSAL:'1',NEXT_PUBLIC_AUTH_MODE:'supabase',NEXT_PUBLIC_SUPABASE_URL:env.API_URL,
  NEXT_PUBLIC_SUPABASE_ANON_KEY:env.ANON_KEY,SUPABASE_SERVICE_ROLE_KEY:env.SERVICE_ROLE_KEY}})
 execFileSync('psql',['-h','127.0.0.1','-p','54322','-U','postgres','-d','postgres','-X','-v','ON_ERROR_STOP=1'],
- {env:{PGPASSWORD:'postgres'},input:['stripe-inbox.sql','stripe-probes.sql','stripe-checks.sql'].map(f=>fs.readFileSync(new URL(f,import.meta.url),'utf8')).join('\n')})
+ {env:{PGPASSWORD:'postgres'},input:['stripe-inbox.sql','stripe-probes.sql','stripe-checks.sql','refund-policy.sql','refund-controls.sql','refund-tests.sql'].map(f=>fs.readFileSync(new URL(f,import.meta.url),'utf8')).join('\n')})
