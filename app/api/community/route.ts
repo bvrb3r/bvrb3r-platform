@@ -1,9 +1,10 @@
+import {scopeFor} from "@/lib/community/model";
 import {getCurrentUserFromServer} from "@/lib/auth/session";
 import {isRoleAllowed} from "@/lib/auth/roles";
 import {community} from "@/lib/community/server";
 import {z} from "zod";
 const schema=z.object({
- op:z.enum(["post","story","apply","follow","unfollow","block","unblock","mute","unmute","save","unsave","like","unlike","reply","report","delete"]),
+ op:z.enum(["read","message","seen","clear_alerts","remove_reply","bio","inbox","post","story","apply","follow","unfollow","block","unblock","mute","unmute","save","unsave","like","unlike","reply","report","delete"]),
  target:z.string().uuid().nullable(),content:z.string().trim().max(2200)
 });
 export async function POST(req:Request){
@@ -17,6 +18,6 @@ export async function POST(req:Request){
     const {op,target,content}=schema.parse({op:form.get("op"),target:form.get("target"),content:form.get("content")??""});
     if(op==="apply"&&!/^(barber|shop):.{3,500}$/.test(content)) return new Response(null,{status:400});
     const file=form.get("media");
-    return Response.json(await community(user.id,op,target,content,file instanceof File?file:undefined),{headers:{"Cache-Control":"private, no-store"}});
+    return Response.json(await community(user.id,op,target,content,file instanceof File?file:undefined,scopeFor(String(form.get("view")),String(form.get("id")),String(form.get("page")))),{headers:{"Cache-Control":"private, no-store"}});
   } catch {return Response.json({error:"Could not save. Check the details or reload and retry."},{status:400});}
 }

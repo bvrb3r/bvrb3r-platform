@@ -36,3 +36,8 @@
 .shell nav a:nth-child(3) svg{background:var(--ink);color:var(--paper);border-radius:7px}
 .shell [role=status]{position:sticky;top:76px;z-index:2;background:var(--paper);padding:10px}
 @media(prefers-color-scheme:dark){.shell{--paper:#101010;--ink:#fafafa;--line:#333}}
+.shell header a{position:relative}
+.shell header small{position:absolute;right:0;top:0;border-radius:20px;padding:1px 5px;background:#be102d;color:white;font-size:10px}
+.row a[aria-current]{box-shadow:inset 0 -2px currentColor}
+.shell label select{width:auto}
+.shell main article p{overflow-wrap:anywhere}

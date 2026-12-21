@@ -1,7 +1,7 @@
 import "server-only";
 import { createSupabaseAdminClient } from "@/lib/supabase/admin";
 import { isDemoMode } from "@/lib/config/runtime";
-import type { Community } from "./model";
+import { scopeFor,type Scope,type Community } from "./model";
 import sharp from "sharp";
 
 export function isolatedDatabase(){
@@ -11,7 +11,7 @@ export function isolatedDatabase(){
   return db;
 }
 
-export async function community(actor:string, op="read", target:string|null=null, content="", file?:File) {
+export async function community(actor:string, op="read", target:string|null=null, content="", file?:File,scope:Scope=scopeFor("home")) {
   const db=isolatedDatabase();
   const bucket=db.storage.from("client-community");
   let key:string|null=null;
@@ -25,7 +25,7 @@ export async function community(actor:string, op="read", target:string|null=null
     const upload=await bucket.upload(key,bytes,{contentType:video?"video/mp4":"image/webp"});
     if(upload.error) throw upload.error;
   }
-  const {data,error}=await db.rpc("client_community_v1",{a:actor,op,target_id:target,content,media_key:key});
+  const {data,error}=await db.rpc("client_community_v2",{...scope,a:actor,op,target_id:target,content,media_key:key});
   if(error||!data){
     if(key) await bucket.remove([key]);
     throw Error("Community query failed");

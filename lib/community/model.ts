@@ -1,11 +1,29 @@
 export type Badges = {barber:boolean; shop:boolean};
 export type Entry = {
- id:string; author:string; name:string; mine:boolean; badges:Badges; created:string;
+ id:string; city?:string; author:string; name:string; mine:boolean; badges:Badges; created:string;
  body:string; story:boolean; media:string|null; video?:boolean; following:boolean;
- liked:boolean; likes:number; saved:boolean; replies:{name:string;body:string}[]
+ liked:boolean; likes:number; saved:boolean; replies:{id?:string;removable?:boolean;name:string;body:string}[]
 };
 export type Community = {
+ inbox?:"mutual"|"off"; readThrough?:string; unread?:number; contacts?:Contact[]; followers?:Contact[]; person?:Person|null;
+ messages?:{id:string;body:string;created:string;mine:boolean;seen:boolean}[];
  badges:Badges; posts:Entry[]; requests:Partial<Record<keyof Badges,string>>;
- events:{kind:string;created:string;name:string;preview:string}[];
+ events:{id?:string;kind:string;created:string;name:string;preview:string}[];
  hidden:{id:string;kind:string;name:string}[]
 };
+
+export type Contact = {id:string;name:string;unread?:number};
+export type Person = Contact & {
+  mine:boolean;bio:string|null;city:string|null;badges:Badges;
+  barberId:string|null;shops:{name:string;city:string}[];
+  chat:boolean;following:boolean;followsYou:boolean
+};
+export type Scope={surface:string;subject:string|null;page_no:number};
+export function scopeFor(surface:string, subject?:string|null, page?:string|number|null):Scope{
+  const n=Number(page);
+  return {
+    surface:/^(profile|saved|nearby|following|chat|member|post)$/.test(surface)?surface:"home",
+    subject:subject&&/^[a-f0-9]{8}(-[a-f0-9]{4}){3}-[a-f0-9]{12}$/i.test(subject)?subject:null,
+    page_no:Number.isInteger(n)&&n>=0&&n<=10000?n:0
+  };
+}
