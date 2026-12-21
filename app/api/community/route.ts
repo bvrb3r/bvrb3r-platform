@@ -18,6 +18,6 @@ export async function POST(req:Request){
     const {op,target,content}=schema.parse({op:form.get("op"),target:form.get("target"),content:form.get("content")??""});
     if(op==="apply"&&!/^(barber|shop):.{3,500}$/.test(content)) return new Response(null,{status:400});
     const file=form.get("media");
-    return Response.json(await community(user.id,op,target,content,file instanceof File?file:undefined,scopeFor(String(form.get("view")),String(form.get("id")),String(form.get("page")),String(form.get("q")??""))),{headers:{"Cache-Control":"private, no-store"}});
+    return Response.json(await community(user.id,op,target,content,file instanceof File?file:undefined,scopeFor(String(form.get("view")),String(form.get("id")),String(form.get("page")),String(form.get("q")??"")),{square:form.get("crop")==="square",mono:form.get("color")==="mono"}),{headers:{"Cache-Control":"private, no-store"}});
   } catch {return Response.json({error:"Could not save. Check the details or reload and retry."},{status:400});}
 }

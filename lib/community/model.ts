@@ -5,6 +5,7 @@ export type Entry = {
  liked:boolean; likes:number; saved:boolean; replies:{id?:string;removable?:boolean;name:string;body:string}[]
 };
 export type Community = {
+ insights?:Record<7|30,{current:Record<string,number>;previous:Record<string,number>;top:{id:string;caption:string;interactions:number}[]}>;
  draft?:string; topics?:string[]; popular?:{tag:string;total:number}[];
  people?:Contact[]; studio?:Record<string,number>;
  inbox?:"mutual"|"off"; readThrough?:string; unread?:number; contacts?:Contact[]; followers?:Contact[]; person?:Person|null;

@@ -1,4 +1,5 @@
 "use client";
+import {CreatorInsights} from "./creator-insights";
 import {subscribeToSignals} from "./social-signals";
 import {LiveRehearsal} from "./live-rehearsal";
 import {MediaPreview} from "./media-preview";
@@ -177,7 +178,7 @@ export function ClientCommunity({name,initial,view,subject=null,page=0,term=""}:
  {view==="topic"&&<><h1>#{term}</h1><div className={styles.row}>
  <button className={styles.topic} aria-pressed={topics.includes(term)} onClick={()=>act(topics.includes(term)?"leave":"join",undefined,term)}>{topics.includes(term)?"Joined":"Join"}</button>
  <a href={"?view=create&q="+encodeURIComponent(term)}>Post here →</a></div></>}
- {view==="studio"&&<><h1>Creator Studio</h1><LiveRehearsal/><p>Totals for your published posts, excluding your own interactions.</p>
+ {view==="studio"&&<><h1>Creator Studio</h1><CreatorInsights insights={data?.insights}/><LiveRehearsal/><h2>All time</h2><p>Totals for your published posts, excluding your own interactions.</p>
  <div className={styles.stats}>{Object.entries(data?.studio??{}).map(([label,count])=><div key={label}><strong>{count}</strong>{label}</div>)}</div>
  <a className={styles.line} href="?view=create">Create or resume draft →</a></>}
  {view==="member"&&(!person?<p>Profile unavailable.</p>:<>

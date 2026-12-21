@@ -23,7 +23,7 @@ Every row is open until tested end to end on isolated hosting. Use synthetic ide
 |13 Conversations|Trending and comments|Thread navigation and abuse resistance|
 |14 Communities|Public topic memberships|Group permissions, management and moderation|
 |15 Live|Private device rehearsal only|Isolated broadcast, viewer moderation and termination|
-|16 Creator Studio|Aggregate counts|Cross-account isolation and accurate reporting over time|
+|16 Creator Studio|All-time totals, 7-day and 30-day post comparisons, top posts|Cross-account isolation and accurate reporting over time|
 |17 Safety|Reports, blocks and moderator review|Hosted role checks, media removal and appeal workflow|
 |18 Booking|Handoff|Synthetic availability through confirmation and cancellation|
 |19 Commerce|Test checkout|Sandbox order, fulfillment and reversal|
@@ -33,4 +33,4 @@ Every row is open until tested end to end on isolated hosting. Use synthetic ide
 
 ## Regression checks
 
-Run tests/client-community.sql, tests/member-experience.sql, tests/social-first.sql, tests/social-signals.sql and tests/client-store.sql inside rollback-only transactions on isolated staging. Run the client, authentication and onboarding Vitest suites, ESLint on changed sources and TypeScript with tsconfig.typecheck.json. Test User Account alone, Barber, Shop Owner and both approvals. Confirm zero, one, one and two shortcuts respectively. Verify direct dashboard access independently from badge visibility.
+Run tests/creator-insights.sql, tests/client-community.sql, tests/member-experience.sql, tests/social-first.sql, tests/social-signals.sql and tests/client-store.sql inside rollback-only transactions on isolated staging. Run the client, authentication and onboarding Vitest suites, ESLint on changed sources and TypeScript with tsconfig.typecheck.json. Test User Account alone, Barber, Shop Owner and both approvals. Confirm zero, one, one and two shortcuts respectively. Verify direct dashboard access independently from badge visibility.

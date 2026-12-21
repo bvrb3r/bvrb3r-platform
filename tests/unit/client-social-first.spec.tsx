@@ -75,3 +75,13 @@ describe("Feed continuation",()=>{
    await waitFor(()=>expect(screen.queryAllByRole("article")).toHaveLength(0));
  });
 });
+
+it("compares publication periods and links to the creator's top post",()=>{
+ const report={current:{likes:4},previous:{likes:2},top:[{id:"abc",caption:"Fade",interactions:4}]};
+ page("studio",{insights:{7:report,30:{...report,previous:{likes:6},top:[]}}});
+ expect(screen.getByText("+2 vs previous")).toBeVisible();
+ expect(screen.getByText("Fade · 4 interactions")).toHaveAttribute("href","?view=post&id=abc");
+ fireEvent.click(screen.getByText("30 days"));
+ expect(screen.getByText("-2 vs previous")).toBeVisible();
+ expect(screen.queryByText("Fade · 4 interactions")).toBeNull();
+});

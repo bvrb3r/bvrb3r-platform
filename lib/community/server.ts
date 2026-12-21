@@ -2,7 +2,7 @@ import "server-only";
 import { createSupabaseAdminClient } from "@/lib/supabase/admin";
 import { isDemoMode } from "@/lib/config/runtime";
 import { scopeFor,type Scope,type Community } from "./model";
-import sharp from "sharp";
+import {preparePhoto,type PhotoOptions} from "./photo";
 
 export function isolatedDatabase(){
   if (isDemoMode() || process.env.NEXT_PUBLIC_SUPABASE_URL?.replace(/\/$/,"") !== "https://xtgothygxfdiifolfxwa.supabase.co") throw Error("Isolated staging required");
@@ -11,7 +11,7 @@ export function isolatedDatabase(){
   return db;
 }
 
-export async function community(actor:string, op="read", target:string|null=null, content="", file?:File,scope:Scope=scopeFor("home")) {
+export async function community(actor:string, op="read", target:string|null=null, content="", file?:File,scope:Scope=scopeFor("home"),options?:PhotoOptions) {
   const db=isolatedDatabase();
   const bucket=db.storage.from("client-community");
   let key:string|null=null;
@@ -20,7 +20,7 @@ export async function community(actor:string, op="read", target:string|null=null
     const input=Buffer.from(await file.arrayBuffer());
     const video=file.type==="video/mp4";
     if(video && input.toString("ascii",4,8)!=="ftyp") throw Error("Invalid MP4");
-    const bytes=video?input:await sharp(input,{limitInputPixels:32000000}).rotate().resize({width:1600,withoutEnlargement:true}).webp().toBuffer();
+    const bytes=video?input:await preparePhoto(input,options);
     key=actor+"/"+crypto.randomUUID()+(video?".mp4":".webp");
     const upload=await bucket.upload(key,bytes,{contentType:video?"video/mp4":"image/webp"});
     if(upload.error) throw upload.error;
@@ -31,6 +31,10 @@ export async function community(actor:string, op="read", target:string|null=null
     throw Error("Community query failed");
   }
   const result=data as Community;
+  if(scope.surface==="studio"){
+    const stats=await db.rpc("creator_insights_v1",{a:actor});
+    if(!stats.error)result.insights=stats.data;
+  }
   const media=result.posts.filter(p=>p.media);
   if(media.length){
     const signed=await bucket.createSignedUrls(media.map(p=>p.media!),300);
