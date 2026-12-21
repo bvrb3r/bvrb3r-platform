@@ -20,7 +20,10 @@ export async function GET() {
     if (error || !Array.isArray(data) || !data.length) return unavailable();
     const latest=Date.parse(data[0].checked_at);
     if (!Number.isFinite(latest) || Date.now()-latest>26*3600000 || latest>Date.now()+60000) return unavailable();
-    return NextResponse.json({scope:"staging_booking_ledger",bankSettlementVerified:false,days:data},{headers});
+    const {data:stripe,error:stripeError}=await db.rpc("qa_stripe_report");
+    if(stripeError || !stripe || !Number.isInteger(stripe.matched) || !Number.isInteger(stripe.exceptions)) return unavailable();
+    const stripeStatus=stripe.exceptions>0?"review":stripe.matched>0?"matched":"no_evidence";
+    return NextResponse.json({stripe,stripeStatus,scope:"staging_booking_ledger",bankSettlementVerified:false,days:data},{headers});
   } catch {
     return unavailable();
   }
