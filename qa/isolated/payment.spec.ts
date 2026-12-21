@@ -66,10 +66,28 @@ it.skipIf(process.env.ISOLATED_STRIPE_REHEARSAL !== "1")("reconciles a signed bo
   const amount=Number(route.data.barber_payout_amount);
   expect(amount).toBeGreaterThan(0);
   const transferId="tr_qa_"+randomUUID();
-  const destination="acct_qa_fixture";
+  const destination="acct_QAIsolatedFixture";
+  const account=await db.from("connected_accounts").insert({
+    subject_type:"barber",barber_id:appt!.barber_id,provider:"stripe_connect"
+  }).select("id").single();
+  expect(account.error).toBeNull();
+  const binding=await db.rpc("register_connected_account_provider_binding",{
+    p_connected_account_id:account.data!.id,p_provider_account_id:destination,
+    p_provider_environment:"test",p_binding_generation:0
+  });
+  expect(binding.error).toBeNull();
+  const ready=await db.from("connected_accounts").update({
+    onboarding_status:"verified",payout_readiness_status:"ready",legal_readiness_status:"accepted",
+    tax_readiness_status:"verified",charges_enabled:true,payouts_enabled:true
+  }).eq("id",account.data!.id);
+  expect(ready.error).toBeNull();
+  const authorized=await db.from("payment_routing_records").update({
+    payout_readiness_status:"ready",money_routing_status:"ready_for_payout",blocked_reason:null
+  }).eq("id",route.data.id);
+  expect(authorized.error).toBeNull();
   const execution=await db.from("payout_executions").insert({
     payment_id:payment.data!.id,appointment_id:appt!.id,routing_record_id:route.data.id,
-    execution_type:"transfer",target_subject_type:"barber",target_provider_account_id:destination,
+    target_connected_account_id:account.data!.id,execution_type:"transfer",target_subject_type:"barber",target_provider_account_id:destination,
     processor_transfer_id:transferId,idempotency_key:randomUUID(),currency:"usd",amount,net_transfer_amount:amount
   }).select("id").single();
   expect(execution.error).toBeNull();
@@ -84,4 +102,6 @@ it.skipIf(process.env.ISOLATED_STRIPE_REHEARSAL !== "1")("reconciles a signed bo
   }
   const settled=await db.from("payout_executions").select("execution_status,reconciliation_status").eq("payment_id",payment.data!.id);
   expect(settled.data).toEqual([{execution_status:"executed",reconciliation_status:"settled"}]);
+  const result=await db.from("payment_routing_records").select("reconciliation_status,money_routing_status").eq("id",route.data.id).single();
+  expect(result.data).toEqual({reconciliation_status:"settled",money_routing_status:"paid_out"});
 },30000);
