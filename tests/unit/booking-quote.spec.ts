@@ -3,10 +3,10 @@ import { authorizeSandboxBooking, bookingQuote } from "../../lib/fintech/booking
 import { calculatePaymentRouting } from "../../lib/fintech/domain";
 
 it("protects the floor and rejects invalid bookings before capture", () => {
-  expect(bookingQuote(3500, 0)).toMatchObject({fee:295, total:3795, barber:3500, contribution:109});
-  expect(bookingQuote(3500, 700).contribution).toBe(83);
-  expect(authorizeSandboxBooking(3500, 0, {actualCardCost:199}).contribution).toBe(50);
-  expect(() => authorizeSandboxBooking(3500, 0, {actualCardCost:200})).toThrow();
+  expect(bookingQuote(3500, 0)).toMatchObject({fee:317, total:3817, barber:3500, contribution:129});
+  expect(bookingQuote(3500, 700).contribution).toBe(104);
+  expect(authorizeSandboxBooking(3500, 0, {actualCardCost:220}).contribution).toBe(50);
+  expect(() => authorizeSandboxBooking(3500, 0, {actualCardCost:221})).toThrow();
   expect(() => authorizeSandboxBooking(3500, 0, {bookings:1,payouts:1})).toThrow();
   for(const value of [-1, 0.5, NaN, Infinity, 100000000]){
     expect(() => authorizeSandboxBooking(value, 0)).toThrow();
@@ -25,7 +25,7 @@ it("checks 120000 combinations of ticket, tip, processing rate and payout freque
           const tip=Math.round(service*percent/100);
           const q=bookingQuote(service,tip,{cardBps,bookings,payouts});
           total++;
-          const gross=service+tip+155+Math.round(service/25);
+          const gross=service+tip+159+Math.round(service*9/200);
           const available=gross-service-tip-Math.floor((gross*cardBps+5000)/10000)-30
             -Math.ceil((service+tip)/400)-Math.ceil(payouts*25/bookings)
             -Math.ceil(200/bookings)-Math.ceil(gross/200)-15;
@@ -49,4 +49,15 @@ it("checks 120000 combinations of ticket, tip, processing rate and payout freque
     }
   }
   expect(total).toBe(120000);
+});
+
+it("preserves the dollar target across cent prices and whole percent tips in the standard cohort",()=>{
+  let minimum=Infinity;
+  for(let s=1500;s<=10000;s++)for(let t=0;t<=20;t++){
+    const tip=Math.round(s*t/100);
+    const q=authorizeSandboxBooking(s,tip);
+    if(q.barber!==s+tip || q.fee!==159+Math.round(s*9/200))throw Error("invalid quote");
+    minimum=Math.min(minimum,q.contribution);
+  }
+  expect(minimum).toBe(100);
 });

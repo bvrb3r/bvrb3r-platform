@@ -7,7 +7,7 @@ function model(rate: 400 | 450, service: number, tip: number, {
     !payouts || cardBps > 10000 || (actualCardCost !== undefined && !valid(actualCardCost))) {
     throw new Error("Invalid pricing inputs");
   }
-  const fee = Math.floor((service * rate + 5000) / 10000) + 155;
+  const fee = Math.floor((service * rate + 5000) / 10000) + (rate === 450 ? 159 : 155);
   const barber = service + tip;
   const total = barber + fee;
   if (!valid(total)) throw new Error("Checkout exceeds supported range");
@@ -24,12 +24,12 @@ function model(rate: 400 | 450, service: number, tip: number, {
 type Costs = Parameters<typeof model>[3];
 
 export function bookingQuote(service: number, tip: number, costs?: Costs) {
-  return model(400, service, tip, costs);
+  return model(450, service, tip, costs);
 }
 
 // Comparison only. Checkout has no rate switch.
 export function compareBookingFees(service: number, tip: number, costs?: Costs) {
-  return [bookingQuote(service, tip, costs), model(450, service, tip, costs)] as const;
+  return [model(400, service, tip, costs), bookingQuote(service, tip, costs)] as const;
 }
 
 export function authorizeSandboxBooking(...args: Parameters<typeof bookingQuote>) {

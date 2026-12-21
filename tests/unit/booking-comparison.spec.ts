@@ -8,7 +8,7 @@ it("compares identical cohorts without changing approved prices", () => {
     function check(service:number,tip:number,bookings:number,payouts:number,cardBps:number) {
       compareBookingFees(service,tip,{bookings,payouts,cardBps}).forEach((q,index)=>{
         const c=counts[index];
-        if(q.fee!==155+Math.round(service*(index?9:8)/200) || q.barber!==service+tip ||
+        if(q.fee!==(index?159:155)+Math.round(service*(index?9:8)/200) || q.barber!==service+tip ||
           q.total!==q.barber+q.fee || q.allowed!==(q.contribution>=50)) throw Error("bad allocation");
         c.total++;
         if(!q.allowed)c.blocked++;
@@ -35,7 +35,7 @@ it("withholds certification on missing, duplicated or mismatched settlements",()
   const expected=[{payment:"p",quote}];
   const receipt={payment:"p",balanceId:"b",transferId:"t",gross:quote.total,fee:quote.card,net:quote.total-quote.card,
     currency:"usd",transferred:4200,reversed:0,refunded:0,disputed:false};
-  expect(reconcileBatch(expected,[receipt]).reconciled).toBe(83);
+  expect(reconcileBatch(expected,[receipt]).reconciled).toBe(104);
   for(const rows of [[],[receipt,receipt],...[{payment:"wrong"},{currency:"eur"},{transferred:4199},
     {net:0},{reversed:1},{refunded:1},{disputed:true},{fee:quote.card+50,net:receipt.net-50},
     {balanceId:""}].map(change=>[{...receipt,...change}])]){
