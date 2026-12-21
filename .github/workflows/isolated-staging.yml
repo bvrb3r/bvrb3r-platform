@@ -1,0 +1,28 @@
+name: Isolated staging rehearsal
+on:
+  push:
+    branches: [qa/isolated-operational-certification]
+permissions:
+  contents: read
+jobs:
+  staging:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - uses: supabase/setup-cli@v1
+        with:
+          version: 2.75.0
+      - name: Start temporary Supabase and verify synthetic sessions
+        run: |
+          set -eu
+          source_dir="$PWD"
+          cd "$(node qa/isolated/prepare.mjs)"
+          trap 'supabase stop --no-backup' EXIT
+          supabase start -x studio,imgproxy,edge-runtime,logflare,vector,supavisor > /dev/null
+          node "$source_dir/qa/isolated/auth-check.mjs" "$source_dir/supabase/seed.staging-minimal.sql"

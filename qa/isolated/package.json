@@ -1,1 +1,1 @@
-{"name":"bvrb3r-offline-certification","private":true,"type":"module","scripts":{"test":"node verify.mjs"},"dependencies":{"@electric-sql/pglite":"0.6.3"}}
+{"name":"bvrb3r-offline-certification","private":true,"type":"module","scripts":{"test":"node verify.mjs && node replay.mjs"},"dependencies":{"@electric-sql/pglite":"0.6.3","@electric-sql/pglite-postgis":"0.3.3"}}

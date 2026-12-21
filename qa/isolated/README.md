@@ -12,3 +12,11 @@ simulate a complete Supabase instance, concurrent traffic or a card charge.
 
 The files under supabase/recovery describe one-time repairs already applied.
 Do not replay them against a linked project.
+
+The replay uses minimal auth/storage stand-ins, PostGIS and an empty database.
+The staging adapter substitutes a synthetic admin, retains backup table DDL
+without executing a one-time 27-profile repair, aligns enum and reference
+comparisons and supplies missing baseline columns. Never link this temporary
+copy to any existing project or promote its migration history.
+The CI rehearsal runs on a fresh runner, with local Supabase, synthetic Auth
+users and no application secrets. The database disappears after each run.
