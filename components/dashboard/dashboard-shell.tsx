@@ -134,7 +134,7 @@ function getPrimaryActionTitle(role: Role) {
       return "Home, Checkout, Profile, Messages, and More stay focused by job.";
     case "client_user":
     case "client":
-      return "Home keeps booking fast, Search handles discovery, Culture holds the feed shell, Messages keeps conversations close, and More holds account controls.";
+      return "Catch up on Home, explore Discover, share a post or watch Clips.";
     default:
       return "Stay oriented and move on the next action fast.";
   }
@@ -158,7 +158,7 @@ function getBoundaryCopy(role: Role) {
       return "Barber tools stay separated so schedule, payment, profile, messages, and setup stay easy to scan.";
     case "client_user":
     case "client":
-      return "Client mode keeps Home, Search, Culture, Messages, and More separated cleanly so booking, discovery, conversation, receipts, and account controls stay obvious.";
+      return "Open Profile to manage your User Account, activity and professional access.";
     default:
       return "Relevant tools only.";
   }
@@ -228,7 +228,7 @@ function getHeroNavigationCountLabel(role: Role, count: number) {
   }
 
   if (isClientRole(role)) {
-    return `${count} client tabs`;
+    return `${count} social tabs`;
   }
 
   return `${count} launch lanes`;
@@ -338,7 +338,7 @@ function getHeaderActionRole(role: Role) {
 
 function getWorkspaceSubtitle(user: UserAccount, roleLabel: string) {
   if (isClientRole(user.role)) {
-    return "Search, book, and manage visits";
+    return "User Account";
   }
 
   if (isShopOwnerRole(user.role)) {

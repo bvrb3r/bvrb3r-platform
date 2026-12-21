@@ -10,7 +10,7 @@ describe("dashboard shell identity and navigation", () => {
     ["wave@bvrb3r.demo", "Barber manager workspace", ["Dashboard", "Schedule", "Team", "Queue", "Profile"]],
     ["blaze@bvrb3r.demo", "Professional account", ["Home", "Checkout", "Profile", "Messages", "More"]],
     ["lux@bvrb3r.demo", "Professional account", ["Home", "Checkout", "Profile", "Messages", "More"]],
-    ["client@bvrb3r.demo", "Search, book, and manage visits", ["Home", "Search", "Culture", "Messages", "More"]]
+    ["client@bvrb3r.demo", "User Account", ["Home", "Discover", "Create", "Clips", "Profile"]]
   ])("renders the platform shell identity for %s", (email, expectedSubtitle, navLabels) => {
     const user = resolveDemoUser(email);
     const activeHref = getDefaultRouteForUser(user);
@@ -170,7 +170,7 @@ describe("dashboard shell identity and navigation", () => {
       </DashboardShell>
     );
 
-    expect(screen.getByTestId("shell-mobile-business-name")).toHaveTextContent("Search, book, and manage visits");
+    expect(screen.getByTestId("shell-mobile-business-name")).toHaveTextContent("User Account");
 
     rerender(
       <DashboardShell user={barber} activeHref="/dashboard/barber" title="Home" subtitle="Testing barber header.">
@@ -258,24 +258,24 @@ describe("dashboard shell identity and navigation", () => {
     const user = resolveDemoUser("client@bvrb3r.demo");
 
     render(
-      <DashboardShell user={user} activeHref="/dashboard/client" title="Home" subtitle="Testing client tabs.">
+      <DashboardShell user={user} activeHref="/dashboard/client" title="Home" subtitle="Testing social tabs.">
         <div>Workspace body</div>
       </DashboardShell>
     );
 
-    ["Home", "Search", "Culture", "Messages", "More"].forEach((label) => {
+    ["Home", "Discover", "Create", "Clips", "Profile"].forEach((label) => {
       expect(screen.getAllByRole("link", { name: new RegExp(label, "i") }).length).toBeGreaterThan(0);
     });
 
     expect(screen.queryByRole("link", { name: /activity/i })).not.toBeInTheDocument();
-    expect(screen.queryByRole("link", { name: /^profile$/i })).not.toBeInTheDocument();
+    expect(screen.getAllByRole("link", { name: /^profile$/i })[0]).toHaveAttribute("href", "/dashboard/client?view=profile");
     expect(screen.queryByRole("link", { name: /wallet/i })).not.toBeInTheDocument();
     expect(screen.queryByRole("link", { name: /rewards/i })).not.toBeInTheDocument();
     expect(screen.queryByRole("link", { name: /referrals/i })).not.toBeInTheDocument();
     expect(screen.queryByRole("link", { name: /settings/i })).not.toBeInTheDocument();
     expect(screen.queryByRole("link", { name: /bookings/i })).not.toBeInTheDocument();
     expect(screen.getByText("5 tabs")).toBeInTheDocument();
-    expect(screen.getByText("5 client tabs")).toBeInTheDocument();
+    expect(screen.getByText("5 social tabs")).toBeInTheDocument();
   });
 
 });

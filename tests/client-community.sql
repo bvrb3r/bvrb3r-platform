@@ -21,12 +21,28 @@ begin
  x:=public.user_social_v3(a);
  if x->'badges'<>jsonb_build_object('barber',i%2=1,'shop',i>=2) then raise exception 'Wrong badges %',i; end if;
  if i=0 then other:=a; end if;
+ if i%2=0 then
+   begin
+     perform public.client_workspace_v1(a,'barber');
+     raise exception 'Unapproved barber opened dashboard';
+   exception when raise_exception then if sqlerrm <> 'Access denied' then raise; end if; end;
+ end if;
+ if i<2 then
+   begin
+     perform public.client_workspace_v1(a,'shop');
+     raise exception 'Unapproved owner opened dashboard';
+   exception when raise_exception then if sqlerrm <> 'Access denied' then raise; end if; end;
+ end if;
  perform public.client_workspace_v1(a,'client');
  if i>=2 then
    if jsonb_array_length(public.client_workspace_v1(a,'shop'))<>1 then raise exception 'Wrong shop scope'; end if;
  end if;
  if i%2=1 then perform public.client_workspace_v1(a,'barber'); end if;
  end loop;
+ update public.barber_verifications set expiration_date=current_date-1 where user_id=a;
+ if client_space.badges(a) is distinct from '{"barber":false,"shop":true}'::jsonb then raise exception 'Expired license still active'; end if;
+ update public.barber_verifications set expiration_date=current_date where user_id=a;
+ if client_space.badges(a) is distinct from '{"barber":true,"shop":true}'::jsonb then raise exception 'Incorrect expiration boundary'; end if;
  update public.barber_verifications set verification_status='suspended' where user_id=a;
  if client_space.badges(a)<> '{"barber":false,"shop":true}'::jsonb then raise exception 'Revocation failed'; end if;
  begin
@@ -52,5 +68,12 @@ begin
  perform public.user_social_v3(a,'story',null,'Story');
  update client_space.posts set created=now()-interval '25 hours' where actor=a and story;
  if exists(select from jsonb_array_elements(public.user_social_v3(a)->'posts') t where t->>'author'=a::text and t->>'story'='true') then raise exception 'Story expiry failed'; end if;
+ update public.shop_verifications set verification_status='suspended' where user_id=a;
+ if client_space.badges(a) is distinct from '{"barber":false,"shop":false}'::jsonb then raise exception 'Shop revocation failed'; end if;
+ begin
+   perform public.client_workspace_v1(a,'shop');
+   raise exception 'Revoked owner opened dashboard';
+ exception when raise_exception then if sqlerrm <> 'Access denied' then raise; end if; end;
+ perform public.client_workspace_v1(a,'client');
 end $$;
 select 'four accounts, request separation, revocation, engagement, ownership, block, story expiry passed' as result;

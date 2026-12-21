@@ -2,7 +2,7 @@ import { CANONICAL_PLATFORM_ADMIN_EMAIL, findDemoUserByEmail, getDefaultRouteFor
 
 const demoAccountCases: Array<[string, string, string, string]> = [
   ["architect@bvrb3r.demo", "platform_admin", "/post-auth", "Platform admin"],
-  ["client@bvrb3r.demo", "client_user", "/dashboard/client", "Client"],
+  ["client@bvrb3r.demo", "client_user", "/dashboard/client", "User Account"],
   ["lux@bvrb3r.demo", "barber_user", "/dashboard/barber", "Freelance barber"],
   ["blaze@bvrb3r.demo", "barber_user", "/dashboard/barber", "Full Booth Rent barber"],
   ["fade@bvrb3r.demo", "barber_user", "/dashboard/barber", "Freelance barber"],

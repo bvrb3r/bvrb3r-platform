@@ -466,7 +466,10 @@ describe("BarberScheduleWorkspace", () => {
         ],
         timeline: {
           ...buildSchedulePayload().timeline,
-          appointments: [buildAppointment("cancelled")]
+          appointments: [buildAppointment("cancelled", {
+            start: new Date(TEST_DATE_KEY + "T10:00:00").toISOString(),
+            end: new Date(TEST_DATE_KEY + "T10:15:00").toISOString()
+          })]
         }
       },
       isLoading: false,

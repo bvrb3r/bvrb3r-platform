@@ -37,5 +37,5 @@ async function ReportQueue(){
   </section>;
 }
 export default async function ArchitectContentCommunityPage(){
-  return <><ReportQueue/>{await renderArchitectMissionControlLane("content_community")}</>;
+  return <>{await ReportQueue()}{await renderArchitectMissionControlLane("content_community")}</>;
 }

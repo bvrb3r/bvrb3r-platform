@@ -18,10 +18,10 @@ describe("V22 visual authority", () => {
     expect(tokens).toContain("body: 'var(--font-archivo)");
   });
 
-  it("keeps the canonical Client navigation label Home, Search, Culture, Messages, More", () => {
+  it("keeps the canonical Client navigation label Home, Discover, Create, Clips, Profile", () => {
     const tabs = read("components/client-experience/client-tab-config.tsx");
 
-    for (const label of ["Home", "Search", "Culture", "Messages", "More"]) {
+    for (const label of ["Home", "Discover", "Create", "Clips", "Profile"]) {
       expect(tabs).toContain(`label: "${label}"`);
     }
     expect(tabs).not.toContain('key: "more", href: CLIENT_PRIMARY_TAB_HREFS.more, label: "Account"');
@@ -63,7 +63,7 @@ describe("V22 visual authority", () => {
     const clientLayout = read("app/(platform)/dashboard/client/layout.tsx");
     const guards = read("lib/auth/guards.ts");
 
-    expect(clientLayout).toContain('getAuthorizedUser(["client_user"])');
+    expect(clientLayout).toContain('getAuthorizedUser(["client_user", "barber_user", "shop_owner_user"])');
     expect(guards).toContain('action: "architect_access_denied"');
     expect(guards).toContain('redirect("/access-denied")');
   });

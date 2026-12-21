@@ -261,7 +261,7 @@ describe("onboarding service", () => {
     expect(destination).toBe("/dashboard/client");
   });
 
-  it("routes a saved barber lane with no subtype directly to the barber dashboard", async () => {
+  it("routes a saved barber lane with no subtype directly to social Home", async () => {
     const barber = resolveDemoUser("lux@bvrb3r.demo");
     const pendingBarber: UserAccount = {
       ...barber,
@@ -279,10 +279,10 @@ describe("onboarding service", () => {
 
     const destination = await resolvePostAuthDestination(pendingBarber);
 
-    expect(destination).toBe("/dashboard/barber");
+    expect(destination).toBe("/dashboard/client");
   });
 
-  it("routes a completed barber lane with subtype to the barber dashboard", async () => {
+  it("routes a completed barber lane with subtype to social Home", async () => {
     const barber = resolveDemoUser("lux@bvrb3r.demo");
     const activeBarber: UserAccount = {
       ...barber,
@@ -300,10 +300,10 @@ describe("onboarding service", () => {
 
     const destination = await resolvePostAuthDestination(activeBarber);
 
-    expect(destination).toBe("/dashboard/barber");
+    expect(destination).toBe("/dashboard/client");
   });
 
-  it("routes owner and shop_owner lanes safely into the owner dashboard", async () => {
+  it("routes owner and shop_owner lanes safely to social Home", async () => {
     const owner = resolveDemoUser("owner@bvrb3r.demo");
     const activeOwner: UserAccount = {
       ...owner,
@@ -320,7 +320,7 @@ describe("onboarding service", () => {
 
     const destination = await resolvePostAuthDestination(activeOwner);
 
-    expect(destination).toBe("/dashboard/owner");
+    expect(destination).toBe("/dashboard/client");
   });
 
   it("keeps onboarding verification payloads subject-safe", async () => {
@@ -410,7 +410,7 @@ describe("onboarding service", () => {
     expect(result.state.role).toBe("barber");
     expect(result.state.status).toBe("in_progress");
     expect(result.state.profileData.barberSubtype).toBeUndefined();
-    expect(payload.nextPath).toBe("/dashboard/barber");
+    expect(payload.nextPath).toBe("/dashboard/client");
   });
 
   it("allows a verified user with stale client runtime role to launch the owner lane", async () => {
@@ -497,7 +497,7 @@ describe("onboarding service", () => {
 
     expect(result.state.role).toBe("barber");
     expect(result.state.status).toBe("in_progress");
-    expect(payload.nextPath).toBe("/dashboard/barber");
+    expect(payload.nextPath).toBe("/dashboard/client");
   });
 
   it("recovers a stale incomplete official client lane when a verified user chooses shop owner", async () => {

@@ -225,9 +225,13 @@ describe("Roadmap PR #59 full V1 end-to-end regression pack", () => {
   });
 
   it("keeps role dashboards and Architect separated at the route layer", () => {
-    expect(readProjectFile("app/(platform)/dashboard/client/page.tsx")).toContain('getAuthorizedUser(["client_user"])');
-    expect(readProjectFile("app/(platform)/dashboard/barber/page.tsx")).toContain('getAuthorizedUser(["barber_user"])');
-    expect(readProjectFile("app/(platform)/dashboard/owner/page.tsx")).toContain('getAuthorizedUser(["shop_owner_user"])');
+    expect(readProjectFile("app/(platform)/dashboard/client/page.tsx")).toContain('getAuthorizedUser(["client_user","barber_user","shop_owner_user"])');
+    for (const lane of ["barber","owner"]) {
+      for(const entry of ["page","layout"]){
+        const route=readProjectFile(`app/(platform)/dashboard/${lane}/${entry}.tsx`);
+        expect(route).toContain(`requireProfessionalAccess("${lane==="owner"?"shop":"barber"}")`);
+      }
+    }
 
     const architectLayout = readProjectFile("app/(platform)/architect/layout.tsx");
     expect(architectLayout).toContain("getPlatformAdminUser");
