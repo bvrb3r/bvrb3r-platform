@@ -1,3 +1,4 @@
+import { execFileSync } from "node:child_process";
 import { SandboxLedger } from "./funded-checkout";
 import { reconcileBatch } from "./reconcile";
 import { authorizeSandboxBooking } from "../../lib/fintech/booking-quote";
@@ -15,6 +16,16 @@ vi.mock("@/lib/stripe/connect", async (original) => ({
 it.skipIf(process.env.ISOLATED_STRIPE_REHEARSAL !== "1")("reconciles a signed booking capture once and holds payout until completion", async () => {
   const url = "http://127.0.0.1:54321";
   expect(process.env.NEXT_PUBLIC_SUPABASE_URL).toBe(url);
+  const closeBooks = () => {
+    const output=execFileSync("psql",["-h","127.0.0.1","-p","54322","-U","postgres","-d","postgres","-XAtq","-v","ON_ERROR_STOP=1"],{
+      encoding:"utf8",env:{PGPASSWORD:"postgres"},
+      input:`select qa_finance.close_books((now() at time zone 'America/New_York')::date);
+      set role service_role;
+      select public.qa_finance_report()->0;`
+    });
+    return JSON.parse(output.trim());
+  };
+  expect(closeBooks()).toMatchObject({status:"no_activity",payments:0});
   const key = process.env.SUPABASE_SERVICE_ROLE_KEY!;
   const db = createClient(url, key, {auth:{persistSession:false,autoRefreshToken:false}});
   const secret = "whsec_" + randomUUID();
@@ -105,6 +116,7 @@ it.skipIf(process.env.ISOLATED_STRIPE_REHEARSAL !== "1")("reconciles a signed bo
     processor_transfer_id:transferId,idempotency_key:randomUUID(),currency:"usd",amount,net_transfer_amount:amount
   }).select("id").single();
   expect(execution.error).toBeNull();
+  expect(closeBooks().status).toBe("review");
   const transfer={...event,id:"evt_tr_"+randomUUID(),type:"transfer.created",data:{object:{
     id:transferId,object:"transfer",destination,amount:Math.round(amount*100),currency:"usd",amount_reversed:0
   }}};
@@ -119,6 +131,9 @@ it.skipIf(process.env.ISOLATED_STRIPE_REHEARSAL !== "1")("reconciles a signed bo
   const result=await db.from("payment_routing_records").select("reconciliation_status,money_routing_status").eq("id",route.data.id).single();
   expect(result.data).toEqual({reconciliation_status:"settled",money_routing_status:"paid_out"});
 
+  for (let attempt=0;attempt<2;attempt++){
+    expect(closeBooks()).toMatchObject({status:"balanced",payments:1,gross_cents:6607,exceptions:{}});
+  }
   const cents=(value: number)=>Math.round(Number(value)*100);
   const batch=reconcileBatch([{payment:payment.data!.id,quote}],[{
     payment:route.data.payment_id,balanceId:route.data.processor_balance_transaction_id,
@@ -146,5 +161,6 @@ it.skipIf(process.env.ISOLATED_STRIPE_REHEARSAL !== "1")("reconciles a signed bo
   ledger.verify(intent,funded.total,funded.card,true,held.data?.money_routing_status==="manual_review");
   expect(ledger.report(owner,month)).toMatchObject({alerts:1,spent:225,barber:6200});
   expect(()=>ledger.batch(owner,month,windowId)).toThrow("batch held");
+  expect(closeBooks()).toMatchObject({status:"review",payments:1,exceptions:{[payment.data!.id]:"payment_exception"}});
   ledger.close();
 },30000);

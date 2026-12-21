@@ -10,7 +10,7 @@ const sql=fs.readFileSync(new URL('booking.sql',import.meta.url),'utf8')
 const cut=sql.indexOf(' r := public.pr20_create_slot_hold(b,s,l,t+')
 assert.ok(cut>0)
 execFileSync('psql',['-h','127.0.0.1','-p','54322','-U','postgres','-d','postgres','-X','-v','ON_ERROR_STOP=1'],
- {env:{PGPASSWORD:'postgres'},input:sql.slice(0,cut)+'end $$; commit;'})
+ {env:{PGPASSWORD:'postgres'},input:fs.readFileSync(new URL('reconciliation.sql',import.meta.url),'utf8')+'\n'+sql.slice(0,cut)+'end $$; commit;'})
 execFileSync(process.execPath,['node_modules/vitest/vitest.mjs','run','qa/isolated/payment.spec.ts'],{
  cwd,stdio:'inherit',env:{PATH:process.env.PATH,HOME:process.env.HOME,CI:'true',
  ISOLATED_STRIPE_REHEARSAL:'1',NEXT_PUBLIC_AUTH_MODE:'supabase',NEXT_PUBLIC_SUPABASE_URL:env.API_URL,
