@@ -67,9 +67,8 @@ it.skipIf(process.env.ISOLATED_STRIPE_REHEARSAL !== "1")("reconciles a signed bo
   expect(amount).toBeGreaterThan(0);
   const transferId="tr_qa_"+randomUUID();
   const destination="acct_QAIsolatedFixture";
-  const account=await db.from("connected_accounts").insert({
-    subject_type:"barber",barber_id:appt!.barber_id,provider:"stripe_connect"
-  }).select("id").single();
+  const account=await db.from("connected_accounts").select("id").eq("subject_type","barber")
+    .eq("barber_id",appt!.barber_id).eq("provider","stripe_connect").single();
   expect(account.error).toBeNull();
   const binding=await db.rpc("register_connected_account_provider_binding",{
     p_connected_account_id:account.data!.id,p_provider_account_id:destination,
