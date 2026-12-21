@@ -93,7 +93,7 @@ describe("Product PR31 data export and account deletion", () => {
 
   it("protects and schedules the server-owned privacy worker", () => {
     const route = read("app/api/cron/account-privacy/route.ts");
-    const config = JSON.parse(read("vercel.json")) as { crons: Array<{ path: string; schedule: string }> };
+    const config = JSON.parse(read("production-schedules.json")) as { crons: Array<{ path: string; schedule: string }> };
     expect(route).toContain("timingSafeEqual");
     expect(route).toContain("process.env.CRON_SECRET");
     expect(route).toContain("runPr31AccountPrivacyWorker");

@@ -1,12 +1,23 @@
-import { readFileSync } from "node:fs";
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 
 describe("essential scheduled jobs", () => {
-  it("preserves account privacy hourly and calendar sync every minute", () => {
-    const config = JSON.parse(readFileSync("vercel.json", "utf8"));
+  afterEach(() => {
+    vi.unstubAllEnvs();
+    vi.resetModules();
+  });
+
+  it.each(["production", undefined])("preserves both schedules for %s", async (env) => {
+    vi.stubEnv("VERCEL_ENV", env);
+    const { config } = await import("../../vercel");
     expect(config.crons).toEqual(expect.arrayContaining([
       { path: "/api/cron/account-privacy", schedule: "0 * * * *" },
       { path: "/api/calendar-sync/scheduled", schedule: "* * * * *" }
     ]));
+  });
+
+  it("does not register background jobs on preview deployments", async () => {
+    vi.stubEnv("VERCEL_ENV", "preview");
+    const { config } = await import("../../vercel");
+    expect(config).not.toHaveProperty("crons");
   });
 });

@@ -86,7 +86,7 @@ describe("Product PR33 calendar storage and guards", () => {
   });
 
   it("wakes the outbox each minute while provider rows retain five-minute due gates", () => {
-    const config = JSON.parse(read("vercel.json")) as { crons: Array<{ path: string; schedule: string }> };
+    const config = JSON.parse(read("production-schedules.json")) as { crons: Array<{ path: string; schedule: string }> };
     expect(config.crons).toContainEqual({
       path: "/api/calendar-sync/scheduled",
       schedule: "* * * * *"
