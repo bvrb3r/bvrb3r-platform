@@ -1,4 +1,5 @@
 "use client";
+import {subscribeToSignals} from "./social-signals";
 import {LiveRehearsal} from "./live-rehearsal";
 import {MediaPreview} from "./media-preview";
 import {Clips,StoryViewer} from "./social-media";
@@ -26,8 +27,40 @@ export function ClientCommunity({name,initial,view,subject=null,page=0,term=""}:
  useEffect(()=>{set(initial);warn("");show("")},[initial,view]);
  const revision=useRef(0);
  const person=data?.person;
- const items=data?.posts??[];
+ const [extra,append]=useState<Entry[][]>([]);
+ const [loading,pending]=useState(false);
+ const [failed,retry]=useState(false);
+ const sentinel=useRef<HTMLButtonElement>(null);
+ const tail=extra.at(-1)??data?.posts??[];
+ const items=Array.from(new Map([...(data?.posts??[]),...extra.flat()].map(p=>[p.id,p])).values());
  const feedView=["trending","home","nearby","following"].includes(view);
+ const more=!!data&&feedView&&tail.length===30&&page+extra.length<10000;
+ useEffect(()=>{append([]);retry(false);pending(false)},[initial,view,term,page,subject]);
+ useEffect(()=>{
+   if(!more||busy)return;
+   if(!loading){
+     if(failed||!sentinel.current||typeof IntersectionObserver==="undefined")return;
+     const observer=new IntersectionObserver(entries=>{
+       if(entries.some(e=>e.isIntersecting))pending(true);
+     },{rootMargin:"300px"});
+     observer.observe(sentinel.current);
+     return ()=>observer.disconnect();
+   }
+   const controller=new AbortController();
+   const body=new FormData();
+   body.set("op","read");body.set("view",view);body.set("q",term);
+   body.set("page",String(page+extra.length+1));
+   void fetch("/api/community",{method:"POST",body,signal:controller.signal}).then(async r=>{
+     if(controller.signal.aborted)return;
+     if(r.status===403){set(null);append([]);return}
+     if(!r.ok)throw Error();
+     const next:Community=await r.json();
+     if(!Array.isArray(next.posts))throw Error();
+     if(!controller.signal.aborted){append(prev=>[...prev,next.posts]);retry(false)}
+   }).catch(()=>{if(!controller.signal.aborted)retry(true)})
+   .finally(()=>{if(!controller.signal.aborted)pending(false)});
+   return ()=>controller.abort();
+ },[view,more,term,page,extra.length,loading,busy,failed]);
  const alerts=data?.events.filter(e=>!data.readThrough||Date.parse(e.created)>Date.parse(data.readThrough)).length??0;
  useEffect(()=>{
    if(!initial||busy||!["clips","chat","inbox","notifications","home","nearby","following","member","profile","post","saved"].includes(view))return;
@@ -41,27 +74,36 @@ export function ClientCommunity({name,initial,view,subject=null,page=0,term=""}:
      if(subject){f.set("id",subject);f.set("target",subject)}
      try{
        const r=await fetch("/api/community",{method:"POST",body:f,signal:controller.signal});
-       if(r.status===403){set(null);return}
+       if(r.status===403){set(null);append([]);return}
        if(!r.ok)throw Error();
        const updated=await r.json();
        if(current===revision.current&&!controller.signal.aborted)set(updated);
      }catch{if(!controller.signal.aborted)warn("Refresh failed. Check your connection.")}
    };
    if(view==="chat")void refresh();
+   const unsubscribe=subscribeToSignals(refresh);
    const timer=setInterval(refresh,view==="chat"?12000:180000);
    document.addEventListener("visibilitychange",refresh);
-   return ()=>{controller.abort();clearInterval(timer);document.removeEventListener("visibilitychange",refresh)};
+   return ()=>{unsubscribe();controller.abort();clearInterval(timer);document.removeEventListener("visibilitychange",refresh)};
  },[initial,busy,page,view,subject,term]);
  const initials=name.split(" ").map(n=>n[0]).join("").slice(0,2);
  async function act(op:string,target?:string,content="",form=new FormData()){
    if(busy)return false;
    ++revision.current;lock(true);warn("");
-   form.set("q",term);form.set("view",view);form.set("page",String(page));if(subject)form.set("id",subject);
+   const index=target&&!data?.posts.some(p=>p.id===target)?extra.findIndex(batch=>batch.some(p=>p.id===target||p.replies.some(r=>r.id===target))):-1;
+   form.set("q",term);form.set("view",view);form.set("page",String(page+index+1));if(subject)form.set("id",subject);
    form.set("op",op); if(target)form.set("target",target);form.set("content",content);
    try{
      const r=await fetch("/api/community",{method:"POST",body:form});
      if(!r.ok)throw Error();
-     set(await r.json());return true;
+     const result:Community=await r.json();
+     if(["block","mute","unfollow","follow","reset_feed","report"].includes(op)){
+       append([]);
+       if(index>=0){location.reload();return true}
+     }
+     if(index<0)set(result);
+     else append(prev=>prev.map((batch,i)=>i===index?result.posts:batch));
+     return true;
    }catch{warn("Could not save. Check your connection and try again.");return false}
    finally{lock(false)}
  }
@@ -112,11 +154,12 @@ export function ClientCommunity({name,initial,view,subject=null,page=0,term=""}:
  const badges=data?.badges;
  const shortcuts=<>{badges?.barber&&<a href="/dashboard/barber" aria-label="Professional Dashboard"><Mark kind="barber"/></a>}{badges?.shop&&<a href="/dashboard/owner" aria-label="Business Dashboard"><Mark kind="shop"/></a>}</>;
  return <div className={styles.shell}>
+ <a className={styles.skip} href="#social-content">Skip to content</a>
  <header><a className={styles.logo} href={root}>BVRB3R</a>{shortcuts}
   <a aria-label="Notifications" href="?view=notifications"><Heart/>{alerts>0&&<small>{alerts}</small>}</a>
   <a aria-label="Messages" href="?view=inbox"><MessageCircle/>{!!data?.unread&&<small>{data.unread}</small>}</a>
  </header>
- <main aria-busy={busy}>
+ <main id="social-content" tabIndex={-1} aria-busy={busy||loading}>
  {error&&<div role="status">{error} <button onClick={()=>warn("")}>Dismiss</button></div>}
  {!data&&<p role="alert">Community is unavailable. <button onClick={()=>location.reload()}>Retry</button></p>}
  {feedView&&<>
@@ -216,7 +259,9 @@ export function ClientCommunity({name,initial,view,subject=null,page=0,term=""}:
  {["home","nearby","following","trending","topic","discover","profile","saved","member","post"].includes(view)&&data&&(feed.length?feed.map(card):<section><h2>{view==="home"?"Find your community":"No matching posts yet"}</h2><a href="?view=discover">Discover people and shops →</a><a href="?view=groups">Choose your interests →</a><a href="?view=create">Create a post →</a></section>)}
  {data&&(feedView||["topic","discover","clips","member","profile","chat","saved"].includes(view))&&<div className={styles.row}>
    {page>0&&<a href={pageUrl(page-1)}>← Newer</a>}
-   {(view==="chat"?data.messages?.length===50:items.length===30)&&<a href={pageUrl(page+1)}>Older →</a>}
+   {failed&&<span role="alert">Could not load more posts.</span>}
+   {more&&<button ref={sentinel} disabled={busy||loading} onClick={()=>pending(true)}>{loading?"Loading posts…":failed?"Retry loading posts":"Load more posts"}</button>}
+   {!feedView&&(view==="chat"?data.messages?.length===50:items.length===30)&&<a href={pageUrl(page+1)}>Older →</a>}
  </div>}
  </main>
  <nav aria-label="Social navigation">{tabs.map(([label,key,Icon])=><a key={key} href={key==="home"?root:"?view="+key} aria-current={view===key?"page":undefined}><Icon size={23}/>{label}</a>)}</nav>

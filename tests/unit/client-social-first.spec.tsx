@@ -50,3 +50,28 @@ describe("Social first",()=>{
     expect(screen.getByLabelText("Caption")).toHaveValue("Keep this");
   });
 });
+
+describe("Feed continuation",()=>{
+ const posts=Array.from({length:30},(_,i)=>({
+   id:String(i),body:"content "+i,author:"a",name:"Test",mine:false,badges:initial.badges,created:"2026-12-21T00:00:00Z",story:false,media:null,following:false,liked:false,likes:0,saved:false,replies:[]
+ }));
+ it("retries a failed page without duplicating overlapping posts",async()=>{
+   const send=vi.fn().mockRejectedValueOnce(Error("offline")).mockResolvedValueOnce({
+     ok:true,json:async()=>({...initial,posts:[posts[29],{...posts[0],id:"30",body:"new post"}]})
+   });
+   vi.stubGlobal("fetch",send);
+   page("home",{posts});
+   fireEvent.click(screen.getByText("Load more posts"));
+   fireEvent.click(await screen.findByText("Retry loading posts"));
+   await screen.findByText("new post");
+   expect(screen.getAllByRole("article")).toHaveLength(31);
+   expect(send.mock.calls[1][1].body.get("page")).toBe("1");
+   expect(screen.queryByText("Load more posts")).toBeNull();
+ });
+ it("clears content after access is withdrawn",async()=>{
+   vi.stubGlobal("fetch",vi.fn().mockResolvedValue({status:403,ok:false}));
+   page("home",{posts});
+   fireEvent.click(screen.getByText("Load more posts"));
+   await waitFor(()=>expect(screen.queryAllByRole("article")).toHaveLength(0));
+ });
+});

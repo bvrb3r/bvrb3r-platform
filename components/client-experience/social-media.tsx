@@ -12,13 +12,14 @@ function Clip({post,act}:{post:Entry;act:Action}){
   const [failed,setFailed]=useState(false);
   const [playing,play]=useState(false);
   const sent=useRef(false);
+  const userPaused=useRef(false);
   useEffect(()=>{
     const el=ref.current;
     if(el)setReady(true);
     if(!el||typeof IntersectionObserver==="undefined")return;
     let visible=false;
     const update=()=>{
-      if(visible&&!document.hidden&&!matchMedia("(prefers-reduced-motion: reduce)").matches)
+      if(visible&&!userPaused.current&&!document.hidden&&!matchMedia("(prefers-reduced-motion: reduce)").matches)
         void el.play().catch(()=>undefined);
       else el.pause();
     };
@@ -36,7 +37,8 @@ function Clip({post,act}:{post:Entry;act:Action}){
         if(!document.hidden&&!matchMedia("(prefers-reduced-motion: reduce)").matches)await el.play().catch(()=>undefined);
       }}/>
     <button disabled={!ready||failed} className={styles.play} aria-label={playing?"Pause clip":"Play clip"} onClick={()=>{
-      const el=ref.current;if(el?.paused)void el.play().catch(()=>undefined);else el?.pause()
+      const el=ref.current;if(!el)return;userPaused.current=!el.paused;
+      if(el.paused)void el.play().catch(()=>undefined);else el.pause()
     }}>{failed?"Video unavailable":playing?"":"▶"}</button>
     <div className={styles.tools}>
       <button disabled={!ready||failed} aria-label={muted?"Enable sound":"Mute"} onClick={()=>mute(!muted)}>{muted?<VolumeX/>:<Volume2/>}</button>
