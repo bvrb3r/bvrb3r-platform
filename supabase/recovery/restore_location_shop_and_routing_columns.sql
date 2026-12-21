@@ -1,0 +1,10 @@
+set local lock_timeout='350ms';
+set local statement_timeout='3s';
+lock table public.client_preferences, public.shops, public.payment_routing_records in access exclusive mode nowait;
+alter table public.client_preferences add column preferred_city text, add column preferred_state text, add column preferred_postal_code text;
+create index client_preferences_city_state_idx on public.client_preferences(lower(preferred_city), lower(preferred_state));
+alter table public.shops add column shop_username text;
+create unique index shops_shop_username_uidx on public.shops(lower(shop_username)) where shop_username is not null and btrim(shop_username) <> '';
+alter table public.payment_routing_records add column hold_reason text;
+create index payment_routing_records_lifecycle_idx on public.payment_routing_records(money_routing_status,eligible_at desc,held_at desc);
+notify pgrst, 'reload schema';
