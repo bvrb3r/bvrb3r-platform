@@ -64,6 +64,7 @@ export type LegalAcceptanceInput = {
 };
 
 export type PaymentRoutingCalculationInput = {
+  clientBookingFee?: number;
   paymentType: InternalPaymentType;
   paymentStatus: InternalPaymentStatus;
   grossAmount: number;
@@ -443,17 +444,21 @@ export function calculatePaymentRouting(input: PaymentRoutingCalculationInput): 
     ? roundToTwo(Math.max(effectiveGrossAmount - tipAmount, 0))
     : roundToTwo(Math.max(input.serviceAmount, 0));
 
-  if (roundToTwo(serviceAmount + tipAmount) !== effectiveGrossAmount) {
+  const clientFee = input.clientBookingFee ?? 0;
+  if (clientFee && (input.paymentType !== "booking" || clientFee < 0 || input.platformFeeAmount !== clientFee)) {
+    throw new Error("Invalid client booking fee");
+  }
+  if (roundToTwo(serviceAmount + tipAmount + clientFee) !== effectiveGrossAmount) {
     throw new Error("Service and tip amounts must reconcile to the effective payment gross.");
   }
 
   const platformFeeBase = input.paymentType === "tip" ? 0 : serviceAmount;
   const platformFeeAmount = roundToTwo(Math.max(input.platformFeeAmount ?? (platformFeeBase * PLATFORM_FEE_RATE), 0));
-  if (platformFeeAmount > serviceAmount && input.paymentType !== "booth_rent" && input.paymentType !== "subscription") {
+  if (!clientFee && platformFeeAmount > serviceAmount && input.paymentType !== "booth_rent" && input.paymentType !== "subscription") {
     throw new Error("The platform fee cannot exceed service money.");
   }
   const providerNetAmount = roundToTwo(Math.max(effectiveGrossAmount - providerFeeAmount, 0));
-  const distributableServiceAmount = roundToTwo(Math.max(serviceAmount - platformFeeAmount, 0));
+  const distributableServiceAmount = roundToTwo(Math.max(serviceAmount - (clientFee ? 0 : platformFeeAmount), 0));
   const payoutRecipientType = resolvePayoutRecipientType(input.routingModel, input.paymentType);
   const appointmentCompleted = input.appointmentCompleted ?? false;
   const disputeHold = Boolean(input.disputeHold);

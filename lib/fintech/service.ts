@@ -1,3 +1,4 @@
+import { bookingQuote, isolatedBooking } from "./booking-quote";
 import Stripe from "stripe";
 import {
   ArchitectRuntimeControlError,
@@ -3261,19 +3262,27 @@ export async function syncPaymentRoutingRecord(
 
   const paymentStatusForRouting = normalizePaymentStatusForRouting(payment);
   const effectivePaymentGross = roundCurrency(Math.max(numeric(payment.amount) - refundedAmount, 0));
-  const tipAmount = payment.payment_type === "tip"
+  const qa = payment.payment_type === "booking"
+    ? isolatedBooking(payment.provider_payment_intent_id, numeric(payment.amount), payment.currency)
+    : null;
+  const qaHold = qa && (refundedAmount > 0 || providerFeeAmount <= 0 ||
+    !bookingQuote(qa.service, qa.tip, {actualCardCost: Math.round(providerFeeAmount * 100)}).allowed);
+  const clientFee = qa ? Math.min(qa.fee / 100, effectivePaymentGross) : 0;
+  const tipAmount = qa ? Math.min(qa.tip / 100, roundCurrency(effectivePaymentGross - clientFee))
+    : payment.payment_type === "tip"
     ? effectivePaymentGross
     : posSale
       ? Math.min(roundCurrency(numeric(posSale.tip_cents) / 100), effectivePaymentGross)
       : 0;
-  const serviceAmount = roundCurrency(Math.max(effectivePaymentGross - tipAmount, 0));
+  const serviceAmount = roundCurrency(Math.max(effectivePaymentGross - tipAmount - clientFee, 0));
   const calculated = calculatePaymentRouting({
     paymentType: payment.payment_type,
     paymentStatus: paymentStatusForRouting,
     grossAmount: numeric(payment.amount),
     refundedAmount,
     providerFeeAmount,
-    platformFeeAmount: options?.platformFeeAmount ?? undefined,
+    clientBookingFee: clientFee,
+    platformFeeAmount: qa ? clientFee : options?.platformFeeAmount ?? undefined,
     serviceAmount,
     tipAmount,
     routingModel,
@@ -3299,17 +3308,18 @@ export async function syncPaymentRoutingRecord(
     ? "Captured payment is attached to a cancelled appointment and requires refund or reversal review before routing can pass."
     : null;
   const blockedReason =
-    capturedCancelledReviewReason
+    (qaHold ? "Review booking costs or refund before release" : null)
+    || capturedCancelledReviewReason
     || membership?.payout_block_reason?.trim()
     || membershipBlockedReason
     || subscriptionBlockedReasons[0]
     || calculated.blockedReason;
   // Completion may make the money lifecycle eligible, but it must never bypass
 // recipient Connect, verification, legal, tax, refund, or dispute readiness.
-const payoutReadinessStatus: FintechPayoutReadinessStatus = capturedCancelledAppointment
+const payoutReadinessStatus: FintechPayoutReadinessStatus = capturedCancelledAppointment || qaHold
   ? "blocked"
   : calculated.payoutReadinessStatus;
-const moneyRoutingStatus: MoneyRoutingStatus = capturedCancelledAppointment
+const moneyRoutingStatus: MoneyRoutingStatus = capturedCancelledAppointment || qaHold
   ? "manual_review"
   : calculated.moneyRoutingStatus;
   const constraintEvidence = await loadPaymentRoutingConstraintEvidence(supabase);

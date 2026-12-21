@@ -1,3 +1,4 @@
+import { authorizeSandboxBooking } from "../../lib/fintech/booking-quote";
 import { expect, it, vi } from "vitest";
 import { createClient } from "@supabase/supabase-js";
 import Stripe from "stripe";
@@ -23,26 +24,29 @@ it.skipIf(process.env.ISOLATED_STRIPE_REHEARSAL !== "1")("reconciles a signed bo
   const {data:appt,error} = await db.from("appointments").select("id,barber_id,client_id").single();
   expect(error).toBeNull();
   const intent = "pi_qa_" + randomUUID();
+  const quote = authorizeSandboxBooking(5500, 700);
+  expect(quote).toMatchObject({fee:375,total:6575,barber:6200,card:221});
+  vi.stubEnv("QA_BOOKING_QUOTE",JSON.stringify({intent,service:quote.service,tip:quote.tip}));
   const payment = await db.from("payments").insert({
     appointment_id:appt!.id,barber_id:appt!.barber_id,client_id:appt!.client_id,
-    amount:55,currency:"usd",provider:"stripe",provider_payment_intent_id:intent,
+    amount:quote.total/100,currency:"usd",provider:"stripe",provider_payment_intent_id:intent,
     payment_type:"booking",type:"booking",status:"pending",payment_status:"pending"
   }).select("id").single();
   expect(payment.error).toBeNull();
   const charge = "ch_qa_"+randomUUID();
   const balance = "txn_qa_"+randomUUID();
   retrieve.mockResolvedValue({id:intent,latest_charge:{id:charge,balance_transaction:{
-    id:balance,amount:5500,fee:190,net:5310,currency:"usd",source:charge
+    id:balance,amount:6575,fee:221,net:6354,currency:"usd",source:charge
   }}});
   const event = {id:"evt_qa_"+randomUUID(),object:"event",livemode:false,
     type:"payment_intent.succeeded",created:Math.floor(Date.now()/1000),
-    data:{object:{object:"payment_intent",metadata:{},id:intent,amount_received:5500,currency:"usd",status:"succeeded",latest_charge:charge}}};
+    data:{object:{object:"payment_intent",metadata:{},id:intent,amount_received:6575,currency:"usd",status:"succeeded",latest_charge:charge}}};
   const send = (body:unknown) => {
     const payload=JSON.stringify(body);
     return processStripePlatformWebhook(payload,stripe.webhooks.generateTestHeaderString({payload,secret}));
   };
   await expect(send({...event,id:"evt_bad_"+randomUUID(),data:{object:{
-    ...event.data.object,amount_received:5499
+    ...event.data.object,amount_received:6574
   }}})).rejects.toMatchObject({status:409});
   const untouched=await db.from("payments").select("payment_status").eq("id",payment.data!.id).single();
   expect(untouched.data?.payment_status).toBe("pending");
@@ -54,7 +58,8 @@ it.skipIf(process.env.ISOLATED_STRIPE_REHEARSAL !== "1")("reconciles a signed bo
   expect(paid.data).toMatchObject({appointment_id:appt!.id,payment_status:"captured",paid_at:expect.any(String)});
   const route=await db.from("payment_routing_records").select("*").eq("payment_id",payment.data!.id).single();
   expect(route.error).toBeNull();
-  expect(route.data).toMatchObject({provider_gross_amount:55,provider_fee_amount:1.9,provider_net_amount:53.1,
+  expect(route.data).toMatchObject({provider_gross_amount:65.75,provider_fee_amount:2.21,provider_net_amount:63.54,
+    service_amount:55,tip_amount:7,platform_fee_amount:3.75,barber_payout_amount:62,
     processor_charge_id:charge,processor_balance_transaction_id:balance,last_reconciled_at:expect.any(String)});
   expect(["paid_out","ready_for_payout"]).not.toContain(route.data.money_routing_status);
   const payouts=await db.from("payout_executions").select("id").eq("payment_id",payment.data!.id);
@@ -64,7 +69,7 @@ it.skipIf(process.env.ISOLATED_STRIPE_REHEARSAL !== "1")("reconciles a signed bo
   const completed=await db.from("appointments").update({status:"completed",completed_at:new Date().toISOString()}).eq("id",appt!.id);
   expect(completed.error).toBeNull();
   const amount=Number(route.data.barber_payout_amount);
-  expect(amount).toBeGreaterThan(0);
+  expect(amount).toBe(62);
   const transferId="tr_qa_"+randomUUID();
   const destination="acct_QAIsolatedFixture";
   const account=await db.from("connected_accounts").select("id").eq("subject_type","barber")
