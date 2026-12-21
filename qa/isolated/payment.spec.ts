@@ -36,11 +36,16 @@ it.skipIf(process.env.ISOLATED_STRIPE_REHEARSAL !== "1")("reconciles a signed bo
   }}});
   const event = {id:"evt_qa_"+randomUUID(),object:"event",livemode:false,
     type:"payment_intent.succeeded",created:Math.floor(Date.now()/1000),
-    data:{object:{object:"payment_intent",id:intent,amount_received:5500,currency:"usd",status:"succeeded",latest_charge:charge}}};
+    data:{object:{object:"payment_intent",metadata:{},id:intent,amount_received:5500,currency:"usd",status:"succeeded",latest_charge:charge}}};
   const send = (body:unknown) => {
     const payload=JSON.stringify(body);
     return processStripePlatformWebhook(payload,stripe.webhooks.generateTestHeaderString({payload,secret}));
   };
+  await expect(send({...event,id:"evt_bad_"+randomUUID(),data:{object:{
+    ...event.data.object,amount_received:5499
+  }}})).rejects.toMatchObject({status:409});
+  const untouched=await db.from("payments").select("payment_status").eq("id",payment.data!.id).single();
+  expect(untouched.data?.payment_status).toBe("pending");
   for (const duplicate of [false,true]) {
     expect(await send(event)).toMatchObject({duplicate,status:"processed"});
   }
@@ -50,8 +55,33 @@ it.skipIf(process.env.ISOLATED_STRIPE_REHEARSAL !== "1")("reconciles a signed bo
   const route=await db.from("payment_routing_records").select("*").eq("payment_id",payment.data!.id).single();
   expect(route.error).toBeNull();
   expect(route.data).toMatchObject({provider_gross_amount:55,provider_fee_amount:1.9,provider_net_amount:53.1,
-    processor_charge_id:charge,processor_balance_transaction_id:balance});
+    processor_charge_id:charge,processor_balance_transaction_id:balance,last_reconciled_at:expect.any(String)});
   expect(["paid_out","ready_for_payout"]).not.toContain(route.data.money_routing_status);
   const payouts=await db.from("payout_executions").select("id").eq("payment_id",payment.data!.id);
   expect(payouts.data).toEqual([]);
+
+  // Simulate completion and a submitted transfer. No Stripe payout API is called.
+  const completed=await db.from("appointments").update({status:"completed",completed_at:new Date().toISOString()}).eq("id",appt!.id);
+  expect(completed.error).toBeNull();
+  const amount=Number(route.data.barber_payout_amount);
+  expect(amount).toBeGreaterThan(0);
+  const transferId="tr_qa_"+randomUUID();
+  const destination="acct_qa_fixture";
+  const execution=await db.from("payout_executions").insert({
+    payment_id:payment.data!.id,appointment_id:appt!.id,routing_record_id:route.data.id,
+    execution_type:"transfer",target_subject_type:"barber",target_provider_account_id:destination,
+    processor_transfer_id:transferId,idempotency_key:randomUUID(),currency:"usd",amount,net_transfer_amount:amount
+  }).select("id").single();
+  expect(execution.error).toBeNull();
+  const transfer={...event,id:"evt_tr_"+randomUUID(),type:"transfer.created",data:{object:{
+    id:transferId,object:"transfer",destination,amount:Math.round(amount*100),currency:"usd",amount_reversed:0
+  }}};
+  await expect(send({...transfer,id:"evt_wrong_"+randomUUID(),data:{object:{
+    ...transfer.data.object,destination:"acct_other"
+  }}})).rejects.toMatchObject({status:409});
+  for(const duplicate of [false,true]){
+    expect(await send(transfer)).toMatchObject({duplicate,status:"processed"});
+  }
+  const settled=await db.from("payout_executions").select("execution_status,reconciliation_status").eq("payment_id",payment.data!.id);
+  expect(settled.data).toEqual([{execution_status:"executed",reconciliation_status:"settled"}]);
 },30000);

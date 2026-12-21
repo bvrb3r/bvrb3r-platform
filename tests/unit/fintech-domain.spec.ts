@@ -456,6 +456,14 @@ describe("phase 13 fintech domain", () => {
     })).toMatch(/test.*runtime is live/i);
   });
 
+  it.each([
+    [47.50, 47.51, 0], [47.50, 95, 0], [0, 47.50, 47.51], [0, 47.50, 0]
+  ])("flags payout discrepancies %s / %s / %s", (targetAmount, executedAmount, reversedAmount) => {
+    expect(derivePayoutExecutionReconciliationStatus({
+      targetAmount, executedAmount, reversedAmount, routingStatus: "paid_out"
+    })).toBe("manual_review");
+  });
+
   it("derives reconciliation status for settled, reversed, and manual-review flows", () => {
     expect(derivePayoutExecutionReconciliationStatus({
       targetAmount: 60,

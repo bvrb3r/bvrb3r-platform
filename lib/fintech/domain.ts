@@ -617,7 +617,7 @@ export function derivePayoutExecutionReconciliationStatus(input: PayoutReconcili
   const reversedAmount = roundToTwo(Math.max(input.reversedAmount, 0));
   const netExecutedAmount = roundToTwo(Math.max(executedAmount - reversedAmount, 0));
 
-  if (input.hasFailures || input.hasBlockedExecutions) {
+  if (input.hasFailures || input.hasBlockedExecutions || reversedAmount > executedAmount || netExecutedAmount > targetAmount) {
     return "manual_review";
   }
 
@@ -628,7 +628,7 @@ export function derivePayoutExecutionReconciliationStatus(input: PayoutReconcili
     return "partially_reversed";
   }
 
-  if (targetAmount > 0 && netExecutedAmount >= targetAmount) {
+  if (targetAmount > 0 && netExecutedAmount === targetAmount) {
     return "settled";
   }
 

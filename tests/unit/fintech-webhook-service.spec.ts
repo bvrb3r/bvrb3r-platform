@@ -147,7 +147,7 @@ describe("phase 3 fintech webhook service", () => {
       id: "evt_payment_success",
       type: "payment_intent.succeeded",
       created: 1776768600,
-      data: { object: {} }
+      data: { object: { id: "pi_live_1", amount_received: 5500, currency: "usd" } }
     } as never;
 
     const updated = await syncStripeWebhookPaymentStatus(supabase as never, supabase.state.payment as never, "captured", {
@@ -163,6 +163,19 @@ describe("phase 3 fintech webhook service", () => {
       entity_type: "payment",
       entity_id: "pay-live-1"
     });
+  });
+
+  it.each([
+    { amount_received: 5499 }, { amount_received: 5501 }, { currency: "eur" }, { id: "pi_other" }
+  ])("refuses a mismatched booking capture %o before writes", async (override) => {
+    const db = createPlatformEventSupabaseStub();
+    const event = { type: "payment_intent.succeeded", data: { object: {
+      id: "pi_live_1", currency: "usd", amount_received: 5500, ...override
+    } } } as never;
+    await expect(syncStripeWebhookPaymentStatus(db as never, db.state.payment as never, "captured",
+      { event, skipRoutingSync: true })).rejects.toMatchObject({ status: 409 });
+    expect(db.state.payment.payment_status).toBe("pending");
+    expect(db.state.platformEvents).toHaveLength(0);
   });
 
   it("records a payment_failed platform event when Stripe marks a pending payment as failed", async () => {

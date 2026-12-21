@@ -1099,6 +1099,19 @@ export async function syncStripeWebhookPaymentStatus(
     skipRoutingSync?: boolean;
   }
 ) {
+  if (nextStatus === "captured" && payment.payment_type === "booking") {
+    const object = input.event.data.object as unknown as Record<string, unknown>;
+    const isCharge = input.event.type === "charge.succeeded";
+    const intent = isCharge ? object.payment_intent : object.id;
+    const captured = isCharge ? object.amount_captured : object.amount_received;
+    const expected = Math.round(Number(payment.amount) * 100);
+    if (!payment.provider_payment_intent_id || intent !== payment.provider_payment_intent_id
+      || object.currency !== payment.currency.toLowerCase()
+      || !Number.isSafeInteger(expected) || expected <= 0 || captured !== expected
+      || (isCharge && object.captured !== true)) {
+      throw new FintechServiceError("Stripe capture does not match the booking payment.", 409);
+    }
+  }
   const currentStatus = normalizePaymentStatusForRouting(payment);
   if (currentStatus === nextStatus || !canTransitionPaymentStatus(currentStatus, nextStatus)) {
     return payment;
@@ -3364,6 +3377,7 @@ const moneyRoutingStatus: MoneyRoutingStatus = capturedCancelledAppointment
     processor_charge_id: options?.processorChargeId ?? existingRouting?.processor_charge_id ?? payment.provider_payment_intent_id ?? null,
     processor_balance_transaction_id: options?.processorBalanceTransactionId ?? existingRouting?.processor_balance_transaction_id ?? null,
     reconciliation_status: reconciliationStatus,
+    ...(options?.lastReconciledAt ? { last_reconciled_at: options.lastReconciledAt } : {}),
     metadata: {
       paymentType: payment.payment_type,
       paymentStatus: payment.payment_status,
@@ -4744,10 +4758,10 @@ export async function syncStripeSettlementForPayment(
         : null;
 
     const routing = await syncPaymentRoutingRecord(supabase, payment.id, {
-      providerFeeAmount: balanceTransaction ? roundCurrency(balanceTransaction.fee / 100) : 0,
+      providerFeeAmount: balanceTransaction ? roundCurrency(balanceTransaction.fee / 100) : undefined,
       processorChargeId: latestCharge?.id ?? null,
       processorBalanceTransactionId: balanceTransaction?.id ?? null,
-      lastReconciledAt: new Date().toISOString()
+      lastReconciledAt: balanceTransaction ? new Date().toISOString() : undefined
     });
 
     if (routing) {
@@ -7437,7 +7451,9 @@ async function processStripeMoneyMovementWebhook(
       return { handled: false, connectedAccountId: null as string | null };
     }
 
-    await syncStripeWebhookPaymentStatus(supabase, payment, "captured", { event });
+    await syncStripeWebhookPaymentStatus(supabase, payment, "captured", { event,
+      processorChargeId: typeof eventObject.latest_charge === "string" ? eventObject.latest_charge : null
+    });
     await syncStripeSettlementForPayment(supabase, payment.id, { throwOnError: true });
     await syncGroupPaymentIntentProviderStatus({ paymentIntentId, outcome: "paid" });
     return { handled: true, connectedAccountId: null as string | null };
@@ -7483,6 +7499,10 @@ async function processStripeMoneyMovementWebhook(
       return { handled: false, connectedAccountId: null as string | null };
     }
 
+    // A successful authorization may still be awaiting capture.
+    if (event.type === "charge.succeeded" && eventObject.captured === false) {
+      return { handled: false, connectedAccountId: null as string | null };
+    }
     if (event.type === "charge.succeeded") {
       await syncStripeWebhookPaymentStatus(supabase, payment, "captured", {
         event,
@@ -7519,6 +7539,13 @@ async function processStripeMoneyMovementWebhook(
 
     const execution = executionResult.data as PayoutExecutionRow;
     const transfer = event.data.object as Stripe.Transfer;
+    const destination = typeof transfer.destination === "string" ? transfer.destination : transfer.destination?.id;
+    if (!destination || destination !== execution.target_provider_account_id
+      || transfer.currency !== execution.currency.toLowerCase()
+      || transfer.amount !== Math.round(Number(execution.net_transfer_amount) * 100)
+      || transfer.amount <= 0 || transfer.amount_reversed < 0 || transfer.amount_reversed > transfer.amount) {
+      throw new FintechServiceError("Stripe transfer does not match the payout execution.", 409);
+    }
     const now = new Date().toISOString();
 
     await persistPayoutExecutionRow(supabase, execution.id, {
