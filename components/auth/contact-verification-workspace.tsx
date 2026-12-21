@@ -140,7 +140,7 @@ export function ContactVerificationWorkspace() {
       setLastName(result.lastName);
       setPhone(result.phone);
       setSuccessMessage(result.canContinue
-        ? "Contact details are complete. Continue to choose your BVRB3R lane."
+        ? "Contact details are complete. Continue to Client Home."
         : "Contact details saved. Finish the remaining verification to continue.");
       await continueFromCanonicalState(result.nextPath);
     } catch (error) {
@@ -230,7 +230,7 @@ export function ContactVerificationWorkspace() {
       <Card className="w-full rounded-[34px] p-6 sm:p-8 lg:p-10">
         <Badge>Verify contact</Badge>
         <h1 className="mt-5 text-balance text-4xl font-semibold sm:text-5xl" data-display="true">
-          Verify email and phone before you choose your BVRB3R lane.
+          Verify your email and phone to continue to Home.
         </h1>
         <p className="mt-5 max-w-3xl text-sm leading-7 text-white/66 sm:text-base">
           Account creation stays fast, but we do not treat the account as fully onboarded until contact verification is complete.
@@ -276,7 +276,7 @@ export function ContactVerificationWorkspace() {
               </Button>
             </form>
             <p className="mt-3 text-sm leading-7 text-white/62">
-              We use your saved canonical profile row to decide whether you can move into lane selection. Your full name, email, and phone must all be present before dashboard access unlocks.
+              Confirm your full name, email and phone to finish setting up your account.
             </p>
             <div className="mt-5 flex flex-wrap gap-3 text-xs uppercase tracking-[0.22em] text-white/48">
               {payload?.missingFields?.length ? `Missing: ${payload.missingFields.join(", ").replaceAll("_", " ")}` : "Contact fields complete"}
@@ -307,7 +307,7 @@ export function ContactVerificationWorkspace() {
           <Card className="rounded-[28px] border border-white/8 bg-black/20 p-5">
             <p className="surface-label">Phone verification</p>
             <p className="mt-3 text-sm leading-7 text-white/62">
-              We send a short SMS code to the phone number attached to this account. Phone verification is required before role selection.
+              We send a short SMS code to the phone number attached to this account. Phone verification is required before you continue.
             </p>
             <form onSubmit={handleSendSms} className="mt-5 grid gap-3">
               <Button type="submit" variant="secondary" className="h-12 w-full" disabled={sendPhoneMutation.isPending}>

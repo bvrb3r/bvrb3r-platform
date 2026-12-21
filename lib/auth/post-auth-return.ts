@@ -41,7 +41,7 @@ export function normalizeSafePostAuthReturnPath(value: string | null | undefined
 
 export function isPostAuthReturnPathAllowedForUser(user: UserAccount, path: string) {
   if (matchesPrefix(path, "/dashboard/client")) {
-    return isClientRole(user.role);
+    return isClientRole(user.role) || isBarberAccountRole(user.role) || isShopOwnerRole(user.role);
   }
 
   if (matchesPrefix(path, "/dashboard/barber")) {

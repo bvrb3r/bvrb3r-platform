@@ -40,6 +40,7 @@ describe("post-auth public conversion return paths", () => {
 
   it("continues to deny cross-role dashboard escalation", () => {
     expect(resolveSafePostAuthReturnPath(client, "/dashboard/owner/money")).toBeNull();
-    expect(resolveSafePostAuthReturnPath(barber, "/dashboard/client/home")).toBeNull();
+    expect(resolveSafePostAuthReturnPath(barber, "/dashboard/client")).toBe("/dashboard/client");
+    expect(resolveSafePostAuthReturnPath(barber, "/dashboard/owner")).toBeNull();
   });
 });
