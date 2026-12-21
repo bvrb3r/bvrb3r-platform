@@ -21,4 +21,9 @@ do $$ begin
  if not exists(select from qa_finance.stripe_checks where result='amount_or_currency') then raise exception 'mismatch missed'; end if;
  if has_function_privilege('anon','public.qa_webhook_key()','execute') or has_function_privilege('authenticated','public.qa_stripe_report()','execute') then raise exception 'permissions'; end if;
 end $$;
+insert into qa_finance.refunded_probes values ('pi_probe','ch_probe','re_probe','txn_debit','txn_credit',6607,222,now());
+select public.qa_store_event('evt_probe','payment_intent.succeeded','pi_probe',6607,'usd',1700000000);
+do $$ begin if exists(select from qa_finance.confirmed_probes) then raise exception 'missing refund accepted'; end if; end $$;
+select public.qa_store_event('evt_back','charge.refunded','ch_probe',6607,'usd',1700000001);
+do $$ begin if (public.qa_stripe_report()->>'testFeesCents')::int<>222 then raise exception 'probe fee missing'; end if; end $$;
 rollback;
