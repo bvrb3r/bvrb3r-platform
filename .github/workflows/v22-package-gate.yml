@@ -1,6 +1,8 @@
 name: V22 package gate
 
 on:
+  push:
+    branches: [main]
   pull_request:
     branches:
       - main
@@ -24,6 +26,9 @@ jobs:
     name: Focused, full, security, migration, and build checks
     runs-on: ubuntu-latest
     timeout-minutes: 45
+    env:
+      NODE_OPTIONS: --max-old-space-size=6144
+      NEXT_TELEMETRY_DISABLED: "1"
 
     steps:
       - name: Check out exact pull-request head
@@ -106,7 +111,7 @@ jobs:
           tests/unit/stripe-webhook-secret-boundaries.spec.ts
 
       - name: Full test suite
-        run: npm test
+        run: npm test -- --maxWorkers=2
 
       - name: Lint
         run: npm run lint
