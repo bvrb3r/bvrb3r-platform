@@ -3,7 +3,7 @@ import { NextResponse } from "next/server";
 import { processCalendarSyncSchedule } from "@/lib/calendar-sync/worker";
 
 function authorized(request: Request) {
-  const bearer = request.headers.get("authorization")?.replace(/^Bearer\s+/i, "") ?? "";
+  const bearer = request.headers.get("authorization")?.match(/^Bearer\s+(\S+)$/i)?.[1] ?? "";
   const secrets = [process.env.CALENDAR_SYNC_CRON_SECRET, process.env.CRON_SECRET]
     .map((value) => value?.trim() ?? "")
     .filter(Boolean);

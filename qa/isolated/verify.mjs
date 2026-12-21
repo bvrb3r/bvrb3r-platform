@@ -2,7 +2,7 @@ import assert from "node:assert/strict"
 import {PGlite} from '@electric-sql/pglite'
 import {btree_gist} from '@electric-sql/pglite/contrib/btree_gist'
 import fs from 'node:fs'
-const db=new PGlite({extensions:{btree_gist}})
+let db=new PGlite({extensions:{btree_gist}})
 try {
 await db.exec(`create role anon; create role authenticated; create role service_role; create schema private; create schema extensions;
 create table appointment_services (
@@ -121,8 +121,29 @@ assert.equal((await rpc(`cancel_booking(${id},1,${u},'client')`)).reason,'stale_
 assert.equal((await rpc(`cancel_booking(${id},2,${u},'client')`)).outcome,'cancelled')
 assert.equal((await hold(4,4)).outcome,'created')
 console.log('Booking lifecycle passed')
+
+// Compare full synthetic rows including event IDs and timestamps after restart.
+async function capture(database) {
+  const state = {}
+  for (const table of ['appointments', 'booking_slot_holds', 'booking_events',
+                       'appointment_service_snapshots', 'booking_attributions']) {
+    state[table] = (await database.query(
+      `select to_jsonb(t) as row from public.${table} t order by to_jsonb(t)::text`
+    )).rows
+    assert.ok(state[table].length, table + ' should contain fixture records')
+  }
+  return state
+}
+const before = await capture(db)
+const archive = await db.dumpDataDir('none')
+await db.close()
+db = new PGlite({loadDataDir: archive, extensions: {btree_gist}})
+assert.deepEqual(await capture(db), before)
+assert.equal((await hold(5,4)).reason, 'slot_unavailable')
+assert.equal((await hold(6,5)).outcome, 'created')
+console.log('Offline restore, conflict protection and fresh write passed')
 } catch(e){console.error(e.message,e.where); process.exitCode=1}
-finally {await db.close()}
+finally {if (!db.closed) await db.close()}
 const wallet=new PGlite()
 try {
  const fixture=fs.readFileSync('wallet.sql','utf8')

@@ -4,7 +4,7 @@ import { runPr31AccountPrivacyWorker } from "@/lib/trust/account-privacy-worker"
 
 function isAuthorized(request: Request) {
   const expected = process.env.CRON_SECRET?.trim();
-  const received = request.headers.get("authorization")?.replace(/^Bearer\s+/i, "").trim();
+  const received = request.headers.get("authorization")?.match(/^Bearer\s+(\S+)$/i)?.[1];
   if (!expected || !received) return false;
   const expectedBuffer = Buffer.from(expected);
   const receivedBuffer = Buffer.from(received);
