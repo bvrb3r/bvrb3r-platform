@@ -466,7 +466,11 @@ describe("BarberScheduleWorkspace", () => {
         ],
         timeline: {
           ...buildSchedulePayload().timeline,
-          appointments: [buildAppointment("cancelled")]
+          appointments: [buildAppointment("cancelled", {
+            // Match the local working window in both standard and daylight time.
+            start: new Date(`${TEST_DATE_KEY}T10:00:00`).toISOString(),
+            end: new Date(`${TEST_DATE_KEY}T10:15:00`).toISOString()
+          })]
         }
       },
       isLoading: false,
