@@ -141,6 +141,16 @@ describe("phase 13 fintech domain", () => {
     expect(result.moneyRoutingStatus).toBe("ready_for_payout");
   });
 
+  it("rejects even a cent of missing or excess service allocation", () => {
+    for (const serviceAmount of [34.99, 35.01]) {
+      expect(() => calculatePaymentRouting({
+        paymentType: "pos_sale", paymentStatus: "captured", grossAmount: 40,
+        serviceAmount, tipAmount: 5, routingModel: "autobooth_rent",
+        barberReady: true, shopReady: true, appointmentCompleted: true
+      })).toThrow(/must reconcile/);
+    }
+  });
+
   it("keeps tips out of platform fees and out of AutoBooth rent application", () => {
     const result = calculatePaymentRouting({
       paymentType: "pos_sale",

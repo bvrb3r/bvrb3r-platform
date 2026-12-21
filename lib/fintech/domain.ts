@@ -443,7 +443,7 @@ export function calculatePaymentRouting(input: PaymentRoutingCalculationInput): 
     ? roundToTwo(Math.max(effectiveGrossAmount - tipAmount, 0))
     : roundToTwo(Math.max(input.serviceAmount, 0));
 
-  if (Math.abs(roundToTwo(serviceAmount + tipAmount) - effectiveGrossAmount) > 0.01) {
+  if (roundToTwo(serviceAmount + tipAmount) !== effectiveGrossAmount) {
     throw new Error("Service and tip amounts must reconcile to the effective payment gross.");
   }
 

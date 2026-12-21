@@ -4046,6 +4046,7 @@ async function syncRoutingExecutionState(supabase: SupabaseClient, routingId: st
   const transferExecutions = executions.filter((row) => row.execution_type === "transfer");
   const reversalExecutions = executions.filter((row) => row.execution_type === "reversal");
 
+  let unmatchedReversal = false;
   for (const transferExecution of transferExecutions) {
     const relatedReversals = reversalExecutions.filter((row) => row.source_execution_id === transferExecution.id);
     const executedAmount = transferExecution.execution_status === "executed"
@@ -4054,6 +4055,10 @@ async function syncRoutingExecutionState(supabase: SupabaseClient, routingId: st
     const reversedAmount = relatedReversals
       .filter((row) => row.execution_status === "reversed")
       .reduce((sum, row) => sum + numeric(row.amount), 0);
+    // Stripe reports a cumulative total. Never add it to local reversal rows.
+    const unmatched = Number(transferExecution.metadata?.stripeAmountReversedCents ?? 0)
+      > Math.round(reversedAmount * 100);
+    unmatchedReversal ||= unmatched;
     const targetAmount = transferExecution.target_subject_type === "barber"
       ? numeric(routing.barber_payout_amount)
       : numeric(routing.shop_split_amount);
@@ -4061,7 +4066,7 @@ async function syncRoutingExecutionState(supabase: SupabaseClient, routingId: st
       targetAmount,
       executedAmount,
       reversedAmount,
-      hasFailures: transferExecution.execution_status === "failed" || relatedReversals.some((row) => row.execution_status === "failed"),
+      hasFailures: unmatched || transferExecution.execution_status === "failed" || relatedReversals.some((row) => row.execution_status === "failed"),
       hasBlockedExecutions: transferExecution.execution_status === "blocked" || relatedReversals.some((row) => row.execution_status === "blocked"),
       routingStatus: routing.money_routing_status
     });
@@ -4107,7 +4112,7 @@ async function syncRoutingExecutionState(supabase: SupabaseClient, routingId: st
     targetAmount,
     executedAmount: totalExecutedAmount,
     reversedAmount: totalReversedAmount,
-    hasFailures: executions.some((row) =>
+    hasFailures: unmatchedReversal || executions.some((row) =>
       row.execution_status === "failed"
       && (row.execution_type !== "transfer" || !executedTransferSubjects.has(row.target_subject_type))
     ),
@@ -4117,6 +4122,8 @@ async function syncRoutingExecutionState(supabase: SupabaseClient, routingId: st
   const nextMoneyRoutingStatus: MoneyRoutingStatus =
     routing.money_routing_status === "refunded"
       ? "refunded"
+      : unmatchedReversal
+        ? "manual_review"
       : (targetAmount > 0 && netExecutedAmount === targetAmount && reconciliationStatus !== "manual_review")
         ? "paid_out"
         : routing.money_routing_status;
@@ -7543,6 +7550,8 @@ async function processStripeMoneyMovementWebhook(
     if (!destination || destination !== execution.target_provider_account_id
       || transfer.currency !== execution.currency.toLowerCase()
       || transfer.amount !== Math.round(Number(execution.net_transfer_amount) * 100)
+      || !Number.isSafeInteger(transfer.amount_reversed)
+      || (event.type === "transfer.reversed" && transfer.amount_reversed === 0)
       || transfer.amount <= 0 || transfer.amount_reversed < 0 || transfer.amount_reversed > transfer.amount) {
       throw new FintechServiceError("Stripe transfer does not match the payout execution.", 409);
     }
@@ -7554,6 +7563,14 @@ async function processStripeMoneyMovementWebhook(
       blocked_reason: null,
       executed_at: execution.executed_at ?? now,
       processor_transfer_id: transfer.id,
+      ...(transfer.amount_reversed > 0 ? {
+        metadata: {
+          ...execution.metadata,
+          stripeAmountReversedCents: Math.max(
+            Number(execution.metadata?.stripeAmountReversedCents ?? 0), transfer.amount_reversed
+          )
+        }
+      } : {}),
       reconciliation_status:
         transfer.amount_reversed > 0
           ? (transfer.amount_reversed >= transfer.amount ? "reversed" : "partially_reversed")

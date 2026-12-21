@@ -103,4 +103,16 @@ it.skipIf(process.env.ISOLATED_STRIPE_REHEARSAL !== "1")("reconciles a signed bo
   expect(settled.data).toEqual([{execution_status:"executed",reconciliation_status:"settled"}]);
   const result=await db.from("payment_routing_records").select("reconciliation_status,money_routing_status").eq("id",route.data.id).single();
   expect(result.data).toEqual({reconciliation_status:"settled",money_routing_status:"paid_out"});
+
+  const reversal={...transfer,id:"evt_rev_"+randomUUID(),type:"transfer.reversed",
+    data:{object:{...transfer.data.object,amount_reversed:1}}};
+  for(const duplicate of [false,true]){
+    expect(await send(reversal)).toMatchObject({duplicate,status:"processed"});
+  }
+  await send({...transfer,id:"evt_old_"+randomUUID(),type:"transfer.updated"});
+  const held=await db.from("payment_routing_records").select("reconciliation_status,money_routing_status")
+    .eq("id",route.data.id).single();
+  expect(held.data).toEqual({reconciliation_status:"manual_review",money_routing_status:"manual_review"});
+  const rows=await db.from("payout_executions").select("reconciliation_status").eq("payment_id",payment.data!.id);
+  expect(rows.data).toEqual([{reconciliation_status:"manual_review"}]);
 },30000);
