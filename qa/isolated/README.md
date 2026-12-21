@@ -20,3 +20,10 @@ comparisons and supplies missing baseline columns. Never link this temporary
 copy to any existing project or promote its migration history.
 The CI rehearsal runs on a fresh runner, with local Supabase, synthetic Auth
 users and no application secrets. The database disappears after each run.
+
+The full local replay compares all public table rows and RLS flags before
+and after an in-memory snapshot restore, then exercises booking again.
+The disposable hosted rehearsal verifies three authenticated Next.js sessions,
+guest and Architect denials, inbox isolation with synthetic in-app records,
+and signature rejection and replay handling for a synthetic ignored event.
+These checks do not certify live payment settlement or external messaging.

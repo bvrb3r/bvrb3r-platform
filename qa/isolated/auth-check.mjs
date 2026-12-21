@@ -83,7 +83,15 @@ try {
   assert.equal(audit.status,200)
   assert.deepEqual(await audit.json(),[{processing_status:'ignored'}])
   console.log('Signed synthetic webhook replay produced one ignored audit row')
-  for(const [, ,token,email] of sessions){
+  const markers = sessions.map(([profile_id])=>({
+    id:randomUUID(),profile_id,channel:'in_app',status:'sent',title:'QA private marker',body:'Isolated inbox test'
+  }))
+  const seeded = await fetch(env.API_URL+'/rest/v1/notifications',{
+    method:'POST',redirect:'error',body:JSON.stringify(markers),
+    headers:{apikey:env.SERVICE_ROLE_KEY,authorization:'Bearer '+env.SERVICE_ROLE_KEY,'content-type':'application/json'}
+  })
+  assert.equal(seeded.status,201,'seed private inbox markers')
+  for(const [id, ,token,email] of sessions){
     const jar = new Map()
     const client=createServerClient(env.API_URL,env.ANON_KEY,{cookies:{
       getAll:()=>Array.from(jar,([name,value])=>({name,value})),
@@ -95,11 +103,16 @@ try {
     const health=(await (await request('session/health',cookie)).json()).health
     assert.equal(health.authenticated,true)
     assert.equal(health.email,email)
-    assert.equal((await request('notifications',cookie)).status,200,'signed-in notification inbox')
+    const inbox=await request('notifications',cookie)
+    assert.equal(inbox.status,200,'signed-in notification inbox')
+    const items=(await inbox.json()).items
+    for(const marker of markers){
+      assert.equal(items.filter(item=>item.id===marker.id).length,marker.profile_id===id?1:0,'inbox separation')
+    }
     assert.equal((await request('architect/console',cookie)).status,403)
   }
   execFileSync('psql',['-h','127.0.0.1','-p','54322','-U','postgres','-d','postgres','-X','-v','ON_ERROR_STOP=1','-f',fileURLToPath(new URL('./booking.sql',import.meta.url))],{env:{PGPASSWORD:'postgres'}})
-  console.log('Booking lifecycle and three notification inbox reads passed')
+  console.log('Booking lifecycle and three private inbox reads and six cross-user exclusions passed')
   console.log('Next.js verified three sessions, guest denial and three Architect denials')
 } finally {
   if (app.exitCode===null) process.kill(-app.pid,'SIGTERM')

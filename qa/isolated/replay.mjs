@@ -1,10 +1,11 @@
 import { stagingSQL } from './staging.mjs'
+import assert from 'node:assert/strict'
 import fs from 'node:fs'
 import { PGlite } from '@electric-sql/pglite'
 import { btree_gist } from '@electric-sql/pglite/contrib/btree_gist'
 import { pgcrypto } from '@electric-sql/pglite/contrib/pgcrypto'
 import { postgis } from '@electric-sql/pglite-postgis'
-const db = new PGlite({ extensions: { btree_gist, pgcrypto, postgis } })
+let db = new PGlite({ extensions: { btree_gist, pgcrypto, postgis } })
 const root = '../../supabase/migrations/'
 let file = 'platform fixtures'
 try {
@@ -40,5 +41,23 @@ try {
  file = 'booking.sql'
  await db.exec(fs.readFileSync(file,'utf8'))
  console.log('Full schema booking passed')
+ file = 'full synthetic recovery'
+ async function snapshot() {
+   const tables = (await db.query("select tablename,rowsecurity from pg_tables where schemaname='public' order by tablename")).rows
+   assert.ok(tables.length >= 282)
+   const records = {}
+   for (const {tablename} of tables) {
+     assert.match(tablename,/^[a-z0-9_]+$/)
+     records[tablename]=(await db.query(`select to_jsonb(t) as row from public."${tablename}" t order by to_jsonb(t)::text`)).rows
+   }
+   return {tables,records}
+ }
+ const before=await snapshot()
+ const archive=await db.dumpDataDir('none')
+ await db.close()
+ db = new PGlite({loadDataDir:archive,extensions:{btree_gist,pgcrypto,postgis}})
+ assert.deepEqual(await snapshot(),before)
+ await db.exec(fs.readFileSync('booking.sql','utf8'))
+ console.log(before.tables.length,'public tables compared and booking retested after restore')
 } catch(e) { console.error(file,e.message,e.where,e.position); process.exitCode=1 }
-finally { await db.close() }
+finally { if (!db.closed) await db.close() }
