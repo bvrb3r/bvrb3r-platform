@@ -29,6 +29,8 @@ try {
    await db.exec(sql)
  }
  console.log(files.length,'migrations replayed')
+ file = 'architect.sql'
+ await db.exec(fs.readFileSync(file,'utf8'))
  file = 'synthetic staging fixtures'
  for (const name of ['client','blaze','owner']) {
    await db.query("insert into auth.users(id,email,raw_user_meta_data) values(gen_random_uuid(),$1,'{}')",[name+'@bvrb3r.demo'])

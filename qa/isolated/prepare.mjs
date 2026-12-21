@@ -15,4 +15,5 @@ for (const name of fs.readdirSync('supabase/migrations').filter(f=>f.endsWith('.
   const sql = stagingSQL(name,fs.readFileSync('supabase/migrations/'+name,'utf8'))
   fs.writeFileSync(path.join(out,'migrations',name),sql)
 }
+fs.copyFileSync('qa/isolated/architect.sql',path.join(out,'migrations','20261221000000_qa_architect.sql'))
 console.log(temp)
