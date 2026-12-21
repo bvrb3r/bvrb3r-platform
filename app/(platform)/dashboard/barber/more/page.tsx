@@ -1,3 +1,5 @@
+import {sandboxEnabled} from "@/app/sandbox/finance/access";
+import Link from "next/link";
 import { BarberSettingsScreen } from "@/components/barber-experience/barber-settings-screen";
 import { DashboardShell } from "@/components/dashboard/dashboard-shell";
 import type { DashboardHeaderNotificationItem } from "@/components/dashboard/dashboard-header-actions";
@@ -40,6 +42,7 @@ export default async function BarberMorePage({
       hidePageHeader
       headerNotificationItems={headerNotificationItems}
     >
+      {sandboxEnabled() && <Link href="/sandbox/finance/barber">Sandbox · Financial Center</Link>}
       <BarberSettingsScreen
         user={user}
         initialSection={params.section}

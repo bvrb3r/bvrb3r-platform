@@ -1,3 +1,4 @@
+import fs from 'node:fs'
 import assert from 'node:assert/strict'
 import { randomUUID } from 'node:crypto'
 import { execFileSync } from 'node:child_process'
@@ -43,7 +44,7 @@ const fakeKey = 'sk_test_'+randomUUID()
 const stripe = new Stripe(fakeKey)
 const app = spawn(process.execPath,['node_modules/next/dist/bin/next','dev','-H','127.0.0.1','-p','39131'],{
   cwd:fileURLToPath(new URL('../../',import.meta.url)),
-  env:{STRIPE_SECRET_KEY:fakeKey,STRIPE_WEBHOOK_SECRET:signingSecret,PATH:process.env.PATH,HOME:process.env.HOME,NEXT_TELEMETRY_DISABLED:'1',
+  env:{ISOLATED_STRIPE_REHEARSAL:'1',STRIPE_SECRET_KEY:fakeKey,STRIPE_WEBHOOK_SECRET:signingSecret,PATH:process.env.PATH,HOME:process.env.HOME,NEXT_TELEMETRY_DISABLED:'1',
     NEXT_PUBLIC_AUTH_MODE:'supabase',NEXT_PUBLIC_SUPABASE_URL:env.API_URL,
     NEXT_PUBLIC_SUPABASE_ANON_KEY:env.ANON_KEY,SUPABASE_SERVICE_ROLE_KEY:env.SERVICE_ROLE_KEY},
   stdio:'ignore',detached:true
@@ -91,6 +92,16 @@ try {
     headers:{apikey:env.SERVICE_ROLE_KEY,authorization:'Bearer '+env.SERVICE_ROLE_KEY,'content-type':'application/json'}
   })
   assert.equal(seeded.status,201,'seed private inbox markers')
+  // The runner is disposable. Never provision memberships on a hosted project.
+  const schema=['reconciliation.sql','stripe-inbox.sql','stripe-probes.sql','refund-policy.sql','refund-controls.sql','centers.sql']
+    .map(file=>fs.readFileSync(new URL(file,import.meta.url),'utf8')).join('\n')
+  for(const [id] of sessions) assert.match(id,/^[a-f0-9-]{36}$/)
+  execFileSync('psql',['-h','127.0.0.1','-p','54322','-U','postgres','-d','postgres','-X','-v','ON_ERROR_STOP=1'],
+    {env:{PGPASSWORD:'postgres'},input:schema+`
+      insert into qa_finance.center_access(uid,barber_id,reviewer) values
+       ('${sessions[1][0]}','3738ba51-df72-585a-b043-073a3690563e',false),
+       ('${sessions[2][0]}',null,true);
+      notify pgrst,'reload schema';`})
   for(const [id, ,token,email] of sessions){
     const jar = new Map()
     const client=createServerClient(env.API_URL,env.ANON_KEY,{cookies:{
@@ -100,6 +111,15 @@ try {
     const {error}=await client.auth.setSession(token)
     assert.equal(error,null)
     const cookie=Array.from(jar,([name,value])=>name+'='+value).join('; ')
+    for(const mode of ['barber','architect']){
+      const allowed=mode==='barber'?id===sessions[1][0]:id===sessions[2][0]
+      const heading=mode==='barber'?'Barber Financial Center':'Architect Resolution Center'
+      const page=await fetch('http://127.0.0.1:39131/sandbox/finance/'+mode,{headers:{cookie},redirect:'error'})
+      assert.equal(page.status,200)
+      const html=await page.text()
+      assert.equal(html.includes('<h1>'+heading+'</h1>'),allowed,'center role '+mode)
+      if(!allowed)assert.ok(html.includes('Access denied.'),'Explicit denial '+mode)
+    }
     const health=(await (await request('session/health',cookie)).json()).health
     assert.equal(health.authenticated,true)
     assert.equal(health.email,email)
@@ -112,6 +132,7 @@ try {
     assert.equal((await request('architect/console',cookie)).status,403)
   }
   execFileSync('psql',['-h','127.0.0.1','-p','54322','-U','postgres','-d','postgres','-X','-v','ON_ERROR_STOP=1','-f',fileURLToPath(new URL('./booking.sql',import.meta.url))],{env:{PGPASSWORD:'postgres'}})
+  console.log('Finance centers rendered for two authorized sessions and denied four cross-role reads')
   console.log('Booking lifecycle and three private inbox reads and six cross-user exclusions passed')
   console.log('Next.js verified three sessions, guest denial and three Architect denials')
 } finally {
