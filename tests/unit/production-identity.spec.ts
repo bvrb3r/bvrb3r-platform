@@ -260,10 +260,20 @@ import {
   getContactVerificationState,
   initializeProductionRoleSelection,
   updateContactVerificationProfile,
+  sendPhoneVerificationChallenge,
   verifyPhoneVerificationChallenge
 } from "@/lib/auth/production-identity";
 
 describe("production identity provisioning", () => {
+  it("rejects phone verification without a configured provider before sending or logging codes", async () => {
+    const log = vi.spyOn(console,"info").mockImplementation(()=>{});
+    try {
+      await expect(sendPhoneVerificationChallenge({id:"qa-unconfigured"}, {phone:"+18135550190"}))
+        .rejects.toThrow("SMS verification is unavailable");
+      expect(log).not.toHaveBeenCalled();
+    } finally { log.mockRestore(); }
+  });
+
   let state: TableState;
 
   beforeEach(() => {

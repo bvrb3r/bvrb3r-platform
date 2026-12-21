@@ -1749,18 +1749,6 @@ function buildChallengeHash(profileId: string, phone: string, code: string) {
 }
 
 async function deliverPhoneCode(phone: string, code: string) {
-  console.info("[auth] sms delivery readiness", {
-    phone,
-    hasTwilioConfig: hasTwilioDeliveryConfig(),
-    usesMessagingService: Boolean(runtimeConfig.twilioMessagingServiceSid),
-    usesFromNumber: Boolean(runtimeConfig.twilioFromNumber)
-  });
-
-  if (!hasTwilioDeliveryConfig()) {
-    console.info(`[auth] SMS verification code for ${phone}: ${code}`);
-    return { degraded: true };
-  }
-
   const params = new URLSearchParams();
   params.set("To", phone);
   params.set("Body", `Your BVRB3R verification code is ${code}. It expires in 10 minutes.`);
@@ -1781,19 +1769,10 @@ async function deliverPhoneCode(phone: string, code: string) {
   });
 
   if (!response.ok) {
-    const body = await response.text().catch(() => "");
-    console.error("[auth] sms delivery failed", {
-      phone,
-      status: response.status,
-      body
-    });
-    throw new Error(body || "Unable to send the SMS verification code.");
+    console.error("[auth] sms delivery failed", { status: response.status });
+    throw new Error("Unable to send the SMS verification code.");
   }
 
-  console.info("[auth] sms delivery succeeded", {
-    phone,
-    status: response.status
-  });
   return { degraded: false };
 }
 
@@ -1956,6 +1935,9 @@ export async function sendPhoneVerificationChallenge(
   authUser: AuthUserLike,
   input: { phone?: string | null }
 ): Promise<SendPhoneChallengeResult> {
+  if (!hasTwilioDeliveryConfig()) {
+    throw new Error("SMS verification is unavailable. Please try again later.");
+  }
   const profileId = await resolveProfileId(authUser);
   const requestedPhone = normalizePhoneNumber(input.phone ?? null);
   let profileBeforeSend = await readProfile(profileId);
@@ -2048,6 +2030,7 @@ export async function sendPhoneVerificationChallenge(
   const expiresAt = new Date(Date.now() + 10 * 60 * 1000).toISOString();
   const codeHash = buildChallengeHash(profileId, canonicalPhone, code);
   const persisted = await writePhoneChallenge(profileId, canonicalPhone, codeHash, expiresAt);
+  if (!persisted) throw new Error("Could not save the verification challenge. No SMS was sent.");
   const delivery = await deliverPhoneCode(canonicalPhone, code);
   console.info("[auth] phone send delivery result", {
     profileId,
