@@ -1,3 +1,4 @@
+import { SandboxLedger } from "./funded-checkout";
 import { reconcileBatch } from "./reconcile";
 import { authorizeSandboxBooking } from "../../lib/fintech/booking-quote";
 import { expect, it, vi } from "vitest";
@@ -25,12 +26,20 @@ it.skipIf(process.env.ISOLATED_STRIPE_REHEARSAL !== "1")("reconciles a signed bo
   const {data:appt,error} = await db.from("appointments").select("id,barber_id,client_id").single();
   expect(error).toBeNull();
   const intent = "pi_qa_" + randomUUID();
+  const ledger = new SandboxLedger();
+  const owner = appt!.barber_id;
+  const month = "2026-12";
+  const windowId = "week-3";
+  ledger.fund("qa-subscription",owner,month,2300,"settled");
+  const funded = ledger.checkout(intent,owner,month,windowId,5500,700,290);
+  expect(funded).toMatchObject({covered:225,contribution:120,barber:6200});
   const quote = authorizeSandboxBooking(5500, 700);
+  expect(funded.total).toBe(quote.total);
   expect(quote).toMatchObject({fee:407,total:6607,barber:6200,card:222});
   vi.stubEnv("QA_BOOKING_QUOTE",JSON.stringify({intent,service:quote.service,tip:quote.tip}));
   const payment = await db.from("payments").insert({
     appointment_id:appt!.id,barber_id:appt!.barber_id,client_id:appt!.client_id,
-    amount:quote.total/100,currency:"usd",provider:"stripe",provider_payment_intent_id:intent,
+    amount:funded.total/100,currency:"usd",provider:"stripe",provider_payment_intent_id:intent,
     payment_type:"booking",type:"booking",status:"pending",payment_status:"pending"
   }).select("id").single();
   expect(payment.error).toBeNull();
@@ -120,6 +129,9 @@ it.skipIf(process.env.ISOLATED_STRIPE_REHEARSAL !== "1")("reconciles a signed bo
   }]);
   expect(batch).toEqual({issues:[],projected:117,reconciled:117});
 
+  ledger.verify(intent,cents(route.data.provider_gross_amount),cents(route.data.provider_fee_amount),true);
+  expect(ledger.batch(owner,month,windowId)).toEqual({created:true,cents:6200});
+  expect(ledger.batch(owner,month,windowId)).toEqual({created:false,cents:6200});
   const reversal={...transfer,id:"evt_rev_"+randomUUID(),type:"transfer.reversed",
     data:{object:{...transfer.data.object,amount_reversed:1}}};
   for(const duplicate of [false,true]){
@@ -131,4 +143,8 @@ it.skipIf(process.env.ISOLATED_STRIPE_REHEARSAL !== "1")("reconciles a signed bo
   expect(held.data).toEqual({reconciliation_status:"manual_review",money_routing_status:"manual_review"});
   const rows=await db.from("payout_executions").select("reconciliation_status").eq("payment_id",payment.data!.id);
   expect(rows.data).toEqual([{reconciliation_status:"manual_review"}]);
+  ledger.verify(intent,funded.total,funded.card,true,held.data?.money_routing_status==="manual_review");
+  expect(ledger.report(owner,month)).toMatchObject({alerts:1,spent:225,barber:6200});
+  expect(()=>ledger.batch(owner,month,windowId)).toThrow("batch held");
+  ledger.close();
 },30000);
