@@ -111,7 +111,7 @@ function getPrimaryFocusLabel(role: Role) {
       return "Barber tools";
     case "client_user":
     case "client":
-      return "Client home";
+      return "Home";
     default:
       return "Workspace";
   }
@@ -268,9 +268,9 @@ function getUtilityCards(user: UserAccount): UtilityCard[] {
     case "client_user":
     case "client":
       return [
-        { label: "Client tabs", value: "5", detail: "Home, Search, Culture, Messages, and More stay tied to this authenticated client account only.", icon: CalendarDays },
+        { label: "Social tabs", value: "5", detail: "Home, Discover, Create, Clips and Profile are available to everyone.", icon: CalendarDays },
         { label: "Discovery", value: "Live", detail: "Barber and shop recommendations build from real activity, not seeded client data.", icon: Sparkles },
-        { label: "More", value: "Connected", detail: "Wallet, rewards, referrals, receipts, preferences, and settings stay inside More instead of crowding the dock.", icon: UserRound }
+        { label: "More", value: "Connected", detail: "Open Profile to find Activity, saved posts and settings.", icon: UserRound }
       ];
     default:
       return [{ label: "Workspace", value: "Ready", detail: "Role-aware view", icon: Sparkles }];

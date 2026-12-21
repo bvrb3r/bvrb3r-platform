@@ -10,7 +10,7 @@ export function ClientSidebar({ activeTab }: { activeTab?: ClientAppTab }) {
     <aside className="hidden lg:block">
       <div className="sticky top-5 space-y-4">
         <nav
-          aria-label="Client primary navigation"
+          aria-label="Social primary navigation"
           className="bvr-glass-card rounded-[28px] p-3"
         >
           <div className="space-y-2">

@@ -16,7 +16,7 @@ export function ClientBottomNav({ activeTab, mode = "client" }: { activeTab?: Cl
 
   return (
     <div className="fixed inset-x-2 bottom-[calc(env(safe-area-inset-bottom,0px)+0.75rem)] z-50 sm:inset-x-3 lg:hidden">
-      <nav className="mobile-dock mx-auto flex max-w-[88rem] items-center gap-2 rounded-[28px] border border-white/10 px-3 py-3 shadow-[0_22px_44px_rgba(0,0,0,0.42)]" aria-label={mode === "guest" ? "Guest mobile navigation" : "Client mobile navigation"}>
+      <nav className="mobile-dock mx-auto flex max-w-[88rem] items-center gap-2 rounded-[28px] border border-white/10 px-3 py-3 shadow-[0_22px_44px_rgba(0,0,0,0.42)]" aria-label={mode === "guest" ? "Guest mobile navigation" : "Social mobile navigation"}>
         {items.map((item) => {
           const Icon = item.icon;
           const isActive = item.key === activeTab;

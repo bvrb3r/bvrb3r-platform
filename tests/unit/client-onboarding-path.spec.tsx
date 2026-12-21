@@ -121,7 +121,7 @@ describe("client onboarding path UI", () => {
     });
   });
 
-  it("renders Client Home handoff without creating a dead action", async () => {
+  it("renders Home handoff without creating a dead action", async () => {
     fetchMock.mockResolvedValueOnce(jsonResponse({
       nextPath: "/dashboard/client",
       state: { status: "completed" }
@@ -133,7 +133,7 @@ describe("client onboarding path UI", () => {
     fireEvent.change(screen.getByLabelText("Booking Timing"), { target: { value: "just_browsing" } });
     fireEvent.change(screen.getByLabelText("Search Priority"), { target: { value: "closest_to_me" } });
     fireEvent.change(screen.getByLabelText("First Booking Mission"), { target: { value: "enter_client_home" } });
-    fireEvent.click(screen.getByRole("button", { name: "Enter Client Home" }));
+    fireEvent.click(screen.getByRole("button", { name: "Go to Home" }));
 
     await waitFor(() => {
       expect(replaceMock).toHaveBeenCalledWith("/dashboard/client");

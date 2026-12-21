@@ -28,7 +28,7 @@ export function PublicShopFavoriteAction({
   }
 
   if (!canFavorite) {
-    return <span className="status-pill text-white/72">Favorite from a client account</span>;
+    return <span className="status-pill text-white/72">Sign in with your User Account to save favorites</span>;
   }
 
   return (

@@ -94,7 +94,7 @@ export function ClientBridgeClaimScreen({
 
           {status === "claimed" ? (
             <p className="mx-auto mt-5 max-w-lg text-sm leading-7 text-white/60">
-              {result?.appointmentsMerged ?? 0} appointment record{result?.appointmentsMerged === 1 ? "" : "s"} and {result?.queueEntriesMerged ?? 0} queue visit{result?.queueEntriesMerged === 1 ? "" : "s"} now belong to this client account.
+              {result?.appointmentsMerged ?? 0} appointment record{result?.appointmentsMerged === 1 ? "" : "s"} and {result?.queueEntriesMerged ?? 0} queue visit{result?.queueEntriesMerged === 1 ? "" : "s"} now belong to this User Account.
             </p>
           ) : status === "declined" ? (
             <p className="mx-auto mt-5 max-w-lg text-sm leading-7 text-white/60">
@@ -103,7 +103,7 @@ export function ClientBridgeClaimScreen({
           ) : (
             <>
               <p className="mx-auto mt-5 max-w-lg text-sm leading-7 text-white/60">
-                This single-use link was sent to {claim.maskedContact}. It can attach the guest visit to your verified client account; it never moves external payment data.
+                This single-use link was sent to {claim.maskedContact}. It can attach the guest visit to your verified User Account; it never moves external payment data.
               </p>
               {claim.expiresAt && claim.state === "claimable" ? (
                 <p className="mt-4 inline-flex items-center gap-2 text-xs text-white/45">
@@ -126,7 +126,7 @@ export function ClientBridgeClaimScreen({
                     Sign in to claim
                   </Button>
                   <Button variant="secondary" onClick={() => window.location.assign(`/signup?redirect=/claim/${token}`)}>
-                    Create client account
+                    Create User Account
                   </Button>
                 </>
               )}

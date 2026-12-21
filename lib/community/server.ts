@@ -25,7 +25,7 @@ export async function community(actor:string, op="read", target:string|null=null
     const upload=await bucket.upload(key,bytes,{contentType:video?"video/mp4":"image/webp"});
     if(upload.error) throw upload.error;
   }
-  const {data,error}=await db.rpc("client_community_v2",{...scope,a:actor,op,target_id:target,content,media_key:key});
+  const {data,error}=await db.rpc("user_social_v3",{...scope,a:actor,op,target_id:target,content,media_key:key});
   if(error||!data){
     if(key) await bucket.remove([key]);
     throw Error("Community query failed");

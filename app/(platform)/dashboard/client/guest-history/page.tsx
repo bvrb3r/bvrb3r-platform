@@ -7,7 +7,7 @@ export const dynamic = "force-dynamic";
 
 export const metadata: Metadata = {
   title: "Resolve guest history · BVRB3R",
-  description: "Securely resolve eligible guest visits against your verified client account."
+  description: "Securely resolve eligible guest visits against your verified User Account."
 };
 
 export default async function ClientGuestHistoryPage() {

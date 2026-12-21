@@ -321,10 +321,10 @@ export function ClientOnboardingWorkspace({ step }: { step: ClientOnboardingStep
               <OptionSelect id="searchPriority" label="Search Priority" value={searchPriority} options={CLIENT_SEARCH_PRIORITY_OPTIONS} onChange={setSearchPriority} />
               <OptionSelect id="firstBookingMission" label="First Booking Mission" value={firstBookingMission} options={CLIENT_FIRST_BOOKING_MISSION_OPTIONS} onChange={setFirstBookingMission} />
               <div className="rounded-[22px] border border-[#C4F24E]/16 bg-[#C4F24E]/8 p-4 text-sm leading-7 text-white/70">
-                First action route: {firstBookingMission === "enter_client_home" ? "Enter Client Home" : "Find My First Cut"}
+                First action route: {firstBookingMission === "enter_client_home" ? "Go to Home" : "Find My First Cut"}
               </div>
               <Button type="submit" className="h-12 w-full" disabled={busy}>
-                {firstBookingMission === "enter_client_home" ? "Enter Client Home" : "Find My First Cut"}
+                {firstBookingMission === "enter_client_home" ? "Go to Home" : "Find My First Cut"}
               </Button>
             </form>
             {errorMessage ? <p className="mt-4 text-sm leading-7 text-[#ff8f8f]">{errorMessage}</p> : null}
@@ -334,7 +334,7 @@ export function ClientOnboardingWorkspace({ step }: { step: ClientOnboardingStep
             <p className="surface-label text-[#e4f9b8]">Booking ready gate</p>
             <h2 className="mt-4 text-2xl font-semibold">Booking confirmation stays gated.</h2>
             <p className="mt-4 text-sm leading-7 text-white/62">
-              First Booking Mission routes to discovery or Client Home. Final confirmation still requires a real barber or shop, service, time, policy acceptance, and payment method only when payment is required.
+              First Booking Mission routes to discovery or Home. Final confirmation still requires a real barber or shop, service, time, policy acceptance, and payment method only when payment is required.
             </p>
             <div className="mt-6 grid gap-3 text-sm text-white/68">
               <p>Service interest: {getClientOptionLabel(serviceInterest, CLIENT_SERVICE_INTEREST_OPTIONS) || "Needs setup"}</p>

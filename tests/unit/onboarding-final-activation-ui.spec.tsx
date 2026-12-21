@@ -46,7 +46,7 @@ describe("onboarding final activation UI", () => {
     expect(screen.getByTestId("onboarding-final-activation")).toBeInTheDocument();
     expect(screen.getByText("Client")).toBeInTheDocument();
     expect(screen.getByText("You're ready.")).toBeInTheDocument();
-    expect(screen.getByText("Enter Client Home")).toHaveAttribute("href", "/dashboard/client");
+    expect(screen.getByText("Go to Home")).toHaveAttribute("href", "/dashboard/client");
     expect(screen.getByText("100%")).toBeInTheDocument();
     expect(container.textContent).not.toMatch(/client_user|barber_user|shop_owner_user|guest_user/);
     expect(container.textContent).not.toMatch(/profiles\.role|auth\.uid|username_normalized|owner_profile_id|shop_id/);

@@ -15,7 +15,7 @@ export default async function BarberDashboardPage() {
     return <ScopedOverview actor={user.id} lane="barber"/>;
   }
   return (
-    <><Link className="block p-3" href="/dashboard/client">← Client Home</Link><DashboardShell
+    <><Link className="block p-3" href="/dashboard/client">← Home</Link><DashboardShell
       user={user}
       activeHref="/dashboard/barber"
       title=""

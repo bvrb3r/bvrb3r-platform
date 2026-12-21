@@ -164,7 +164,7 @@ export function ClientEngagementPanel() {
                     <p className="font-medium">{reward.title}</p>
                     <span className={reward.unlocked ? "status-pill text-[#e4f9b8]" : "status-pill text-white/58"}>{reward.pointsRequired} pts</span>
                   </div>
-                  <p className="mt-2 text-sm text-white/58">{reward.unlocked ? "Ready to claim from your client home." : "Keep booking, reviewing, and referring to reach this reward."}</p>
+                  <p className="mt-2 text-sm text-white/58">{reward.unlocked ? "Ready to claim from Home." : "Keep booking, reviewing, and referring to reach this reward."}</p>
                 </div>
               ))}
             </div>
@@ -192,7 +192,7 @@ export function ClientEngagementPanel() {
             <div className="rounded-[22px] border border-[#C4F24E]/18 bg-[#C4F24E]/8 p-4">
               <p className="surface-label text-[#e4f9b8]">Activation links</p>
               <p className="mt-3 text-2xl font-semibold" data-display="true">{mobileSummary?.deepLinks.length ?? 0}</p>
-              <p className="mt-2 text-sm text-white/62">Deep links are ready for bookings, discovery, referrals, and your client home.</p>
+              <p className="mt-2 text-sm text-white/62">Deep links are ready for bookings, discovery, referrals, and Home.</p>
             </div>
           </div>
           <div className="mt-4 rounded-[22px] border border-white/8 bg-black/20 p-4 text-sm text-white/64">
@@ -231,7 +231,7 @@ export function ClientEngagementPanel() {
                 </div>
               </div>
             )) : (
-              <div className="empty-state-panel rounded-[22px] p-5 text-sm text-white/58">Follow a barber to keep rebooking, portfolio updates, and availability close to your client home.</div>
+              <div className="empty-state-panel rounded-[22px] p-5 text-sm text-white/58">Follow a barber to keep rebooking, portfolio updates, and availability close to Home.</div>
             )}
           </div>
           {primarySuggestion ? (

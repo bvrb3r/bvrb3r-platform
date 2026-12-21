@@ -879,7 +879,7 @@ export function BookingForm({ mode = "client" }: { mode?: "client" | "guest" } =
 
   async function applyPromotion(selection: { promotionId?: string; promotionCode?: string }) {
     if (isGuestMode) {
-      setPromotionFeedback({ tone: "info", message: "Promo codes require a signed-in client account for now." });
+      setPromotionFeedback({ tone: "info", message: "Sign in with your User Account to apply a promo code." });
       return null;
     }
 

@@ -1,5 +1,6 @@
 import { ClientAppShell } from "@/components/client-experience/client-app-shell";
 import { ClientPublicProfileEditor } from "@/components/client-experience/client-public-profile-editor";
+import { redirect } from "next/navigation";
 import { isClientRole } from "@/lib/auth/roles";
 import { getClientExperienceContext } from "@/lib/client-experience/session";
 
@@ -8,13 +9,7 @@ export default async function ClientPublicProfilePage() {
   const user = context.viewer;
 
   if (!isClientRole(user.role)) {
-    return (
-      <ClientAppShell activeTab="more">
-        <div className="rounded-[24px] border border-red-400/25 bg-red-500/10 p-5 text-sm font-bold text-red-100">
-          Client public profiles are available for client accounts.
-        </div>
-      </ClientAppShell>
-    );
+    redirect("/dashboard/client?view=edit");
   }
 
   return (

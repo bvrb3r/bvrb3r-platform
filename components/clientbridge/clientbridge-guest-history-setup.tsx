@@ -83,7 +83,7 @@ export function ClientBridgeGuestHistorySetup() {
               </div>
               <p className="mt-3 text-sm leading-6 text-white/62">
                 {mergedVisits > 0
-                  ? `${mergedVisits} eligible visit record${mergedVisits === 1 ? " was" : "s were"} merged into this client account.`
+                  ? `${mergedVisits} eligible visit record${mergedVisits === 1 ? " was" : "s were"} merged into this User Account.`
                   : "No eligible guest history is waiting to be merged. Your setup is resolved."}
               </p>
               <Link href="/road" className="bvr-primary-action mt-5 inline-flex min-h-11 items-center px-5 text-xs">Return to The Road</Link>

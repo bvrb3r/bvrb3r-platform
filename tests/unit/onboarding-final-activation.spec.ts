@@ -92,14 +92,14 @@ describe("onboarding final activation model", () => {
     expect(owner.userFacingRoleLabel).toBe("Shop Owner");
   });
 
-  it("routes Client final action to discovery first, then Client Home when booking path is complete", () => {
+  it("routes Client final action to discovery first, then Home when booking path is complete", () => {
     const discovery = buildFinalActivationFromContext("client", clientAccount);
     expect(discovery.progressPercent).toBe(100);
     expect(discovery.finalAction.label).toBe("Find My First Cut");
     expect(discovery.finalActionHref).toContain("/discover");
 
     const home = buildFinalActivationFromContext("client", clientAccount, { firstBookingExists: true });
-    expect(home.finalAction).toEqual({ label: "Enter Client Home", href: "/dashboard/client" });
+    expect(home.finalAction).toEqual({ label: "Go to Home", href: "/dashboard/client" });
   });
 
   it("routes Barber and Shop Owner final actions to the correct Home surfaces only when required readiness passes", () => {

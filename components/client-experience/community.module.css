@@ -41,3 +41,21 @@
 .row a[aria-current]{box-shadow:inset 0 -2px currentColor}
 .shell label select{width:auto}
 .shell main article p{overflow-wrap:anywhere}
+.shell .reel{scroll-snap-type:y mandatory;overflow-y:auto;overscroll-behavior:contain;height:calc(100dvh - 154px - env(safe-area-inset-bottom) - env(safe-area-inset-top));margin:0 -16px;background:black}
+.shell .clip{scroll-snap-align:start;position:relative;padding:0;height:100%;border-radius:0;background:black;color:white}
+.shell .clip video{width:100%;height:100%;max-height:none;margin:0;object-fit:contain}
+.shell .play{position:absolute;inset:0;width:100%;font-size:30px;background:linear-gradient(transparent 55%,#000a)}
+.shell .tools{position:absolute;display:grid;right:10px;bottom:28px;gap:8px;text-shadow:0 1px 3px black}
+.shell .tools :is(a,button){color:white;min-width:44px;background:#1119;border-radius:22px;padding:7px;flex-direction:column;font-size:12px;border:0}
+.shell .caption{position:absolute;bottom:18px;left:20px;right:74px;max-height:30%;overflow:auto}
+.shell .viewer{margin:auto;background:#121212;color:white;border:0;padding:18px;width:min(100vw,490px);border-radius:20px;max-height:96dvh}
+.viewer::backdrop{background:#000d}
+.shell .viewer .row{justify-content:space-between}
+.shell .viewer video,.photo{height:58dvh;width:100%;background:center/contain no-repeat;margin:0}
+.shell .quote{border:1px solid var(--line);border-radius:14px;padding:12px;display:block;margin:10px auto;font-weight:400}
+.shell .topic{background:#8882;border-radius:22px;padding:0 14px}
+.shell .topic[aria-pressed=true]{background:var(--ink);color:var(--paper)}
+.shell .tag{display:inline;min-height:auto;color:#2874e8}
+.shell .stats{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.shell .stats div{background:#8881;border-radius:16px;padding:14px;text-transform:capitalize}
+.shell .stats strong{display:block;font-size:26px}

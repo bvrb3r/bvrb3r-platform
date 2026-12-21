@@ -7,7 +7,7 @@ export async function ScopedOverview({actor,lane}:{actor:string;lane:"barber"|"s
   const rows:Row[]=result.data??[];
   const title={barber:"Professional Dashboard",shop:"Business Dashboard",client:"My appointments"}[lane];
   return <main className="mx-auto max-w-xl space-y-6 p-6">
-    <Link href="/dashboard/client">← Client Home</Link>
+    <Link href="/dashboard/client">← Home</Link>
     <h1 className="text-3xl font-bold">{title}</h1>
     <h2>{lane==="shop"?"Verified shops":lane==="barber"?"Upcoming appointments":"Recent appointments"}</h2>
     {result.error?<p role="alert">Cannot load this workspace. Return home and check your access.</p>:

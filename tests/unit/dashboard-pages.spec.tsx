@@ -426,7 +426,7 @@ describe("dashboard role pages", () => {
     render(await ClientDashboardPage({searchParams:Promise.resolve({})}));
 
     expect(getAuthorizedUserMock).toHaveBeenCalledWith(["client_user","barber_user","shop_owner_user"]);
-    expect(screen.getByRole("navigation",{name:"Client"})).toBeInTheDocument();
+    expect(screen.getByRole("navigation",{name:"Social navigation"})).toBeInTheDocument();
     expect(screen.getByText("Home")).toBeInTheDocument();
     expect(screen.queryByText("Owner control center")).not.toBeInTheDocument();
   });

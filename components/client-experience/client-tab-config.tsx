@@ -1,7 +1,7 @@
 import type { Route } from "next";
 import {
   CircleUserRound,
-  Bell,
+  Clapperboard,
   Home,
   SquarePlus,
   Search,
@@ -10,11 +10,12 @@ import {
   type LucideIcon
 } from "lucide-react";
 
-export type ClientAppTab = "home" | "search" | "culture" | "messages" | "more" | "activity" | "profile";
+export type ClientAppTab = "home" | "clips" | "search" | "culture" | "messages" | "more" | "activity" | "profile";
 export type ClientAppMode = "client" | "guest";
 
 export const CLIENT_PRIMARY_TAB_HREFS = {
   home: "/dashboard/client",
+  clips: "/dashboard/client?view=clips" as Route,
   search: "/dashboard/client/search",
   culture: "/dashboard/client/culture",
   messages: "/dashboard/client/messages",
@@ -32,7 +33,7 @@ export const CLIENT_PRIMARY_NAV_ITEMS: Array<{
   { key: "home", href: CLIENT_PRIMARY_TAB_HREFS.home, label: "Home", icon: Home },
   { key: "search", href: "/dashboard/client?view=discover" as Route, label: "Discover", icon: Search },
   { key: "culture", href: "/dashboard/client?view=create" as Route, label: "Create", icon: SquarePlus },
-  { key: "activity", href: "/dashboard/client?view=activity" as Route, label: "Activity", icon: Bell },
+  { key: "clips", href: CLIENT_PRIMARY_TAB_HREFS.clips, label: "Clips", icon: Clapperboard },
   { key: "profile", href: "/dashboard/client?view=profile" as Route, label: "Profile", icon: CircleUserRound }
 ];
 

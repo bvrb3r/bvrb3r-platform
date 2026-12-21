@@ -15,7 +15,7 @@ export default async function OwnerDashboardPage() {
     return <ScopedOverview actor={user.id} lane="shop"/>;
   }
   return (
-    <><Link className="block p-3" href="/dashboard/client">← Client Home</Link><DashboardShell
+    <><Link className="block p-3" href="/dashboard/client">← Home</Link><DashboardShell
       user={user}
       activeHref="/dashboard/owner"
       title=""

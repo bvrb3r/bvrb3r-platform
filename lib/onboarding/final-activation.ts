@@ -273,7 +273,7 @@ function chooseFinalAction(input: FinalActivationInput, roleGateBlocked: boolean
     }
 
     if (input.firstBookingExists || input.bookingReadyPathComplete) {
-      return { label: "Enter Client Home", href: HOME_ROUTE.client };
+      return { label: "Go to Home", href: HOME_ROUTE.client };
     }
 
     return { label: "Find My First Cut", href: "/discover?entry=client_onboarding&source=final_activation&type=barbers" };

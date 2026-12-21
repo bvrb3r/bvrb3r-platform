@@ -684,7 +684,7 @@ export function ClientPaymentMethodsPanel({
 
       {!isSignedInClient ? (
         <div className="mt-4 rounded-[22px] border border-dashed border-white/10 bg-black/18 p-4 text-sm leading-7 text-white/58">
-          Sign in as the client account to manage your card on file.
+          Sign in with your User Account to manage your card on file.
         </div>
       ) : null}
 

@@ -690,7 +690,7 @@ export function ClientProfileScreen({
         initials={initialsForName(clientName)}
         title={clientName}
         subtitle={clientEmail}
-        roleLabel="CLIENT ACCOUNT"
+        roleLabel="USER ACCOUNT"
         badges={[
           { label: emailVerified || phoneVerified ? "Verified" : "Verification needed", tone: emailVerified || phoneVerified ? "green" : "yellow" },
           { label: defaultPaymentMethod ? "Wallet ready" : "Add payment", tone: defaultPaymentMethod ? "green" : "yellow" },

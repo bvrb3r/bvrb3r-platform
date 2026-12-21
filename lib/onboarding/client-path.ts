@@ -80,7 +80,7 @@ export const CLIENT_SEARCH_PRIORITY_OPTIONS: readonly ClientOption<ClientSearchP
 
 export const CLIENT_FIRST_BOOKING_MISSION_OPTIONS: readonly ClientOption<ClientFirstBookingMission>[] = [
   { value: "find_first_cut", label: "Find My First Cut" },
-  { value: "enter_client_home", label: "Enter Client Home" }
+  { value: "enter_client_home", label: "Go to Home" }
 ];
 
 export const CLIENT_ONBOARDING_EVENT_HINTS = [

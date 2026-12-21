@@ -38,8 +38,8 @@ const demoLauncherOrder = [
 
 const demoLauncherCopy: Record<string, { dashboardLabel: string; description: string }> = {
   "client@bvrb3r.demo": {
-    dashboardLabel: "Client dashboard",
-    description: "Book, rebook, manage favorites, and stay on top of your appointments."
+    dashboardLabel: "Home",
+    description: "Discover posts, follow people and share your work."
   },
   "lux@bvrb3r.demo": {
     dashboardLabel: "Freelance barber dashboard",
@@ -146,7 +146,7 @@ export function getRoleLabel(role: Role) {
     case "barber_user":
       return "Barber";
     case "client_user":
-      return "Client";
+      return "User Account";
     default:
       return "User";
   }

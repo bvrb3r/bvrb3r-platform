@@ -140,7 +140,7 @@ export function ContactVerificationWorkspace() {
       setLastName(result.lastName);
       setPhone(result.phone);
       setSuccessMessage(result.canContinue
-        ? "Contact details are complete. Continue to Client Home."
+        ? "Contact details are complete. Continue to Home."
         : "Contact details saved. Finish the remaining verification to continue.");
       await continueFromCanonicalState(result.nextPath);
     } catch (error) {
