@@ -37,5 +37,8 @@ try {
  }
  await db.exec(fs.readFileSync('../..'+'/supabase/seed.staging-minimal.sql','utf8'))
  console.log('Synthetic staging seed passed')
+ file = 'booking.sql'
+ await db.exec(fs.readFileSync(file,'utf8'))
+ console.log('Full schema booking passed')
 } catch(e) { console.error(file,e.message,e.where,e.position); process.exitCode=1 }
 finally { await db.close() }
