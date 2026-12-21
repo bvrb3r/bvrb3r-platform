@@ -18,7 +18,7 @@ for (const name of ['client','blaze','owner']) {
   const user = await auth('admin/users',env.SERVICE_ROLE_KEY,{email,password,email_confirm:true})
   const token = await auth('token?grant_type=password',env.ANON_KEY,{email,password})
   assert.equal(token.user.id,user.id)
-  sessions.push([user.id,token.access_token])
+  sessions.push([user.id,token.access_token,token,email])
 }
 execFileSync('psql',['-h','127.0.0.1','-p','54322','-U','postgres','-d','postgres','-X','-v','ON_ERROR_STOP=1','-f',process.argv[2]],{env:{PGPASSWORD:'postgres'}})
 for (const [id,token] of sessions) {
@@ -31,3 +31,48 @@ for (const [id,token] of sessions) {
   assert.notEqual(rows[0].role,'platform_admin')
 }
 console.log('Three password sign-ins and own-profile reads passed')
+
+// The runner starts its own app. No hosted credentials or provider keys are inherited.
+import { spawn } from 'node:child_process'
+import { fileURLToPath } from 'node:url'
+import { createServerClient } from '@supabase/ssr'
+import { setTimeout as delay } from 'node:timers/promises'
+const app = spawn(process.execPath,['node_modules/next/dist/bin/next','dev','-H','127.0.0.1','-p','39131'],{
+  cwd:fileURLToPath(new URL('../../',import.meta.url)),
+  env:{PATH:process.env.PATH,HOME:process.env.HOME,NEXT_TELEMETRY_DISABLED:'1',
+    NEXT_PUBLIC_AUTH_MODE:'supabase',NEXT_PUBLIC_SUPABASE_URL:env.API_URL,
+    NEXT_PUBLIC_SUPABASE_ANON_KEY:env.ANON_KEY,SUPABASE_SERVICE_ROLE_KEY:env.SERVICE_ROLE_KEY},
+  stdio:'ignore',detached:true
+})
+async function request(path,cookie) {
+  return fetch('http://127.0.0.1:39131/api/'+path,{headers:{cookie},redirect:'error'})
+}
+try {
+  let response
+  for(let i=0;i<60;i++){
+    try { response=await request('session/health','bvrb3r-demo-email=owner%40bvrb3r.demo'); break }
+    catch { await delay(1000) }
+  }
+  assert.equal(response?.status,200)
+  const guest=(await response.json()).health
+  assert.equal(guest.mode,'supabase')
+  assert.equal(guest.authenticated,false)
+  assert.equal((await request('architect/console','')).status,401)
+  for(const [, ,token,email] of sessions){
+    const jar = new Map()
+    const client=createServerClient(env.API_URL,env.ANON_KEY,{cookies:{
+      getAll:()=>Array.from(jar,([name,value])=>({name,value})),
+      setAll:entries=>entries.forEach(({name,value})=>jar.set(name,value))
+    }})
+    const {error}=await client.auth.setSession(token)
+    assert.equal(error,null)
+    const cookie=Array.from(jar,([name,value])=>name+'='+value).join('; ')
+    const health=(await (await request('session/health',cookie)).json()).health
+    assert.equal(health.authenticated,true)
+    assert.equal(health.email,email)
+    assert.equal((await request('architect/console',cookie)).status,403)
+  }
+  console.log('Next.js verified three sessions, guest denial and three Architect denials')
+} finally {
+  if (app.exitCode===null) process.kill(-app.pid,'SIGTERM')
+}

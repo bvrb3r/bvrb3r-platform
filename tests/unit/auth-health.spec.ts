@@ -32,7 +32,7 @@ describe("server session health", () => {
     authGetUserMock.mockReset();
   });
 
-  it("treats a selected demo cookie as authenticated in supabase mode when the auth user is unavailable", async () => {
+  it("ignores a selected demo cookie in supabase mode when the auth user is unavailable", async () => {
     isDemoModeMock.mockReturnValue(false);
     cookiesMock.mockResolvedValue({
       get: vi.fn(() => ({ value: "client%40bvrb3r.demo" }))
@@ -47,13 +47,22 @@ describe("server session health", () => {
     const result = await readSessionHealthFromServer();
 
     expect(result.mode).toBe("supabase");
-    expect(result.authenticated).toBe(true);
-    expect(result.email).toBe("client@bvrb3r.demo");
-    expect(result.role).toBe("client_user");
-    expect(result.reason).toBe("authenticated");
+    expect(result.authenticated).toBe(false);
+    expect(result.email).toBeUndefined();
+    expect(result.role).toBeUndefined();
+    expect(result.reason).toBe("missing_session");
   });
 
-  it("reports missing_session only when neither supabase auth nor a selected demo session exists", async () => {
+  it("recognizes a verified phone-only session without inferring a demo role", async () => {
+    isDemoModeMock.mockReturnValue(false);
+    authGetUserMock.mockResolvedValue({ data: { user: { id: "phone-user" } } });
+    createSupabaseServerClientMock.mockResolvedValue({ auth: { getUser: authGetUserMock } });
+    const result = await readSessionHealthFromServer();
+    expect(result.authenticated).toBe(true);
+    expect(result.role).toBeUndefined();
+  });
+
+  it("reports missing_session without a Supabase user", async () => {
     isDemoModeMock.mockReturnValue(false);
     cookiesMock.mockResolvedValue({
       get: vi.fn(() => undefined)
@@ -77,7 +86,7 @@ describe("server session health", () => {
     cookiesMock.mockResolvedValue({
       get: vi.fn(() => ({ value: "owner%40bvrb3r.demo" }))
     });
-    authGetUserMock.mockResolvedValue({ data: { user: { email: "wave@bvrb3r.demo" } } });
+    authGetUserMock.mockResolvedValue({ data: { user: { id: "test-user", email: "wave@bvrb3r.demo" } } });
     createSupabaseServerClientMock.mockResolvedValue({
       auth: {
         getUser: authGetUserMock
@@ -89,7 +98,7 @@ describe("server session health", () => {
     expect(result.mode).toBe("supabase");
     expect(result.authenticated).toBe(true);
     expect(result.email).toBe("wave@bvrb3r.demo");
-    expect(result.role).toBe("manager");
+    expect(result.role).toBeUndefined();
     expect(result.reason).toBe("authenticated");
   });
 });

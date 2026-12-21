@@ -1,6 +1,5 @@
-import { cookies } from "next/headers";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
-import { DEMO_SESSION_COOKIE, findDemoUserByEmail } from "@/lib/auth/demo-auth";
+import { findDemoUserByEmail } from "@/lib/auth/demo-auth";
 import { isDemoMode, runtimeConfig } from "@/lib/config/runtime";
 import type { Role } from "@/types/domain";
 
@@ -25,30 +24,14 @@ export async function readSessionHealthFromServer(): Promise<SessionHealthSummar
     };
   }
 
-  const cookieStore = await cookies();
-  const selectedDemoUser = findDemoUserByEmail(cookieStore.get(DEMO_SESSION_COOKIE)?.value);
   const supabase = await createSupabaseServerClient();
   const result = await supabase?.auth.getUser();
-  const email = result?.data.user?.email ?? undefined;
-  const mappedUser = email ? findDemoUserByEmail(email) : undefined;
-
-  if (email) {
+  const user = result?.data.user;
+  if (user?.id && !result?.error) {
     return {
       mode: "supabase",
       authenticated: true,
-      email,
-      role: mappedUser?.role,
-      loginPath: "/login",
-      reason: "authenticated"
-    };
-  }
-
-  if (selectedDemoUser) {
-    return {
-      mode: "supabase",
-      authenticated: true,
-      email: selectedDemoUser.email,
-      role: selectedDemoUser.role,
+      email: user.email,
       loginPath: "/login",
       reason: "authenticated"
     };
