@@ -8,7 +8,6 @@ import { createSupabaseServerClient } from "@/lib/supabase/server";
 import { hasTwilioDeliveryConfig, isSupabaseEnabled, runtimeConfig } from "@/lib/config/runtime";
 import {
   getRuntimeRoleForSignupIntent,
-  getSignupRoleIntentFromMetadata,
   isSignupRoleIntent,
   type SignupRoleIntent
 } from "@/lib/auth/signup-role-intent";
@@ -658,14 +657,10 @@ async function syncProfileFromAuth(authUser: AuthUserLike) {
 
   const profile = await readProfile(authUser.id);
   const payload = getProfileSyncPayload(authUser, profile);
-  const signupRoleIntent = getSignupRoleIntentFromMetadata(authUser.user_metadata);
-  const nextPrimaryOnboardingRole = profile?.primary_onboarding_role ?? signupRoleIntent ?? null;
-  const existingProfileRole = profile?.role ? getCanonicalAccountRole(profile.role) : null;
-  const nextProfileRole = profile?.primary_onboarding_role
-    ? existingProfileRole ?? "client_user"
-    : signupRoleIntent
-      ? getRuntimeRoleForSignupIntent(signupRoleIntent)
-      : existingProfileRole ?? "client_user";
+  // Preserve existing identities. New accounts cannot select privileges via metadata.
+  const nextProfileRole = profile?.role ?? "client_user";
+  const nextPrimaryOnboardingRole = profile?.primary_onboarding_role ??
+    (getCanonicalAccountRole(nextProfileRole) === "client_user" ? "client" : null);
   const nextPhoneVerifiedAt = profile?.phone_verified_at ?? (payload.phoneVerified ? new Date().toISOString() : null);
   const nextFullName = profile?.full_name?.trim()
     ? profile.full_name.trim()
@@ -862,7 +857,7 @@ function getShopNameIntent(authUser: AuthUserLike) {
 
 export async function applySignupRoleIntentForAuthUser(
   authUser: AuthUserLike,
-  requestedRole?: unknown
+  _requestedRole?: unknown
 ): Promise<{
   role: SignupRoleIntent | null;
   provisioned: boolean;
@@ -871,11 +866,11 @@ export async function applySignupRoleIntentForAuthUser(
   await syncProfileFromAuth(authUser);
 
   let profile = await readProfile(authUser.id);
-  const role = isSignupRoleIntent(requestedRole)
-    ? requestedRole
-    : getSignupRoleIntentFromMetadata(authUser.user_metadata)
-      ?? (isSignupRoleIntent(profile?.primary_onboarding_role) ? profile.primary_onboarding_role : null);
-
+  void _requestedRole;
+  // Cookies and user-editable OAuth claims are not professional approvals.
+  const role = isSignupRoleIntent(profile?.primary_onboarding_role)
+    ? profile.primary_onboarding_role
+    : profile && getCanonicalAccountRole(profile.role) === "client_user" ? "client" : null;
   if (!role) {
     return {
       role: null,

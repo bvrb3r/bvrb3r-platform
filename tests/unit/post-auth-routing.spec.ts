@@ -111,14 +111,14 @@ describe("post-auth routing", () => {
     expect(createSupabaseAdminClientMock).not.toHaveBeenCalled();
   });
 
-  it("routes canonical barber roles to the barber dashboard without reading onboarding state tables", async () => {
+  it("routes canonical barber roles to Client Home without reading onboarding state tables", async () => {
     const destination = await resolvePostAuthDestination(buildUser({
       role: "booth_rent_barber",
       primaryOnboardingRole: "barber",
       barberId: "barber-phillip"
     }));
 
-    expect(destination).toBe("/dashboard/barber");
+    expect(destination).toBe("/dashboard/client");
     expect(createSupabaseAdminClientMock).not.toHaveBeenCalled();
   });
 
@@ -130,22 +130,22 @@ describe("post-auth routing", () => {
       barberId: "barber-phillip"
     }));
 
-    expect(destination).toBe("/dashboard/barber");
+    expect(destination).toBe("/dashboard/client");
     expect(createSupabaseAdminClientMock).not.toHaveBeenCalled();
   });
 
-  it("routes canonical owner roles to the owner dashboard without reading onboarding state tables", async () => {
+  it("routes canonical owner roles to Client Home without reading onboarding state tables", async () => {
     const destination = await resolvePostAuthDestination(buildUser({
       role: "owner",
       primaryOnboardingRole: "shop_owner",
       ownedShopId: "shop-phillip"
     }));
 
-    expect(destination).toBe("/dashboard/owner");
+    expect(destination).toBe("/dashboard/client");
     expect(createSupabaseAdminClientMock).not.toHaveBeenCalled();
   });
 
-  it("routes selected lanes with missing optional linked rows into safe setup paths instead of crashing", async () => {
+  it("routes selected lanes with missing optional linked rows to Home instead of crashing", async () => {
     createSupabaseAdminClientMock.mockReturnValue(createEmptyOnboardingClient());
 
     const destination = await resolvePostAuthDestination(buildUser({
@@ -155,11 +155,11 @@ describe("post-auth routing", () => {
       barberId: undefined
     }));
 
-    expect(destination).toBe("/onboarding/barber/profile");
-    expect(createSupabaseAdminClientMock).toHaveBeenCalledTimes(1);
+    expect(destination).toBe("/dashboard/client");
+    expect(createSupabaseAdminClientMock).not.toHaveBeenCalled();
   });
 
-  it("routes legacy users with no usable canonical role truth to /role-select", async () => {
+  it("keeps active clients on Home without professional records", async () => {
     const destination = await resolvePostAuthDestination(buildUser({
       primaryOnboardingRole: undefined,
       clientId: undefined,
@@ -167,7 +167,7 @@ describe("post-auth routing", () => {
       ownedShopId: undefined
     }));
 
-    expect(destination).toBe("/role-select");
+    expect(destination).toBe("/dashboard/client");
     expect(createSupabaseAdminClientMock).not.toHaveBeenCalled();
   });
 
@@ -192,6 +192,6 @@ describe("post-auth routing", () => {
       ownedShopId: undefined
     }));
 
-    expect(destination).toBe("/onboarding/owner/shop");
+    expect(destination).toBe("/dashboard/client");
   });
 });

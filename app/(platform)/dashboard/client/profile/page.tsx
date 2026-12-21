@@ -83,7 +83,7 @@ export default async function ClientProfileDashboardPage({
     : [undefined, undefined];
 
   try {
-    payload = await getClientProfilePayload(clientId);
+    payload = clientId ? await getClientProfilePayload(clientId) : emptyClientProfilePayload();
   } catch (error) {
     console.warn("[client-profile] repair_failed_nonfatal", {
       stage: "profile_payload",

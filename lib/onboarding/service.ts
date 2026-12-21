@@ -528,6 +528,9 @@ export function resolvePostAuthRecoveryDestination(user: UserAccount): Route {
     return "/verify-contact";
   }
 
+  if (user.accountStatus === "active" && (isClientRole(user.role) || isBarberAccountRole(user.role) || isShopOwnerRole(user.role))) {
+    return "/dashboard/client";
+  }
   const canonicalRole = getCanonicalRoleDestination(user);
   if (canonicalRole) {
     return getDashboardPath(canonicalRole);
@@ -1189,6 +1192,9 @@ export async function resolvePostAuthDestination(
     return destination;
   }
 
+  if (user.accountStatus === "active" && (isClientRole(user.role) || isBarberAccountRole(user.role) || isShopOwnerRole(user.role))) {
+    return "/dashboard/client";
+  }
   const canonicalRole = getCanonicalRoleDestination(user);
   if (canonicalRole) {
     const destination = getDashboardPath(canonicalRole);

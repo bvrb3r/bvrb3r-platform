@@ -75,57 +75,13 @@ describe("onboarding routes", () => {
     expect(body.nextPath).toBe("/dashboard/client");
   });
 
-  it("routes barber role selection directly to the barber dashboard when subtype is still missing", async () => {
-    const barber = resolveDemoUser("lux@bvrb3r.demo");
-    getOnboardingSessionUserMock.mockResolvedValue(barber);
-    initializeSelectedUserLaneMock.mockResolvedValue({
-      user: barber,
-      state: { id: "lane-2", role: "barber", currentStep: "barber_verification", completedSteps: ["barber_profile", "barber_services", "barber_availability", "barber_verification"], profileData: {}, status: "completed" },
-      degraded: false
-    });
-
-    resolvePostAuthDestinationMock.mockResolvedValueOnce("/dashboard/barber");
-
-    const response = await postOnboardingRole(new NextRequest("https://bvrb3r.demo/api/onboarding/role", {
-      method: "POST",
-      body: JSON.stringify({ role: "barber" })
+  it.each(["barber","shop_owner"])("blocks direct %s promotion", async role=>{
+    getOnboardingSessionUserMock.mockResolvedValue(resolveDemoUser("client@bvrb3r.demo"));
+    const res=await postOnboardingRole(new NextRequest("https://bvrb3r.demo/api/onboarding/role",{
+      method:"POST",body:JSON.stringify({role,shop_name:"Test shop"})
     }));
-    const body = await response.json();
-
-    expect(response.status).toBe(201);
-    expect(body.nextPath).toBe("/dashboard/barber");
-  });
-
-  it("normalizes shop_name payloads and routes owner role selection to the owner dashboard", async () => {
-    const owner = resolveDemoUser("owner@bvrb3r.demo");
-    getOnboardingSessionUserMock.mockResolvedValue(owner);
-    initializeSelectedUserLaneMock.mockResolvedValue({
-      user: owner,
-      state: {
-        id: "lane-3",
-        role: "shop_owner",
-        currentStep: "owner_shop",
-        completedSteps: ["owner_shop"],
-        profileData: { shopName: "Preview Shop" },
-        status: "completed"
-      },
-      degraded: false
-    });
-
-    resolvePostAuthDestinationMock.mockResolvedValueOnce("/dashboard/owner");
-
-    const response = await postOnboardingRole(new NextRequest("https://bvrb3r.demo/api/onboarding/role", {
-      method: "POST",
-      body: JSON.stringify({ role: "shop_owner", shop_name: "Preview Shop" })
-    }));
-    const body = await response.json();
-
-    expect(response.status).toBe(201);
-    expect(initializeSelectedUserLaneMock).toHaveBeenCalledWith(owner, {
-      role: "shop_owner",
-      shopName: "Preview Shop"
-    });
-    expect(body.nextPath).toBe("/dashboard/owner");
+    expect(res.status).toBe(403);
+    expect(initializeSelectedUserLaneMock).not.toHaveBeenCalled();
   });
 
   it("returns activation status without leaking internal transport details", async () => {

@@ -17,12 +17,10 @@ describe("client navigation", () => {
     render(<ClientSidebar activeTab="home" />);
 
     expect(screen.getByRole("link", { name: /home/i })).toHaveAttribute("href", "/dashboard/client");
-    expect(screen.getByRole("link", { name: /search/i })).toHaveAttribute("href", "/dashboard/client/search");
-    expect(screen.getByRole("link", { name: /culture/i })).toHaveAttribute("href", "/dashboard/client/culture");
-    expect(screen.getByRole("link", { name: /messages/i })).toHaveAttribute("href", "/dashboard/client/messages");
-    expect(screen.getByRole("link", { name: /more/i })).toHaveAttribute("href", "/dashboard/client/more");
-    expect(screen.queryByRole("link", { name: /activity/i })).not.toBeInTheDocument();
-    expect(screen.queryByRole("link", { name: /profile/i })).not.toBeInTheDocument();
+    expect(screen.getByRole("link", { name: /discover/i })).toHaveAttribute("href", "/dashboard/client?view=discover");
+    expect(screen.getByRole("link", { name: /create/i })).toHaveAttribute("href", "/dashboard/client?view=create");
+    expect(screen.getByRole("link", { name: /activity/i })).toHaveAttribute("href", "/dashboard/client?view=activity");
+    expect(screen.getByRole("link", { name: /profile/i })).toHaveAttribute("href", "/dashboard/client?view=profile");
     expect(screen.queryByRole("link", { name: /bookings/i })).not.toBeInTheDocument();
     expect(screen.queryByRole("link", { name: /wallet/i })).not.toBeInTheDocument();
     expect(screen.queryByRole("link", { name: /rewards/i })).not.toBeInTheDocument();
@@ -31,24 +29,22 @@ describe("client navigation", () => {
   });
 
   it("renders the five primary client tabs in the bottom nav", () => {
-    render(<ClientBottomNav activeTab="messages" />);
+    render(<ClientBottomNav activeTab="activity" />);
 
     expect(screen.getByRole("navigation", { name: "Client mobile navigation" })).toBeInTheDocument();
     expect(screen.getByRole("link", { name: "Home" })).toHaveAttribute("href", "/dashboard/client");
-    expect(screen.getByRole("link", { name: "Search" })).toHaveAttribute("href", "/dashboard/client/search");
-    expect(screen.getByRole("link", { name: "Culture" })).toHaveAttribute("href", "/dashboard/client/culture");
-    expect(screen.getByRole("link", { name: "Messages" })).toHaveAttribute("href", "/dashboard/client/messages");
-    expect(screen.getByRole("link", { name: "Messages" })).toHaveAttribute("aria-current", "page");
-    expect(screen.getByRole("link", { name: "More" })).toHaveAttribute("href", "/dashboard/client/more");
-    expect(screen.queryByRole("link", { name: "Activity" })).not.toBeInTheDocument();
-    expect(screen.queryByRole("link", { name: "Profile" })).not.toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Discover" })).toHaveAttribute("href", "/dashboard/client?view=discover");
+    expect(screen.getByRole("link", { name: "Create" })).toHaveAttribute("href", "/dashboard/client?view=create");
+    expect(screen.getByRole("link", { name: "Activity" })).toHaveAttribute("href", "/dashboard/client?view=activity");
+    expect(screen.getByRole("link", { name: "Activity" })).toHaveAttribute("aria-current", "page");
+    expect(screen.getByRole("link", { name: "Profile" })).toHaveAttribute("href", "/dashboard/client?view=profile");
     expect(screen.queryByRole("link", { name: /bookings/i })).not.toBeInTheDocument();
   });
 
   it("keeps client bottom navigation tap targets at the mobile minimum", () => {
     render(<ClientBottomNav activeTab="home" />);
 
-    ["Home", "Search", "Culture", "Messages", "More"].forEach((label) => {
+    ["Home", "Discover", "Create", "Activity", "Profile"].forEach((label) => {
       expect(screen.getByRole("link", { name: label })).toHaveClass("min-h-12");
     });
   });

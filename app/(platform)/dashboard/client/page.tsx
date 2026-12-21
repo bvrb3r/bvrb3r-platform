@@ -1,20 +1,9 @@
-import { ClientAppShell } from "@/components/client-experience/client-app-shell";
-import { ClientHomeScreen } from "@/components/client-experience/client-home-screen";
-import { getAuthorizedUser } from "@/lib/auth/guards";
-import { resolveClientPaywallSummaryForUser } from "@/lib/entitlements/client-paywall";
-
-export default async function ClientDashboardPage() {
-  const user = await getAuthorizedUser(["client_user"]);
-  const paywallSummary = await resolveClientPaywallSummaryForUser({ user });
-
-  return (
-    <ClientAppShell activeTab="home" mode="client">
-      <ClientHomeScreen
-        isSignedInClient
-        clientId={user.clientId}
-        displayName={user.canonicalFullName ?? user.name}
-        paywallSummary={paywallSummary}
-      />
-    </ClientAppShell>
-  );
+import {getAuthorizedUser} from "@/lib/auth/guards";
+import {community} from "@/lib/community/server";
+import {ClientCommunity} from "@/components/client-experience/client-community";
+export default async function ClientDashboardPage({searchParams}:{searchParams:Promise<{view?:string}>}){
+ const user=await getAuthorizedUser(["client_user","barber_user","shop_owner_user"]);
+ const {view}=await searchParams;
+ const initial=await community(user.id).catch(()=>null);
+ return <ClientCommunity key={user.id} name={user.canonicalFullName??user.name} initial={initial} view={view??"home"}/>;
 }

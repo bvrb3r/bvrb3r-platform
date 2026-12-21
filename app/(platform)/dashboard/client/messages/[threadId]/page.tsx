@@ -7,7 +7,7 @@ export default async function ClientMessageThreadDashboardPage({
 }: {
   params: Promise<{ threadId: string }>;
 }) {
-  await getAuthorizedUser(["client_user"]);
+  await getAuthorizedUser(["client_user", "barber_user", "shop_owner_user"]);
   const { threadId } = await params;
 
   return (

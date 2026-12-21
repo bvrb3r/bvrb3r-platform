@@ -7,7 +7,7 @@ export default async function ClientMessagesDashboardPage({
 }: {
   searchParams: Promise<{ thread?: string }>;
 }) {
-  await getAuthorizedUser(["client_user"]);
+  await getAuthorizedUser(["client_user", "barber_user", "shop_owner_user"]);
   const params = await searchParams;
 
   return (

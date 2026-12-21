@@ -44,6 +44,7 @@ export async function POST(request: NextRequest) {
     }
 
     const user = await getOnboardingSessionUser();
+    if (parsed.data.role !== "client") return NextResponse.json({error: "Apply under Profile settings → Professional Access."}, {status:403});
     console.info("[onboarding-route] role launch authenticated user", {
       userId: user.id,
       runtimeRole: user.role,

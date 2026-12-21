@@ -125,16 +125,15 @@ describe("auth entry workspace", () => {
     expect(screen.getByRole("link", { name: "Forgot password?" })).toHaveAttribute("href", "/forgot-password");
   });
 
-  it("requires a signup role and sends it in email signup metadata", async () => {
+  it("starts email signup as client with no role picker", async () => {
     render(<AuthEntryWorkspace mode="signup" />);
 
-    expect(screen.getByRole("button", { name: "Create account" })).toBeDisabled();
+    expect(screen.queryByRole("radio")).toBeNull(); expect(screen.getByRole("button", { name: "Create account" })).toBeEnabled();
 
     fireEvent.change(screen.getByPlaceholderText("Full name"), { target: { value: "Fresh Barber" } });
     fireEvent.change(screen.getByPlaceholderText("Phone number"), { target: { value: "(813) 555-0199" } });
     fireEvent.change(screen.getByPlaceholderText("Email"), { target: { value: "fresh@bvrb3r.app" } });
     fireEvent.change(screen.getByPlaceholderText("Password"), { target: { value: "safe-password-1" } });
-    fireEvent.click(screen.getByLabelText(/Barber/i));
     fireEvent.click(screen.getByRole("button", { name: "Create account" }));
 
     await waitFor(() => {
@@ -146,8 +145,8 @@ describe("auth entry workspace", () => {
           data: {
             full_name: "Fresh Barber",
             phone: "(813) 555-0199",
-            signup_role_intent: "barber",
-            primary_onboarding_role: "barber"
+            signup_role_intent: "client",
+            primary_onboarding_role: "client"
           }
         }
       });
@@ -162,13 +161,12 @@ describe("auth entry workspace", () => {
     vi.stubGlobal("fetch", fetchMock);
     render(<AuthEntryWorkspace mode="signup" />);
 
-    fireEvent.click(screen.getByLabelText(/Shop Owner/i));
     fireEvent.click(screen.getByRole("button", { name: "Continue with Google" }));
 
     await waitFor(() => {
       expect(fetchMock).toHaveBeenCalledWith("/api/auth/signup-intent", expect.objectContaining({
         method: "POST",
-        body: JSON.stringify({ role: "shop_owner" })
+        body: JSON.stringify({ role: "client" })
       }));
       expect(signInWithOAuthMock).toHaveBeenCalledWith({
         provider: "google",

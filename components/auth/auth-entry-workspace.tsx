@@ -13,7 +13,6 @@ import { clearBrowserAccountState } from "@/lib/auth/session-isolation";
 import { normalizeSafePostAuthReturnPath } from "@/lib/auth/post-auth-return";
 import {
   SIGNUP_ROLE_INTENT_METADATA_KEY,
-  SIGNUP_ROLE_OPTIONS,
   type SignupRoleIntent
 } from "@/lib/auth/signup-role-intent";
 import { isDemoMode } from "@/lib/config/runtime";
@@ -105,7 +104,6 @@ export function AuthEntryWorkspace({
   const searchParams = useSearchParams();
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [successMessage, setSuccessMessage] = useState<string | null>(null);
-  const [signupRole, setSignupRole] = useState<SignupRoleIntent | null>(null);
   const [isPending, startTransition] = useTransition();
   const supabase = useMemo(() => createSupabaseBrowserClient(), []);
   const unlockKiosk = getUnlockShopId(searchParams);
@@ -115,11 +113,11 @@ export function AuthEntryWorkspace({
   ) as Route;
   const isProductionAuth = Boolean(supabase);
   const title = mode === "login"
-    ? "Continue into your BVRB3R lane."
-    : "Create your account and choose your BVRB3R lane.";
+    ? "Welcome back to BVRB3R."
+    : "Join BVRB3R.";
   const subtitle = mode === "login"
-    ? "Google, Apple, and email all route back into the correct lane. New accounts resume verification and role selection automatically."
-    : "Choose your lane now so verification can route you into the right setup without an extra generic role step.";
+    ? "Sign in to see your feed, messages and appointments."
+    : "Discover the community and book a cut. You can apply for professional access later in Profile settings.";
   const searchFeedback = getSearchFeedback(searchParams);
   const visibleError = errorMessage ?? (searchFeedback?.kind === "error" ? searchFeedback.message : null);
   const visibleSuccess = successMessage ?? (searchFeedback?.kind === "success" ? searchFeedback.message : null);
@@ -136,7 +134,7 @@ export function AuthEntryWorkspace({
 
     if (!response.ok) {
       const body = await response.json().catch(() => ({})) as { error?: string };
-      throw new Error(body.error ?? "Choose a valid role before continuing.");
+      throw new Error(body.error ?? "Could not start signup.");
     }
   }
 
@@ -149,15 +147,11 @@ export function AuthEntryWorkspace({
     }
 
     if (mode === "signup") {
-      if (!signupRole) {
-        setErrorMessage("Choose your lane before continuing.");
-        return;
-      }
 
       try {
-        await persistSignupRoleIntent(signupRole);
+        await persistSignupRoleIntent("client");
       } catch (error) {
-        setErrorMessage(error instanceof Error ? error.message : "Unable to save your signup lane.");
+        setErrorMessage(error instanceof Error ? error.message : "Unable to start signup.");
         return;
       }
     }
@@ -196,7 +190,7 @@ export function AuthEntryWorkspace({
     const password = String(formData.get("password") ?? "").trim();
     const fullName = String(formData.get("fullName") ?? "").trim();
     const phone = String(formData.get("phone") ?? "").trim();
-    const selectedRole = mode === "signup" ? signupRole : null;
+    const selectedRole = mode === "signup" ? "client" : null;
 
     if (!email || !password) {
       setErrorMessage("Email and password are required.");
@@ -208,10 +202,6 @@ export function AuthEntryWorkspace({
       return;
     }
 
-    if (mode === "signup" && !selectedRole) {
-      setErrorMessage("Choose your lane before creating the account.");
-      return;
-    }
 
     if (!supabase) {
       try {
@@ -258,8 +248,7 @@ export function AuthEntryWorkspace({
         return;
       }
 
-      setSuccessMessage("Check your email to verify this account. Your selected lane will resume after verification.");
-      setSignupRole(null);
+      setSuccessMessage("Check your email to verify this account. You’ll start on Home.");
       form.reset();
       return;
     }
@@ -307,44 +296,12 @@ export function AuthEntryWorkspace({
               ) : null}
               <Input name="email" placeholder="Email" type="email" autoComplete="email" />
               <Input name="password" placeholder="Password" type="password" autoComplete={mode === "login" ? "current-password" : "new-password"} />
-              {mode === "signup" ? (
-                <fieldset className="grid gap-3 rounded-[22px] border border-white/8 bg-black/20 p-3">
-                  <legend className="px-1 text-sm font-medium text-white/78">Choose your lane</legend>
-                  <div className="grid gap-2 sm:grid-cols-3">
-                    {SIGNUP_ROLE_OPTIONS.map((option) => {
-                      const selected = signupRole === option.value;
-                      return (
-                        <label
-                          key={option.value}
-                          className={`grid cursor-pointer gap-2 rounded-[18px] border p-3 text-left transition focus-within:ring-2 focus-within:ring-[#c4f24e] focus-within:ring-offset-2 focus-within:ring-offset-black ${
-                            selected
-                              ? "border-[#c4f24e]/40 bg-[#c4f24e]/10 text-white"
-                              : "border-white/8 bg-black/20 text-white/66 hover:border-[#c4f24e]/24 hover:text-white"
-                          }`}
-                        >
-                          <input
-                            type="radio"
-                            name="signupRole"
-                            value={option.value}
-                            checked={selected}
-                            onChange={() => setSignupRole(option.value)}
-                            className="sr-only"
-                            required
-                          />
-                          <span className="text-sm font-semibold">{option.label}</span>
-                          <span className="text-xs leading-5 text-white/56">{option.description}</span>
-                        </label>
-                      );
-                    })}
-                  </div>
-                </fieldset>
-              ) : null}
               {mode === "login" ? (
                 <Link href="/forgot-password" className="w-fit text-sm text-[#e0f6a0] underline-offset-4 hover:underline">
                   Forgot password?
                 </Link>
               ) : null}
-              <Button type="submit" className="h-12 w-full" disabled={isPending || (mode === "signup" && !signupRole)}>
+              <Button type="submit" className="h-12 w-full" disabled={isPending}>
                 {mode === "login" ? "Log in" : "Create account"}
               </Button>
             </form>

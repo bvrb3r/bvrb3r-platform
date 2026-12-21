@@ -1,3 +1,4 @@
+import {AccessReview} from "@/components/client-experience/access-review";
 import { ArchitectVerificationQueueWorkspace } from "@/components/operations/architect-verification-queue-workspace";
 import { getPlatformAdminUser } from "@/lib/auth/guards";
 import { createEmptyArchitectVerificationQueuePayload, listVerificationProfilesForArchitect } from "@/lib/platform-admin/verification-service";
@@ -31,5 +32,5 @@ export default async function ArchitectVerificationsPage({
     initialData = createEmptyArchitectVerificationQueuePayload(["Verification review data is partially unavailable. Core architect access is still active."]);
   }
 
-  return <ArchitectVerificationQueueWorkspace initialData={initialData} initialFilters={initialFilters} />;
+  return <><AccessReview/><ArchitectVerificationQueueWorkspace initialData={initialData} initialFilters={initialFilters} /></>;
 }

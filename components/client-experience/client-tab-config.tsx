@@ -1,11 +1,11 @@
 import type { Route } from "next";
 import {
   CircleUserRound,
-  Ellipsis,
+  Bell,
   Home,
-  MessageSquareText,
+  SquarePlus,
   Search,
-  Sparkles,
+
   UserRound,
   type LucideIcon
 } from "lucide-react";
@@ -30,10 +30,10 @@ export const CLIENT_PRIMARY_NAV_ITEMS: Array<{
   icon: LucideIcon;
 }> = [
   { key: "home", href: CLIENT_PRIMARY_TAB_HREFS.home, label: "Home", icon: Home },
-  { key: "search", href: CLIENT_PRIMARY_TAB_HREFS.search, label: "Search", icon: Search },
-  { key: "culture", href: CLIENT_PRIMARY_TAB_HREFS.culture, label: "Culture", icon: Sparkles },
-  { key: "messages", href: CLIENT_PRIMARY_TAB_HREFS.messages, label: "Messages", icon: MessageSquareText },
-  { key: "more", href: CLIENT_PRIMARY_TAB_HREFS.more, label: "More", icon: Ellipsis }
+  { key: "search", href: "/dashboard/client?view=discover" as Route, label: "Discover", icon: Search },
+  { key: "culture", href: "/dashboard/client?view=create" as Route, label: "Create", icon: SquarePlus },
+  { key: "activity", href: "/dashboard/client?view=activity" as Route, label: "Activity", icon: Bell },
+  { key: "profile", href: "/dashboard/client?view=profile" as Route, label: "Profile", icon: CircleUserRound }
 ];
 
 export const GUEST_CLIENT_NAV_ITEMS: Array<{

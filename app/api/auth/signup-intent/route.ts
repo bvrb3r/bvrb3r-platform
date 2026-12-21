@@ -6,7 +6,7 @@ import {
 } from "@/lib/auth/signup-role-intent";
 
 const schema = z.object({
-  role: z.enum(["client", "barber", "shop_owner"])
+  role: z.literal("client")
 });
 
 export async function POST(request: NextRequest) {
@@ -14,7 +14,7 @@ export async function POST(request: NextRequest) {
   const parsed = schema.safeParse(body);
 
   if (!parsed.success) {
-    return NextResponse.json({ error: "Choose a valid role before continuing." }, { status: 400 });
+    return NextResponse.json({ error: "Invalid signup request." }, { status: 400 });
   }
 
   const response = NextResponse.json({ ok: true });

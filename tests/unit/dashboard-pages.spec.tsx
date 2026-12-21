@@ -38,6 +38,7 @@ vi.mock("@/lib/culture/service", () => ({
   resolveCultureComposerAccess: resolveCultureComposerAccessMock
 }));
 
+vi.mock("@/lib/community/server",()=>({community:vi.fn().mockResolvedValue({badges:{barber:false,shop:false},posts:[],requests:{},events:[],hidden:[]})}));
 vi.mock("next/navigation", () => ({
   redirect: redirectMock
 }));
@@ -241,7 +242,7 @@ describe("dashboard role pages", () => {
 
     render(await OwnerDashboardPage());
 
-    expect(getAuthorizedUserMock).toHaveBeenCalledWith(["shop_owner_user"]);
+    expect(getAuthorizedUserMock).toHaveBeenCalledWith(["client_user","barber_user","shop_owner_user"]);
     expect(screen.getByTestId("owner-operations-workspace-stub")).toBeInTheDocument();
     expect(screen.queryByTestId("owner-team-workspace-stub")).not.toBeInTheDocument();
     expect(screen.queryByTestId("owner-overview-stub")).not.toBeInTheDocument();
@@ -282,7 +283,7 @@ describe("dashboard role pages", () => {
 
     render(await BarberDashboardPage());
 
-    expect(getAuthorizedUserMock).toHaveBeenCalledWith(["barber_user"]);
+    expect(getAuthorizedUserMock).toHaveBeenCalledWith(["client_user","barber_user","shop_owner_user"]);
     expect(screen.queryByRole("heading", { name: "Home" })).not.toBeInTheDocument();
     expect(screen.queryByText("Your calendar, chair status, money posture, and next move.")).not.toBeInTheDocument();
     expect(screen.getByTestId("barber-workspace-stub")).toHaveTextContent("Blaze King");
@@ -295,7 +296,7 @@ describe("dashboard role pages", () => {
     getAuthorizedUserMock.mockRejectedValueOnce(new Error("REDIRECT:/dashboard/client"));
 
     await expect(BarberDashboardPage()).rejects.toThrow("REDIRECT:/dashboard/client");
-    expect(getAuthorizedUserMock).toHaveBeenCalledWith(["barber_user"]);
+    expect(getAuthorizedUserMock).toHaveBeenCalledWith(["client_user","barber_user","shop_owner_user"]);
     expect(screen.queryByTestId("barber-workspace-stub")).not.toBeInTheDocument();
     expect(screen.queryByTestId("barber-calendar-screen-stub")).not.toBeInTheDocument();
   });
@@ -304,7 +305,7 @@ describe("dashboard role pages", () => {
     getAuthorizedUserMock.mockRejectedValueOnce(new Error("REDIRECT:/login"));
 
     await expect(BarberDashboardPage()).rejects.toThrow("REDIRECT:/login");
-    expect(getAuthorizedUserMock).toHaveBeenCalledWith(["barber_user"]);
+    expect(getAuthorizedUserMock).toHaveBeenCalledWith(["client_user","barber_user","shop_owner_user"]);
     expect(screen.queryByTestId("barber-workspace-stub")).not.toBeInTheDocument();
     expect(screen.queryByTestId("barber-calendar-screen-stub")).not.toBeInTheDocument();
   });
@@ -422,27 +423,27 @@ describe("dashboard role pages", () => {
   it("renders the dedicated client workspace for client routes", async () => {
     getAuthorizedUserMock.mockResolvedValue(resolveDemoUser("client@bvrb3r.demo"));
 
-    render(await ClientDashboardPage());
+    render(await ClientDashboardPage({searchParams:Promise.resolve({})}));
 
-    expect(getAuthorizedUserMock).toHaveBeenCalledWith(["client_user"]);
-    expect(screen.getByTestId("client-app-shell-stub")).toBeInTheDocument();
-    expect(screen.getByTestId("client-home-screen-stub")).toHaveTextContent("Jordan Ellis|true|client-jordan");
+    expect(getAuthorizedUserMock).toHaveBeenCalledWith(["client_user","barber_user","shop_owner_user"]);
+    expect(screen.getByRole("navigation",{name:"Client"})).toBeInTheDocument();
+    expect(screen.getByText("Home")).toBeInTheDocument();
     expect(screen.queryByText("Owner control center")).not.toBeInTheDocument();
   });
 
   it("does not render client dashboard state for non-client roles", async () => {
     getAuthorizedUserMock.mockRejectedValueOnce(new Error("REDIRECT:/dashboard/barber"));
 
-    await expect(ClientDashboardPage()).rejects.toThrow("REDIRECT:/dashboard/barber");
-    expect(getAuthorizedUserMock).toHaveBeenCalledWith(["client_user"]);
+    await expect(ClientDashboardPage({searchParams:Promise.resolve({})})).rejects.toThrow("REDIRECT:/dashboard/barber");
+    expect(getAuthorizedUserMock).toHaveBeenCalledWith(["client_user","barber_user","shop_owner_user"]);
     expect(screen.queryByTestId("client-home-screen-stub")).not.toBeInTheDocument();
   });
 
   it("protects unauthenticated client dashboard access through the shared auth guard", async () => {
     getAuthorizedUserMock.mockRejectedValueOnce(new Error("REDIRECT:/login"));
 
-    await expect(ClientDashboardPage()).rejects.toThrow("REDIRECT:/login");
-    expect(getAuthorizedUserMock).toHaveBeenCalledWith(["client_user"]);
+    await expect(ClientDashboardPage({searchParams:Promise.resolve({})})).rejects.toThrow("REDIRECT:/login");
+    expect(getAuthorizedUserMock).toHaveBeenCalledWith(["client_user","barber_user","shop_owner_user"]);
     expect(screen.queryByTestId("client-home-screen-stub")).not.toBeInTheDocument();
   });
 
@@ -489,7 +490,7 @@ describe("dashboard role pages", () => {
       })
     );
 
-    expect(getAuthorizedUserMock).toHaveBeenCalledWith(["client_user"]);
+    expect(getAuthorizedUserMock).toHaveBeenCalledWith(["client_user","barber_user","shop_owner_user"]);
     expect(screen.getAllByRole("heading", { name: "Messages" }).length).toBeGreaterThan(0);
     expect(screen.getByTestId("messages-screen-stub")).toHaveTextContent("/dashboard/client/messages|/dashboard/client/culture|none|true");
   });
@@ -503,7 +504,7 @@ describe("dashboard role pages", () => {
       })
     );
 
-    expect(getAuthorizedUserMock).toHaveBeenCalledWith(["client_user"]);
+    expect(getAuthorizedUserMock).toHaveBeenCalledWith(["client_user","barber_user","shop_owner_user"]);
     expect(screen.getAllByRole("heading", { name: "Messages" }).length).toBeGreaterThan(0);
     expect(screen.getByTestId("messages-screen-stub")).toHaveTextContent("/dashboard/client/messages|/dashboard/client/culture|thread-support-1|false");
   });

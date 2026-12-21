@@ -313,7 +313,7 @@ describe("production identity provisioning", () => {
     expect(second.email).toBe("fresh@bvrb3r.app");
   });
 
-  it("persists signup role intent without provisioning before contact verification is complete", async () => {
+  it("ignores professional signup metadata until contact verification completes", async () => {
     const result = await applySignupRoleIntentForAuthUser({
       id: "auth-role-pending",
       email: "pending-barber@bvrb3r.app",
@@ -327,20 +327,20 @@ describe("production identity provisioning", () => {
     });
 
     expect(result).toMatchObject({
-      role: "barber",
+      role: "client",
       provisioned: false,
       deferredReason: "contact_verification_required"
     });
     expect(state.profiles[0]).toMatchObject({
       id: "auth-role-pending",
-      role: "barber_user",
-      primary_onboarding_role: "barber",
+      role: "client_user",
+      primary_onboarding_role: "client",
       onboarding_state: "awaiting_contact_verification"
     });
     expect(state.barbers).toHaveLength(0);
   });
 
-  it("auto-provisions a verified barber from preserved signup role intent", async () => {
+  it("provisions only a client even with barber signup metadata", async () => {
     const result = await applySignupRoleIntentForAuthUser({
       id: "auth-role-ready",
       email: "ready-barber@bvrb3r.app",
@@ -355,20 +355,16 @@ describe("production identity provisioning", () => {
     });
 
     expect(result).toMatchObject({
-      role: "barber",
+      role: "client",
       provisioned: true
     });
     expect(state.profiles[0]).toMatchObject({
       id: "auth-role-ready",
-      role: "barber_user",
-      primary_onboarding_role: "barber"
+      role: "client_user",
+      primary_onboarding_role: "client"
     });
-    expect(state.barbers).toHaveLength(1);
-    expect(state.verification_profiles[0]).toMatchObject({
-      user_id: "auth-role-ready",
-      role: "barber",
-      overall_status: "submitted"
-    });
+    expect(state.barbers).toHaveLength(0);
+    expect(state.clients).toHaveLength(1);
   });
 
   it("falls back to the authenticated server client when the service role client is unavailable", async () => {
@@ -446,9 +442,9 @@ describe("production identity provisioning", () => {
       }
     });
 
-    expect(runtimeUser.onboardingState).toBe("awaiting_role_selection");
+    expect(runtimeUser.onboardingState).toBe("role_selected");
     expect(runtimeUser.canonicalFullName).toBe("Taylor Lane");
-    expect(state.profiles[0]?.onboarding_state).toBe("awaiting_role_selection");
+    expect(state.profiles[0]?.onboarding_state).toBe("role_selected");
   });
 
   it("preserves an existing owner lane when contact details are updated", async () => {
@@ -514,8 +510,8 @@ describe("production identity provisioning", () => {
     expect(contactState.phoneVerified).toBe(true);
     expect(contactState.missingFields).toEqual([]);
     expect(contactState.canContinue).toBe(true);
-    expect(contactState.requiresRoleSelection).toBe(true);
-    expect(contactState.onboardingState).toBe("awaiting_role_selection");
+    expect(contactState.requiresRoleSelection).toBe(false);
+    expect(contactState.onboardingState).toBe("role_selected");
   });
 
   it("does not replace a known canonical profile with null when the post-state-update read flakes", async () => {
@@ -655,7 +651,7 @@ describe("production identity provisioning", () => {
     expect(result.onboardingState).toBe("awaiting_role_selection");
   });
 
-  it("does not infer official client lane from stale client rows when primary onboarding role is null", async () => {
+  it("retains the client record for a client without an onboarding selection", async () => {
     state.profiles.push({
       id: "auth-stale-client",
       role: "client",
@@ -683,16 +679,12 @@ describe("production identity provisioning", () => {
       }
     });
 
-    expect(runtimeUser.primaryOnboardingRole).toBeUndefined();
-    expect(runtimeUser.accountStatus).toBe("profile_only");
-    expect(runtimeUser.onboardingState).toBe("awaiting_role_selection");
-    expect(state.profiles[0]).toMatchObject({
-      primary_onboarding_role: null,
-      onboarding_state: "awaiting_role_selection"
-    });
+    expect(runtimeUser.primaryOnboardingRole).toBe("client");
+    expect(runtimeUser.accountStatus).toBe("active");
+    expect(state.clients).toHaveLength(1);
   });
 
-  it("launches the barber lane from stale active client state without requiring subtype", async () => {
+  it("preserves client data on attempted barber role replacement", async () => {
     state.profiles.push({
       id: "auth-new-barber",
       role: "client",
@@ -716,7 +708,7 @@ describe("production identity provisioning", () => {
       location_references: []
     });
 
-    const result = await initializeProductionRoleSelection({
+    await expect(initializeProductionRoleSelection({
       id: "auth-new-barber",
       email: "barber@bvrb3r.app",
       phone: null,
@@ -727,42 +719,12 @@ describe("production identity provisioning", () => {
       }
     }, {
       role: "barber"
-    });
-
-    expect(state.profiles[0]).toMatchObject({
-      id: "auth-new-barber",
-      primary_onboarding_role: "barber",
-      role: "barber_user",
-      onboarding_state: "active"
-    });
-    expect(state.barbers[0]).toMatchObject({
-      profile_id: "auth-new-barber",
-      reference_code: "barber-auth-new",
-      barber_subtype: "freelance",
-      app_approval_status: "pending"
-    });
-    expect(state.verification_profiles).toHaveLength(1);
-    expect(state.verification_profiles[0]).toMatchObject({
-      user_id: "auth-new-barber",
-      role: "barber",
-      overall_status: "submitted",
-      public_verified: false,
-      can_accept_bookings: false
-    });
-    expect(state.clients).toHaveLength(0);
-    expect(state.user_roles).toEqual([expect.objectContaining({
-      user_email: "barber@bvrb3r.app",
-      role: "barber_user",
-      barber_reference: "barber-auth-new"
-    })]);
-    expect(result.user.primaryOnboardingRole).toBe("barber");
-    expect(result.user.accountStatus).toBe("active");
-    expect(result.user.onboardingState).toBe("active");
-    expect(result.user.barberId).toBe("barber-auth-new");
-    expect(result.user.barberSubtype).toBe("freelance");
-    expect(result.seedProfileData.barberId).toBe("barber-auth-new");
+    })).rejects.toThrow("ACTIVE_LANE_LOCKED");
+    expect(state.clients).toHaveLength(1);
+    expect(state.user_roles[0].role).toBe("client");
+    expect(state.barbers).toHaveLength(0);
+    expect(state.shops).toHaveLength(0);
   });
-
   it("saves the barber subtype to the canonical barber row after dashboard setup", async () => {
     state.profiles.push({
       id: "auth-dashboard-barber",
@@ -834,7 +796,7 @@ describe("production identity provisioning", () => {
     expect(result.user.accountStatus).toBe("active");
   });
 
-  it("launches the owner lane from a stale client profile and creates owner bootstrap rows", async () => {
+  it("preserves client data on attempted owner role replacement", async () => {
     state.profiles.push({
       id: "auth-new-owner",
       role: "client",
@@ -858,7 +820,7 @@ describe("production identity provisioning", () => {
       location_references: []
     });
 
-    const result = await initializeProductionRoleSelection({
+    await expect(initializeProductionRoleSelection({
       id: "auth-new-owner",
       email: "owner-new@bvrb3r.app",
       phone: null,
@@ -870,43 +832,10 @@ describe("production identity provisioning", () => {
     }, {
       role: "shop_owner",
       shopName: "New Owner Shop"
-    });
-
-    expect(state.profiles[0]).toMatchObject({
-      id: "auth-new-owner",
-      role: "shop_owner_user",
-      primary_onboarding_role: "shop_owner",
-      onboarding_state: "active"
-    });
-    expect(state.shops[0]).toMatchObject({
-      id: "shop-new-owner-shop-auth-n",
-      owner_profile_id: "auth-new-owner",
-      name: "New Owner Shop",
-      app_approval_status: "pending"
-    });
-    expect(state.verification_profiles).toHaveLength(1);
-    expect(state.verification_profiles[0]).toMatchObject({
-      user_id: "auth-new-owner",
-      role: "shop_owner",
-      overall_status: "submitted",
-      public_verified: false,
-      can_create_shop_listing: false
-    });
-    expect(state.locations[0]).toMatchObject({
-      reference_code: "shop-new-owner-shop-auth-n",
-      name: "New Owner Shop"
-    });
-    expect(state.clients).toHaveLength(0);
-    expect(state.user_roles).toHaveLength(1);
-    expect(state.user_roles[0]).toMatchObject({
-      user_email: "owner-new@bvrb3r.app",
-      role: "shop_owner_user",
-      client_reference: null,
-      location_references: ["shop-new-owner-shop-auth-n"]
-    });
-    expect(result.user.role).toBe("shop_owner_user");
-    expect(result.user.primaryOnboardingRole).toBe("shop_owner");
-    expect(result.user.ownedShopId).toBe("shop-new-owner-shop-auth-n");
-    expect(result.user.ownedShopName).toBe("New Owner Shop");
+    })).rejects.toThrow("ACTIVE_LANE_LOCKED");
+    expect(state.clients).toHaveLength(1);
+    expect(state.user_roles[0].role).toBe("client");
+    expect(state.barbers).toHaveLength(0);
+    expect(state.shops).toHaveLength(0);
   });
 });

@@ -7,17 +7,17 @@ describe("signup intent route", () => {
   it("stores a valid signup role intent in an http-only cookie", async () => {
     const response = await postSignupIntent(new NextRequest("https://bvrb3r.app/api/auth/signup-intent", {
       method: "POST",
-      body: JSON.stringify({ role: "shop_owner" })
+      body: JSON.stringify({ role: "client" })
     }));
 
     expect(response.status).toBe(200);
-    expect(response.cookies.get(SIGNUP_ROLE_INTENT_COOKIE)?.value).toBe("shop_owner");
+    expect(response.cookies.get(SIGNUP_ROLE_INTENT_COOKIE)?.value).toBe("client");
   });
 
-  it("rejects invalid role intent values", async () => {
+  it.each(["shop_owner","barber","platform_admin"])("rejects %s at signup", async (role) => {
     const response = await postSignupIntent(new NextRequest("https://bvrb3r.app/api/auth/signup-intent", {
       method: "POST",
-      body: JSON.stringify({ role: "platform_admin" })
+      body: JSON.stringify({ role })
     }));
 
     expect(response.status).toBe(400);
