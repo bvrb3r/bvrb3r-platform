@@ -27,3 +27,4 @@ jobs:
           trap 'supabase stop --no-backup' EXIT
           supabase start -x studio,imgproxy,edge-runtime,logflare,vector,supavisor > /dev/null
           node "$source_dir/qa/isolated/auth-check.mjs" "$source_dir/supabase/seed.staging-minimal.sql"
+          node "$source_dir/qa/isolated/payment-run.mjs"
