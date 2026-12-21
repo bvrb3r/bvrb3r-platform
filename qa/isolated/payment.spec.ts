@@ -18,7 +18,7 @@ it.skipIf(process.env.ISOLATED_STRIPE_REHEARSAL !== "1")("reconciles a signed bo
   expect(process.env.NEXT_PUBLIC_SUPABASE_URL).toBe(url);
   const closeBooks = () => {
     const output=execFileSync("psql",["-h","127.0.0.1","-p","54322","-U","postgres","-d","postgres","-XAtq","-v","ON_ERROR_STOP=1"],{
-      encoding:"utf8",env:{PGPASSWORD:"postgres"},
+      encoding:"utf8",env:{NODE_ENV:"test",PGPASSWORD:"postgres"},
       input:`select qa_finance.close_books((now() at time zone 'America/New_York')::date);
       set role service_role;
       select public.qa_finance_report()->0;`
