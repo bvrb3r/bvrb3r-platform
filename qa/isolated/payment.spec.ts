@@ -1,3 +1,4 @@
+import { reconcileBatch } from "./reconcile";
 import { authorizeSandboxBooking } from "../../lib/fintech/booking-quote";
 import { expect, it, vi } from "vitest";
 import { createClient } from "@supabase/supabase-js";
@@ -104,10 +105,20 @@ it.skipIf(process.env.ISOLATED_STRIPE_REHEARSAL !== "1")("reconciles a signed bo
   for(const duplicate of [false,true]){
     expect(await send(transfer)).toMatchObject({duplicate,status:"processed"});
   }
-  const settled=await db.from("payout_executions").select("execution_status,reconciliation_status").eq("payment_id",payment.data!.id);
-  expect(settled.data).toEqual([{execution_status:"executed",reconciliation_status:"settled"}]);
+  const settled=await db.from("payout_executions").select("execution_status,reconciliation_status,processor_transfer_id,net_transfer_amount").eq("payment_id",payment.data!.id);
+  expect(settled.data).toEqual([{execution_status:"executed",reconciliation_status:"settled",processor_transfer_id:transferId,net_transfer_amount:62}]);
   const result=await db.from("payment_routing_records").select("reconciliation_status,money_routing_status").eq("id",route.data.id).single();
   expect(result.data).toEqual({reconciliation_status:"settled",money_routing_status:"paid_out"});
+
+  const cents=(value: number)=>Math.round(Number(value)*100);
+  const batch=reconcileBatch([{payment:payment.data!.id,quote}],[{
+    payment:route.data.payment_id,balanceId:route.data.processor_balance_transaction_id,
+    transferId:settled.data![0].processor_transfer_id,currency:route.data.currency.toLowerCase(),
+    gross:cents(route.data.provider_gross_amount),fee:cents(route.data.provider_fee_amount),
+    net:cents(route.data.provider_net_amount),transferred:cents(settled.data![0].net_transfer_amount),
+    refunded:cents(route.data.refunded_amount),reversed:transfer.data.object.amount_reversed,disputed:false
+  }]);
+  expect(batch).toEqual({issues:[],projected:87,reconciled:87});
 
   const reversal={...transfer,id:"evt_rev_"+randomUUID(),type:"transfer.reversed",
     data:{object:{...transfer.data.object,amount_reversed:1}}};

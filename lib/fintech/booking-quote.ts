@@ -1,5 +1,5 @@
 // USD cents. No processor calls. One recipient, standard batched US payouts.
-export function bookingQuote(service: number, tip: number, {
+function model(rate: 400 | 450, service: number, tip: number, {
   cardBps = 290, bookings = 100, payouts = 4, actualCardCost = undefined
 }: {cardBps?: number; bookings?: number; payouts?: number; actualCardCost?: number} = {}) {
   const valid = (x: number) => Number.isSafeInteger(x) && x >= 0 && x <= 99_999_999;
@@ -7,7 +7,7 @@ export function bookingQuote(service: number, tip: number, {
     !payouts || cardBps > 10000 || (actualCardCost !== undefined && !valid(actualCardCost))) {
     throw new Error("Invalid pricing inputs");
   }
-  const fee = Math.floor((service * 4 + 50) / 100) + 155;
+  const fee = Math.floor((service * rate + 5000) / 10000) + 155;
   const barber = service + tip;
   const total = barber + fee;
   if (!valid(total)) throw new Error("Checkout exceeds supported range");
@@ -19,6 +19,17 @@ export function bookingQuote(service: number, tip: number, {
   const contribution = fee - card - payout - account - reserve - overhead;
   return Object.freeze({ service, tip, barber, total, fee, card, payout, account, reserve,
     overhead, contribution, allowed: contribution >= 50, meetsTarget: contribution >= 100 });
+}
+
+type Costs = Parameters<typeof model>[3];
+
+export function bookingQuote(service: number, tip: number, costs?: Costs) {
+  return model(400, service, tip, costs);
+}
+
+// Comparison only. Checkout has no rate switch.
+export function compareBookingFees(service: number, tip: number, costs?: Costs) {
+  return [bookingQuote(service, tip, costs), model(450, service, tip, costs)] as const;
 }
 
 export function authorizeSandboxBooking(...args: Parameters<typeof bookingQuote>) {
