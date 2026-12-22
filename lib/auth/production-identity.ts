@@ -393,15 +393,21 @@ function normalizePhoneNumber(phone?: string | null) {
     return "";
   }
 
+  // Some phone keyboards prepend +1 to an already country-prefixed NANP number.
+  // Remove the duplicate only when the remaining ten digits form a NANP number.
+  if (/^11[2-9]\d{2}[2-9]\d{6}$/.test(digits)) {
+    return `+${digits.slice(1)}`;
+  }
+
   if (digits.startsWith("1") && digits.length === 11) {
     return `+${digits}`;
   }
 
-  if (digits.length === 10) {
+  if (digits.length === 10 && !raw.startsWith("+")) {
     return `+1${digits}`;
   }
 
-  return raw.startsWith("+") ? raw : `+${digits}`;
+  return `+${digits}`;
 }
 
 function splitFullName(fullName?: string | null) {
@@ -1883,6 +1889,7 @@ export async function sendPhoneVerificationChallenge(
   }
   const profileId = await resolveProfileId(authUser);
   const requestedPhone = normalizePhoneNumber(input.phone ?? null);
+  if (input.phone?.trim() && !requestedPhone) throw new Error("A valid phone number is required.");
   let profileBeforeSend = await readProfile(profileId);
   if (!profileBeforeSend?.id) {
     await syncProfileFromAuth(authUser);
