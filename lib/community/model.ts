@@ -4,6 +4,7 @@ export type Entry = {
   edited?: string;
   quote?: { id: string; name: string; body: string };
   city?: string;
+  avatar?: string;
   author: string;
   name: string;
   mine: boolean;
@@ -50,6 +51,7 @@ export type Community = {
 
 export type Contact = { id: string; name: string; unread?: number };
 export type Person = Contact & {
+  avatar?: string;
   mine: boolean;
   bio: string | null;
   city: string | null;

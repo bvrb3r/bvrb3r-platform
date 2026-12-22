@@ -40,6 +40,26 @@ export async function community(actor:string, op="read", target:string|null=null
     const stats=await db.rpc("creator_insights_v1",{a:actor});
     if(!stats.error)result.insights=stats.data;
   }
+  const authors = new Set(result.posts.map(post => post.author));
+  if (result.person) authors.add(result.person.id);
+  if (authors.size) {
+    const { data: rows } = await db.from("profiles").select("id,profile_photo_url").in("id", [...authors]);
+    const photos = new Map<string,string>();
+    const paths: string[] = [];
+    for (const row of rows ?? []) {
+      const url = row.profile_photo_url ?? "";
+      if (/^\/qa-portraits\/[a-z0-9_]+_qa\.png$/.test(url)) photos.set(row.id, url);
+      if (url.startsWith(row.id + "/avatar-") && /^[a-f0-9-]+\/avatar-[a-f0-9-]+\.webp$/.test(url)) paths.push(url);
+    }
+    if (paths.length) {
+      const signed = await bucket.createSignedUrls(paths, 300);
+      for (const item of signed.data ?? []) {
+        if (item.path && item.signedUrl) photos.set(item.path.split("/")[0],item.signedUrl);
+      }
+    }
+    if (result.person) result.person.avatar = photos.get(result.person.id);
+    for (const post of result.posts) post.avatar = photos.get(post.author);
+  }
   const media=result.posts.filter(p=>p.media);
   if(media.length){
     const signed=await bucket.createSignedUrls(media.map(p=>p.media!),300);

@@ -8,6 +8,7 @@ import { LiveRehearsal } from "./live-rehearsal";
 import { MediaPreview } from "./media-preview";
 import { Clips, StoryViewer } from "./social-media";
 import { ProfessionalMark } from "./professional-mark";
+import { Portrait, PhotoEditor } from "./portrait";
 import { SocialPost } from "./social-post";
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
@@ -416,6 +417,7 @@ export function ClientCommunity({
                 <p>Profile unavailable.</p>
               ) : (
                 <>
+                  <Portrait src={person.avatar} size={88} />
                   <h1>{data?.username ? `@${data.username}` : person.name}</h1>
                   <div className={styles.row}>
                     {person.badges.barber && <ProfessionalMark kind="barber" />}
@@ -660,7 +662,9 @@ export function ClientCommunity({
             )}
             {view === "profile" && (
               <>
+                <Portrait src={person?.avatar} size={88} />
                 <h1>{name}</h1>
+                <PhotoEditor hasPhoto={!!person?.avatar} />
                 <small>User Account</small>
                 {data?.username !== undefined && <ChooseUsername key={data.username} current={data.username} />}
                 <p>{person?.bio}</p>

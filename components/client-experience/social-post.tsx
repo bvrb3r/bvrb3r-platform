@@ -2,6 +2,7 @@
 
 import Image from "next/image";
 import { Bookmark, Heart, MessageCircle, Send } from "lucide-react";
+import { Portrait } from "./portrait";
 import type { Entry } from "@/lib/community/model";
 import { ProfessionalMark } from "./professional-mark";
 import styles from "./community.module.css";
@@ -34,6 +35,7 @@ export function SocialPost({
     <article id={"post-" + p.id}>
       <div className={styles.row}>
         <a href={profile}>
+          <Portrait src={p.avatar} />
           <strong>{p.mine ? name : p.name}</strong>
         </a>
         {p.badges.barber && (

@@ -1,6 +1,6 @@
 const emptyFeeds: Record<string, [string, string, string]> = {
   home: ["Find your community", "Choose your interests", "groups"],
-  following: ["Follow people to see their posts here", "Find people", "discover"],
+  following: ["No posts from people you follow yet", "Find people", "discover"],
   nearby: ["No posts nearby yet", "Explore the community", "discover"],
   saved: ["Your saved posts will appear here", "Explore posts", "home"],
   profile: ["Share your first post", "Create a post", "create"],
@@ -20,10 +20,11 @@ export function FeedEmpty({ view, term }: { view: string; term: string }) {
       <a href={"?view=" + destination}>{action} →</a>
       {view === "home" && (
         <>
-          <a href="?view=discover">Discover people and shops →</a>
+          <a href="?view=discover">Discover people and topics →</a>
           <a href="?view=create">Create a post →</a>
         </>
       )}
+      {view === "following" && <a href="?view=groups">Explore communities →</a>}
       {view === "discover" && term && <a href="?view=discover">Clear search →</a>}
     </section>
   );
