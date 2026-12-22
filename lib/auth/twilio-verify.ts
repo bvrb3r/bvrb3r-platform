@@ -4,11 +4,11 @@ import { runtimeConfig } from "@/lib/config/runtime";
 type Verification = { sid?: string; status?: string; to?: string };
 
 async function request(path: "Verifications" | "VerificationCheck", fields: Record<string, string>) {
-  const { twilioAccountSid, twilioAuthToken, twilioVerifyServiceSid } = runtimeConfig;
-  if (!/^VA[0-9a-f]{32}$/i.test(twilioVerifyServiceSid) || !twilioAccountSid || !twilioAuthToken) {
+  const { twilioVerifyApiKeySid, twilioVerifyApiKeySecret, twilioVerifyServiceSid } = runtimeConfig;
+  if (!/^VA[0-9a-f]{32}$/i.test(twilioVerifyServiceSid) || !twilioVerifyApiKeySid || !twilioVerifyApiKeySecret) {
     throw new Error("SMS verification is unavailable. Please try again later.");
   }
-  const auth = Buffer.from(twilioAccountSid + ":" + twilioAuthToken).toString("base64");
+  const auth = Buffer.from(twilioVerifyApiKeySid + ":" + twilioVerifyApiKeySecret).toString("base64");
   const result = await fetch("https://verify.twilio.com/v2/Services/" + twilioVerifyServiceSid + "/" + path, {
     method: "POST",
     headers: { Authorization: "Basic " + auth },

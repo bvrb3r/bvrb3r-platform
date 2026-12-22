@@ -128,7 +128,7 @@ export function ContactVerificationWorkspace() {
       type: "signup",
       email: payload.email,
       options: {
-        emailRedirectTo: `${window.location.origin}/auth/callback?next=/post-auth`
+        emailRedirectTo: `${window.location.origin}/auth/callback`
       }
     });
 

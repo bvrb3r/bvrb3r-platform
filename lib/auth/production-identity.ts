@@ -6,7 +6,7 @@ import { ensureBarberProfileForUser } from "@/lib/barber/profile-repair";
 import { createSupabaseAdminClient } from "@/lib/supabase/admin";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 import { startVerification, checkVerification } from "@/lib/auth/twilio-verify";
-import { hasTwilioDeliveryConfig, isSupabaseEnabled, runtimeConfig } from "@/lib/config/runtime";
+import { hasPhoneVerificationConfig, isSupabaseEnabled, runtimeConfig } from "@/lib/config/runtime";
 import {
   getRuntimeRoleForSignupIntent,
   isSignupRoleIntent,
@@ -1878,7 +1878,7 @@ export async function sendPhoneVerificationChallenge(
   authUser: AuthUserLike,
   input: { phone?: string | null }
 ): Promise<SendPhoneChallengeResult> {
-  if (!hasTwilioDeliveryConfig()) {
+  if (!hasPhoneVerificationConfig()) {
     throw new Error("SMS verification is unavailable. Please try again later.");
   }
   const profileId = await resolveProfileId(authUser);

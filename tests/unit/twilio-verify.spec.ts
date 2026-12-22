@@ -2,7 +2,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { checkVerification, startVerification } from "@/lib/auth/twilio-verify";
 
 vi.mock("@/lib/config/runtime", () => ({
-  runtimeConfig: { twilioAccountSid: "test", twilioAuthToken: "test", twilioVerifyServiceSid: "VA" + "1".repeat(32) }
+  runtimeConfig: { twilioVerifyApiKeySid: "test", twilioVerifyApiKeySecret: "test", twilioVerifyServiceSid: "VA" + "1".repeat(32) }
 }));
 const phone = "+18135550189";
 const sid = "VE" + "2".repeat(32);

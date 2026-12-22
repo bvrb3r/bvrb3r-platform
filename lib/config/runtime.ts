@@ -40,6 +40,8 @@ export const runtimeConfig = {
   webPushSubject: process.env.WEB_PUSH_SUBJECT ?? "mailto:owner@bvrb3r.app",
   twilioAccountSid: process.env.TWILIO_ACCOUNT_SID ?? "",
   twilioAuthToken: process.env.TWILIO_AUTH_TOKEN ?? "",
+  twilioVerifyApiKeySid: process.env.TWILIO_VERIFY_API_KEY_SID ?? "",
+  twilioVerifyApiKeySecret: process.env.TWILIO_VERIFY_API_KEY_SECRET ?? "",
   twilioVerifyServiceSid: process.env.TWILIO_VERIFY_SERVICE_SID ?? "",
   twilioFromNumber: process.env.TWILIO_FROM_NUMBER ?? "",
   twilioMessagingServiceSid: process.env.TWILIO_MESSAGING_SERVICE_SID ?? "",
@@ -82,10 +84,19 @@ export function hasWebPushExecutionConfig() {
     && hasConfiguredValue(runtimeConfig.webPushSubject, ["placeholder", "example"]);
 }
 
+export function hasPhoneVerificationConfig() {
+  if (runtimeConfig.twilioVerifyServiceSid) {
+    return hasConfiguredValue(runtimeConfig.twilioVerifyServiceSid)
+      && hasConfiguredValue(runtimeConfig.twilioVerifyApiKeySid)
+      && hasConfiguredValue(runtimeConfig.twilioVerifyApiKeySecret);
+  }
+  return hasTwilioDeliveryConfig();
+}
+
 export function hasTwilioDeliveryConfig() {
   return hasConfiguredValue(runtimeConfig.twilioAccountSid)
     && hasConfiguredValue(runtimeConfig.twilioAuthToken)
-    && (hasConfiguredValue(runtimeConfig.twilioVerifyServiceSid) || hasConfiguredValue(runtimeConfig.twilioFromNumber) || hasConfiguredValue(runtimeConfig.twilioMessagingServiceSid));
+    && (hasConfiguredValue(runtimeConfig.twilioFromNumber) || hasConfiguredValue(runtimeConfig.twilioMessagingServiceSid));
 }
 
 export function hasEmailDeliveryConfig() {

@@ -38,3 +38,9 @@ Normalize URL input before rendering. Keep view selection independent from datab
 ## Evidence required
 
 Run the six rollback-only SQL suites listed in the phase document. Run auth, social, role and navigation unit tests, lint, type checks and a preview build against the same commit. On the protected branch URL use a separate browser session per test identity. Record confirmation, phone verification, common Home, badge count, direct-route denials, post visibility, reactions, message consent, block, logout and recovery. Revoke each approval and repeat. Record device, commit, environment, timestamp and result without credentials. A failed prerequisite leaves downstream checks open. Never mark a mocked delivery as a real message.
+
+## Staging configuration
+
+Keep Google and Apple buttons hidden until each provider passes the callback test. Enable individually with NEXT_PUBLIC_GOOGLE_AUTH_ENABLED or NEXT_PUBLIC_APPLE_AUTH_ENABLED set to true. Set the exact branch alias plus /auth/callback and /reset-password in the isolated Supabase redirect list.
+
+Use TWILIO_VERIFY_SERVICE_SID, TWILIO_VERIFY_API_KEY_SID and TWILIO_VERIFY_API_KEY_SECRET as server-only branch secrets. Restrict the key to creating verifications and verification checks. Verify does not enable customer messaging. Keep SMS tests manual, with a verified recipient and an explicit per-test send limit. Never include credentials, codes or complete user profiles in test evidence.

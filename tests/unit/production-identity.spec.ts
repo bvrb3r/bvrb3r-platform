@@ -14,7 +14,7 @@ const { createSupabaseAdminClientMock, createSupabaseServerClientMock } = vi.hoi
 
 vi.mock("@/lib/config/runtime", () => ({
   isSupabaseEnabled: () => true,
-  hasTwilioDeliveryConfig: () => false,
+  hasPhoneVerificationConfig: () => false,
   runtimeConfig: {
     twilioAccountSid: "",
     twilioAuthToken: "",
