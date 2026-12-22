@@ -147,6 +147,7 @@ export function AccountPrivacyWorkspace({ initial }: { initial: PrivacySnapshot 
     : initial.lifecycle.status === "deleted"
       ? "deleted"
       : "home";
+  const [paused,setPaused]=useState(initial.lifecycle.status==="deactivated");
   const [state, setState] = useState<PrivacyState>(initialState);
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState<string | null>(null);
@@ -197,6 +198,13 @@ export function AccountPrivacyWorkspace({ initial }: { initial: PrivacySnapshot 
   }
 
   function actions() {
+    if(paused){
+      return <Pr27SecondaryButton disabled={busy} onClick={()=>run(async()=>{
+        await postPrivacyAction({action:"restore"});
+        setPaused(false);
+        setState("restored");
+      })}>Restore my account</Pr27SecondaryButton>;
+    }
     if (state === "home") {
       return (
         <div className="grid gap-3 sm:grid-cols-3">
@@ -226,7 +234,9 @@ export function AccountPrivacyWorkspace({ initial }: { initial: PrivacySnapshot 
             disabled={busy}
             onClick={() => run(async () => {
               await postPrivacyAction({ action: "deactivate" });
-              setMessage("Account deactivated. Sign in again to restore everything.");
+              setPaused(true);
+              setState("home");
+              setMessage("Your account is paused. You can restore access here.");
             })}
           >
             {busy ? "Pausing…" : "Deactivate my account"}
@@ -325,11 +335,11 @@ export function AccountPrivacyWorkspace({ initial }: { initial: PrivacySnapshot 
   return (
     <Pr27TrustShell
       pathLabel="Account · privacy & deletion"
-      rail={[...RAIL]}
+      rail={initial.demo ? [...RAIL] : []}
       activeState={state}
       onStateChange={(next) => setState(next as PrivacyState)}
       eyebrow={copy.eyebrow}
-      headline={copy.headline}
+      headline={paused?"Your account is paused":copy.headline}
       icon={copy.icon}
       tone={copy.tone}
     >
@@ -345,7 +355,7 @@ export function AccountPrivacyWorkspace({ initial }: { initial: PrivacySnapshot 
           {state === "deactivate" ? <Fact>Reversible · nothing deleted</Fact> : null}
           {state === "delete" ? (
             <>
-              <Fact>Erased: social & personal data</Fact>
+              <Fact>Eligible data scheduled for removal</Fact>
               <Fact>Kept: sealed legal money records only</Fact>
             </>
           ) : null}
@@ -357,7 +367,7 @@ export function AccountPrivacyWorkspace({ initial }: { initial: PrivacySnapshot 
             </>
           ) : null}
           {state === "restored" ? <Fact>Restored ✓</Fact> : null}
-          {state === "deleted" ? <Fact>Confirmation sent ✓</Fact> : null}
+          {state === "deleted" ? <Fact>Account closed</Fact> : null}
         </div>
 
         <div className="text-center">{actions()}</div>

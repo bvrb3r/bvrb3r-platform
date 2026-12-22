@@ -456,21 +456,24 @@ export async function activatePr27BarberSetup(user: UserAccount) {
 
 async function countOpenAppointments(supabase: AdminClient, user: UserAccount) {
   const statuses = ["pending", "confirmed", "booked", "checked_in", "in_service"];
-  const queries = [];
-  if (user.clientId) {
-    queries.push(
-      supabase.from("appointments").select("id", { count: "exact", head: true })
-        .eq("client_id", user.clientId)
-        .in("status", statuses)
-    );
+  // Runtime clientId and barberId may be human-readable reference codes.
+  // Match the scheduler's profile-based ownership check using UUIDs only.
+  const [clients,barbers]=await Promise.all([
+    supabase.from("clients").select("id").eq("profile_id",user.id),
+    supabase.from("barbers").select("id").eq("profile_id",user.id)
+  ]);
+  if(clients.error||barbers.error){
+    throw new ProductPr27ServiceError("Unable to verify booking ownership.",500,"booking_identity_failed");
   }
-  if (user.barberId) {
-    queries.push(
-      supabase.from("appointments").select("id", { count: "exact", head: true })
-        .eq("barber_id", user.barberId)
-        .in("status", statuses)
-    );
-  }
+  const queries=[];
+  if(clients.data?.length)queries.push(
+    supabase.from("appointments").select("id",{count:"exact",head:true})
+      .in("client_id",clients.data.map(row=>row.id)).in("status",statuses)
+  );
+  if(barbers.data?.length)queries.push(
+    supabase.from("appointments").select("id",{count:"exact",head:true})
+      .in("barber_id",barbers.data.map(row=>row.id)).in("status",statuses)
+  );
   const results = await Promise.all(queries);
   if (results.some((result) => result.error)) {
     throw new ProductPr27ServiceError("Unable to verify open bookings.", 500, "booking_precondition_failed");
