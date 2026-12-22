@@ -1,0 +1,191 @@
+"use client";
+
+import Image from "next/image";
+import { Bookmark, Heart, MessageCircle, Send } from "lucide-react";
+import type { Entry } from "@/lib/community/model";
+import { ProfessionalMark } from "./professional-mark";
+import styles from "./community.module.css";
+
+type SocialPostProps = {
+  post: Entry;
+  name: string;
+  busy: boolean;
+  editor: string;
+  edit: (id: string) => void;
+  warn: (message: string) => void;
+  act: (operation: string, target?: string, content?: string) => Promise<boolean>;
+  topicLink: (tag: string) => string;
+  root: string;
+};
+
+export function SocialPost({
+  post: p,
+  name,
+  busy,
+  editor,
+  edit,
+  warn,
+  act,
+  topicLink,
+  root,
+}: SocialPostProps) {
+  const profile = p.mine ? "?view=profile" : "?view=member&id=" + p.author;
+  return (
+    <article id={"post-" + p.id}>
+      <div className={styles.row}>
+        <a href={profile}>
+          <strong>{p.mine ? name : p.name}</strong>
+        </a>
+        {p.badges.barber && (
+          <a aria-label="Barber profile" href={profile}>
+            <ProfessionalMark kind="barber" />
+          </a>
+        )}
+        {p.badges.shop && (
+          <a aria-label="Shop profile" href={profile}>
+            <ProfessionalMark kind="shop" />
+          </a>
+        )}
+        {!p.mine && (
+          <button onClick={() => act(p.following ? "unfollow" : "follow", p.author)}>
+            {p.following ? "Following" : "Follow"}
+          </button>
+        )}
+        <details>
+          <summary aria-label="Post options">•••</summary>
+          {p.mine ? (
+            <button onClick={() => confirm("Delete this post?") && act("delete", p.id)}>Delete</button>
+          ) : (
+            <>
+              <button onClick={() => act("report", p.id)}>Report</button>
+              <button onClick={() => act("mute", p.author)}>Mute</button>
+              <button onClick={() => act("block", p.author)}>Block</button>
+            </>
+          )}
+          {!p.story && p.mine && <button onClick={() => edit("edit" + p.id)}>Edit post</button>}
+          {!p.mine && <button onClick={() => act("dismiss", p.id)}>Not interested</button>}
+        </details>
+      </div>
+      {p.media &&
+        (p.video ? (
+          <video controls playsInline src={p.media} />
+        ) : (
+          <Image
+            unoptimized
+            width={960}
+            height={960}
+            style={{ height: "auto" }}
+            src={p.media}
+            alt={p.body.slice(0, 140)}
+          />
+        ))}
+      <p>
+        {p.body.split(/(#[a-zA-Z0-9_]{2,32}\b)/g).map((part, i) =>
+          i % 2 ? (
+            <a key={i} className={styles.tag} href={topicLink(part.slice(1))}>
+              {part}
+            </a>
+          ) : (
+            part
+          ),
+        )}
+        {p.edited && <small> · Edited</small>}
+      </p>
+      {p.quote && (
+        <a className={styles.quote} href={"?view=post&id=" + p.quote.id}>
+          <strong>{p.quote.name}</strong>
+          <p>{p.quote.body}</p>
+        </a>
+      )}
+      {(editor === "edit" + p.id || editor === "quote" + p.id) && (
+        <form
+          className={styles.stack}
+          onSubmit={async (e) => {
+            e.preventDefault();
+            const op = editor.startsWith("edit") ? "edit" : "quote";
+            if (await act(op, p.id, String(new FormData(e.currentTarget).get("body")))) {
+              edit("");
+              if (op === "quote") warn("Shared to your profile.");
+            }
+          }}
+        >
+          <textarea
+            name="body"
+            aria-label="Post text"
+            required={editor.startsWith("edit")}
+            maxLength={2200}
+            defaultValue={editor.startsWith("edit") ? p.body : ""}
+            placeholder="Add your take or repost as is"
+          />
+          <button disabled={busy} className={styles.cta}>
+            {editor.startsWith("edit") ? "Save changes" : "Repost"}
+          </button>
+          <button type="button" onClick={() => edit("")}>
+            Cancel
+          </button>
+        </form>
+      )}
+      <div className={styles.row}>
+        <button
+          aria-label="Like"
+          aria-pressed={p.liked}
+          onClick={() => act(p.liked ? "unlike" : "like", p.id)}
+        >
+          <Heart fill={p.liked ? "#db163c" : "none"} /> {p.likes}
+        </button>
+        <button aria-label="Comment" onClick={() => document.getElementById("reply-" + p.id)?.focus()}>
+          <MessageCircle /> {p.replies.length}
+        </button>
+        <button
+          aria-label="Share"
+          onClick={async () => {
+            const url = location.origin + root + "?view=post&id=" + p.id;
+            try {
+              if (navigator.share) await navigator.share({ url });
+              else {
+                await navigator.clipboard.writeText(url);
+                warn("Link copied");
+              }
+            } catch {
+              warn("Link was not shared.");
+            }
+          }}
+        >
+          <Send />
+        </button>
+        {!p.story && !p.quote && <button onClick={() => edit("quote" + p.id)}>Quote</button>}
+        <button
+          aria-label="Save"
+          aria-pressed={p.saved}
+          style={{ marginLeft: "auto" }}
+          onClick={() => act(p.saved ? "unsave" : "save", p.id)}
+        >
+          <Bookmark fill={p.saved ? "currentColor" : "none"} />
+        </button>
+      </div>
+      {p.replies.map((r, i) => (
+        <p key={r.id ?? i}>
+          <strong>{r.name}</strong> {r.body}{" "}
+          {r.removable && r.id && <button onClick={() => act("remove_reply", r.id)}>Remove</button>}
+        </p>
+      ))}
+      <form
+        onSubmit={async (e) => {
+          e.preventDefault();
+          const f = e.currentTarget;
+          if (await act("reply", p.id, String(new FormData(f).get("body")))) f.reset();
+        }}
+      >
+        <input
+          id={"reply-" + p.id}
+          name="body"
+          aria-label="Comment text"
+          required
+          maxLength={500}
+          placeholder="Add a comment…"
+        />
+        <button disabled={busy}>Post</button>
+      </form>
+    </article>
+  );
+}

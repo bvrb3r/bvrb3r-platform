@@ -11,10 +11,7 @@ import { Input } from "@/components/ui/input";
 import { getDemoLauncherAccounts } from "@/lib/auth/demo-auth";
 import { clearBrowserAccountState } from "@/lib/auth/session-isolation";
 import { normalizeSafePostAuthReturnPath } from "@/lib/auth/post-auth-return";
-import {
-  SIGNUP_ROLE_INTENT_METADATA_KEY,
-  type SignupRoleIntent
-} from "@/lib/auth/signup-role-intent";
+import { SIGNUP_ROLE_INTENT_METADATA_KEY, type SignupRoleIntent } from "@/lib/auth/signup-role-intent";
 import { isDemoMode } from "@/lib/config/runtime";
 import { clearKioskDeviceState } from "@/lib/kiosk/client";
 import { createSupabaseBrowserClient } from "@/lib/supabase/browser";
@@ -28,12 +25,12 @@ async function startDemoSession(email: string): Promise<Route> {
     method: "POST",
     headers: {
       "Content-Type": "application/json",
-      Accept: "application/json"
+      Accept: "application/json",
     },
-    body: JSON.stringify({ email })
+    body: JSON.stringify({ email }),
   });
 
-  const body = await response.json().catch(() => ({})) as { error?: string; redirectTo?: string };
+  const body = (await response.json().catch(() => ({}))) as { error?: string; redirectTo?: string };
   if (!response.ok || !body.redirectTo) {
     throw new Error(body.error ?? "Unable to start the demo session.");
   }
@@ -65,28 +62,28 @@ function getSearchFeedback(searchParams: ReturnType<typeof useSearchParams>) {
   if (authError) {
     return {
       kind: "error" as const,
-      message: decodeURIComponent(authError)
+      message: decodeURIComponent(authError),
     };
   }
 
   if (searchParams.get("password_reset") === "1") {
     return {
       kind: "success" as const,
-      message: "Password updated. Log in with your new password."
+      message: "Password updated. Log in with your new password.",
     };
   }
 
   if (searchParams.get("account") === "disabled") {
     return {
       kind: "error" as const,
-      message: "This account is disabled. Contact support if you believe this is a mistake."
+      message: "This account is disabled. Contact support if you believe this is a mistake.",
     };
   }
 
   if (searchParams.get("owner_review") === "1") {
     return {
       kind: "success" as const,
-      message: "Owner review is active. Sign in with an approved test account."
+      message: "Owner review is active. Sign in with an approved test account.",
     };
   }
 
@@ -95,7 +92,7 @@ function getSearchFeedback(searchParams: ReturnType<typeof useSearchParams>) {
 
 export function AuthEntryWorkspace({
   mode,
-  signupEnabled = true
+  signupEnabled = true,
 }: {
   mode: AuthMode;
   signupEnabled?: boolean;
@@ -127,31 +124,32 @@ export function AuthEntryWorkspace({
   const unlockKiosk = getUnlockShopId(searchParams);
   const nextPath = useMemo(
     () => normalizeSafePostAuthReturnPath(searchParams.get("redirect")) ?? "/post-auth",
-    [searchParams]
+    [searchParams],
   ) as Route;
   const isProductionAuth = Boolean(supabase);
-  const title = mode === "login"
-    ? "Welcome back to BVRB3R."
-    : "Join BVRB3R.";
-  const subtitle = mode === "login"
-    ? "Sign in to see your feed, messages and appointments."
-    : "Follow people, share your work and join the conversation.";
+  const title = mode === "login" ? "Welcome back to BVRB3R." : "Join BVRB3R.";
+  const subtitle =
+    mode === "login"
+      ? "Sign in to see your feed, messages and appointments."
+      : "Follow people, share your work and join the conversation.";
   const searchFeedback = getSearchFeedback(searchParams);
-  const visibleError = errorMessage ?? (searchFeedback?.kind === "error" ? searchFeedback.message : null);
-  const visibleSuccess = successMessage ?? (searchFeedback?.kind === "success" ? searchFeedback.message : null);
+  const visibleError =
+    errorMessage ?? (searchFeedback?.kind === "error" ? searchFeedback.message : null);
+  const visibleSuccess =
+    successMessage ?? (searchFeedback?.kind === "success" ? searchFeedback.message : null);
 
   async function persistSignupRoleIntent(role: SignupRoleIntent) {
     const response = await fetch("/api/auth/signup-intent", {
       method: "POST",
       headers: {
         "Content-Type": "application/json",
-        Accept: "application/json"
+        Accept: "application/json",
       },
-      body: JSON.stringify({ role })
+      body: JSON.stringify({ role }),
     });
 
     if (!response.ok) {
-      const body = await response.json().catch(() => ({})) as { error?: string };
+      const body = (await response.json().catch(() => ({}))) as { error?: string };
       throw new Error(body.error ?? "Could not start signup.");
     }
   }
@@ -165,7 +163,6 @@ export function AuthEntryWorkspace({
     }
 
     if (mode === "signup") {
-
       try {
         await persistSignupRoleIntent("client");
       } catch (error) {
@@ -182,15 +179,15 @@ export function AuthEntryWorkspace({
     clearBrowserAccountState();
     console.info("[auth] OAuth sign-in started", {
       provider,
-      redirectTo
+      redirectTo,
     });
 
     const { error } = await supabase.auth.signInWithOAuth({
       provider,
       options: {
         redirectTo,
-        queryParams: provider === "google" ? { prompt: "select_account" } : undefined
-      }
+        queryParams: provider === "google" ? { prompt: "select_account" } : undefined,
+      },
     });
 
     if (error) {
@@ -224,10 +221,11 @@ export function AuthEntryWorkspace({
       return;
     }
 
-
     if (!supabase) {
       try {
-        const redirectTo = await startDemoSession(email || demoAccounts[0]?.user.email || "owner@bvrb3r.demo");
+        const redirectTo = await startDemoSession(
+          email || demoAccounts[0]?.user.email || "owner@bvrb3r.demo",
+        );
         if (unlockKiosk) {
           clearKioskDeviceState();
         }
@@ -250,9 +248,9 @@ export function AuthEntryWorkspace({
             full_name: fullName,
             phone,
             [SIGNUP_ROLE_INTENT_METADATA_KEY]: selectedRole,
-            primary_onboarding_role: selectedRole
-          }
-        }
+            primary_onboarding_role: selectedRole,
+          },
+        },
       });
 
       if (error) {
@@ -270,7 +268,9 @@ export function AuthEntryWorkspace({
         return;
       }
 
-      setSuccessMessage("Check your inbox and open the confirmation link on this device. Then finish contact verification to reach Home.");
+      setSuccessMessage(
+        "Check your inbox and open the confirmation link on this device. Then finish contact verification to reach Home.",
+      );
       setShowPassword(false);
       form.reset();
       return;
@@ -292,45 +292,79 @@ export function AuthEntryWorkspace({
 
   return (
     <section className="page-shell safe-top-pad app-safe-bottom flex min-h-[100svh] min-h-[100dvh] items-start py-6 sm:items-center sm:py-10">
-      <div className={`mx-auto grid w-full gap-4 ${isProductionAuth ? "max-w-lg" : "lg:grid-cols-[1fr_0.9fr]"}`}>
+      <div
+        className={`mx-auto grid w-full gap-4 ${isProductionAuth ? "max-w-lg" : "lg:grid-cols-[1fr_0.9fr]"}`}
+      >
         <Card className="rounded-[34px] p-6 sm:p-8 lg:p-10">
           <Badge>{mode === "login" ? "Log in" : "Create account"}</Badge>
-          <h1 className="mt-5 text-balance text-4xl font-semibold sm:text-5xl" data-display="true">{title}</h1>
+          <h1 className="mt-5 text-balance text-4xl font-semibold sm:text-5xl" data-display="true">
+            {title}
+          </h1>
           <p className="mt-5 max-w-2xl text-sm leading-7 text-white/66 sm:text-base">{subtitle}</p>
 
           <div className="mt-8 grid gap-3">
             <form onSubmit={handleEmailSubmit} aria-busy={isPending} className="grid gap-4">
               {mode === "signup" && (
                 <>
-                  <label className="grid gap-1 text-sm">Full name
+                  <label className="grid gap-1 text-sm">
+                    Full name
                     <Input name="fullName" required placeholder="Full name" autoComplete="name" />
                   </label>
-                  <label className="grid gap-1 text-sm">Phone number
-                    <Input name="phone" required placeholder="Phone number" type="tel" autoComplete="tel" />
+                  <label className="grid gap-1 text-sm">
+                    Phone number
+                    <Input
+                      name="phone"
+                      required
+                      placeholder="Phone number"
+                      type="tel"
+                      autoComplete="tel"
+                    />
                     <span className="text-xs text-white/70">Used to verify your account by text.</span>
                   </label>
                 </>
               )}
-              <label className="grid gap-1 text-sm">Email
-                <Input name="email" required placeholder="Email" type="email" autoComplete="email" autoCapitalize="none" />
+              <label className="grid gap-1 text-sm">
+                Email
+                <Input
+                  name="email"
+                  required
+                  placeholder="Email"
+                  type="email"
+                  autoComplete="email"
+                  autoCapitalize="none"
+                />
               </label>
               <div className="grid gap-1 text-sm">
                 <label htmlFor="account-password">Password</label>
                 <div className="relative">
-                  <Input id="account-password" className="pr-20" name="password" required
-                    placeholder="Password" type={showPassword ? "text" : "password"}
+                  <Input
+                    id="account-password"
+                    className="pr-20"
+                    name="password"
+                    required
+                    placeholder="Password"
+                    type={showPassword ? "text" : "password"}
                     minLength={mode === "signup" ? 8 : undefined}
-                    autoComplete={mode === "login" ? "current-password" : "new-password"} />
-                  <button type="button" className="absolute inset-y-0 right-0 px-4"
+                    autoComplete={mode === "login" ? "current-password" : "new-password"}
+                  />
+                  <button
+                    type="button"
+                    className="absolute inset-y-0 right-0 px-4"
                     aria-label={showPassword ? "Hide password" : "Show password"}
-                    onClick={() => setShowPassword(value => !value)}>
+                    onClick={() => setShowPassword((value) => !value)}
+                  >
                     {showPassword ? "Hide" : "Show"}
                   </button>
                 </div>
-                {mode === "signup" && <span className="text-xs text-white/70">Use at least 8 characters.</span>}
+                {mode === "signup" && (
+                  <span className="text-xs text-white/70">Use at least 8 characters.</span>
+                )}
               </div>
               {mode === "login" ? (
-                <Link href="/forgot-password" className="w-fit text-sm text-[#e0f6a0] underline-offset-4 hover:underline">
+                <Link
+                  href="/forgot-password"
+                  className="w-fit text-sm text-[#e0f6a0] underline-offset-4 hover:underline"
+                >
                   Forgot password?
                 </Link>
               ) : null}
@@ -338,21 +372,37 @@ export function AuthEntryWorkspace({
                 {isPending ? "Please wait…" : mode === "login" ? "Log in" : "Create account"}
               </Button>
             </form>
-            {isProductionAuth && (["google", "apple"] as const).map(provider => {
-              const enabled = provider === "google"
-                ? process.env.NEXT_PUBLIC_GOOGLE_AUTH_ENABLED
-                : process.env.NEXT_PUBLIC_APPLE_AUTH_ENABLED;
-              return enabled === "true" ? (
-                <Button key={provider} type="button" variant="secondary" className="h-12 w-full"
-                  onClick={() => void submit(() => handleOAuth(provider))} disabled={isPending}>
-                  Continue with {provider === "google" ? "Google" : "Apple"}
-                </Button>
-              ) : null;
-            })}
+            {isProductionAuth &&
+              (["google", "apple"] as const).map((provider) => {
+                const enabled =
+                  provider === "google"
+                    ? process.env.NEXT_PUBLIC_GOOGLE_AUTH_ENABLED
+                    : process.env.NEXT_PUBLIC_APPLE_AUTH_ENABLED;
+                return enabled === "true" ? (
+                  <Button
+                    key={provider}
+                    type="button"
+                    variant="secondary"
+                    className="h-12 w-full"
+                    onClick={() => void submit(() => handleOAuth(provider))}
+                    disabled={isPending}
+                  >
+                    Continue with {provider === "google" ? "Google" : "Apple"}
+                  </Button>
+                ) : null;
+              })}
           </div>
 
-          {visibleError ? <p role="alert" className="mt-4 text-sm leading-7 text-[#ff8f8f]">{visibleError}</p> : null}
-          {visibleSuccess ? <p role="status" className="mt-4 text-sm leading-7 text-[#e4f9b8]">{visibleSuccess}</p> : null}
+          {visibleError ? (
+            <p role="alert" className="mt-4 text-sm leading-7 text-[#ff8f8f]">
+              {visibleError}
+            </p>
+          ) : null}
+          {visibleSuccess ? (
+            <p role="status" className="mt-4 text-sm leading-7 text-[#e4f9b8]">
+              {visibleSuccess}
+            </p>
+          ) : null}
 
           {mode === "login" && !signupEnabled ? (
             <p className="mt-6 text-sm leading-7 text-white/52">
@@ -368,7 +418,8 @@ export function AuthEntryWorkspace({
           )}
           {unlockKiosk ? (
             <p className="mt-3 text-sm leading-7 text-[#e4f9b8]">
-              Staff sign-in will unlock kiosk mode on this device and return you to the protected operator flow.
+              Staff sign-in will unlock kiosk mode on this device and return you to the protected
+              operator flow.
             </p>
           ) : null}
         </Card>
@@ -385,14 +436,20 @@ export function AuthEntryWorkspace({
                   onClick={() =>
                     void startDemoSession(account.user.email)
                       .then((redirectTo) => router.replace(redirectTo))
-                      .catch((error) => setErrorMessage(error instanceof Error ? error.message : "Demo sign-in failed."))
+                      .catch((error) =>
+                        setErrorMessage(error instanceof Error ? error.message : "Demo sign-in failed."),
+                      )
                   }
                   className="flex w-full items-start justify-between gap-4 rounded-[22px] border border-white/8 bg-black/20 px-4 py-4 text-left hover:border-[#C4F24E]/20 hover:bg-black/30 disabled:cursor-not-allowed disabled:opacity-70"
                 >
                   <span className="min-w-0">
                     <span className="block text-base font-medium text-white">{account.user.name}</span>
-                    <span className="mt-1 block text-[11px] uppercase tracking-[0.22em] text-[#e0f6a0]">{account.roleLabel}</span>
-                    <span className="mt-2 block text-sm leading-6 text-white/58">{account.description}</span>
+                    <span className="mt-1 block text-[11px] uppercase tracking-[0.22em] text-[#e0f6a0]">
+                      {account.roleLabel}
+                    </span>
+                    <span className="mt-2 block text-sm leading-6 text-white/58">
+                      {account.description}
+                    </span>
                   </span>
                   <span className="shrink-0 text-right text-xs text-white/42">{account.user.email}</span>
                 </button>
