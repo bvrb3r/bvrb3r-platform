@@ -26,6 +26,8 @@ perform public.user_social_v3(a,'delete',p);
 end loop;end $$;select '4 pass' as collections;
 do $$declare a uuid;b uuid;c uuid;v jsonb;begin
 select id into a from qa_people where u='niabrooks_qa';select id into b from qa_people where u='imaralane_qa';select id into c from qa_people where u='andreellis_qa';
+-- Isolate the test pair from an earlier interactive decline. Transaction rolls back.
+delete from client_space.chat_invites where sender=a and recipient=b;
 perform public.user_social_v3(b,'unfollow',a);
 perform public.user_social_v3(a,'follow',b);
 perform public.user_social_v3(b,'request_setting',null,'no');
@@ -38,6 +40,7 @@ begin perform public.user_social_v3(c,'accept_chat',a);raise exception 'wrong re
 begin perform public.user_social_v3(a,'ask_chat',b);raise exception 'duplicate';exception when others then if sqlerrm<>'Already requested' then raise;end if;end;
 perform public.user_social_v3(b,'decline_chat',a);
 if client_space.can_chat(a,b) then raise exception 'decline';end if;
+begin perform public.user_social_v3(a,'ask_chat',b);raise exception 'decline cooldown missing';exception when others then if sqlerrm<>'Already requested' then raise;end if;end;
 update client_space.chat_invites set sent_at=now()-interval '31 days' where sender=a and recipient=b;
 perform public.user_social_v3(a,'ask_chat',b);perform public.user_social_v3(a,'withdraw_chat',b);
 if jsonb_array_length(public.user_social_v3(b)->'invites')<>0 then raise exception 'withdraw';end if;
