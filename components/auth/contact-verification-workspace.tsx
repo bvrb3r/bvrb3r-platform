@@ -164,7 +164,7 @@ export function ContactVerificationWorkspace() {
           ? "SMS is unavailable. Please try again later."
           : "Verification code sent by SMS."
       );
-    } catch (error) {
+    } catch {
       setErrorMessage("We couldn’t confirm delivery. If a code arrives, enter it below before requesting another.");
     } finally {
       smsBusy.current = false;
