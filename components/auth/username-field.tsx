@@ -109,6 +109,7 @@ export function ChooseUsername({ current }: { current: string | null }) {
   const [message, setMessage] = useState("");
   const [saved, setSaved] = useState(current);
   const [editing, setEditing] = useState(false);
+  const canSave = !busy && !state.problem && saved !== state.handle && state.feedback === "available";
   if (!editing)
     return (
       <div>
@@ -129,7 +130,7 @@ export function ChooseUsername({ current }: { current: string | null }) {
     <form
       onSubmit={async (event) => {
         event.preventDefault();
-        if (busy || state.problem) return;
+        if (!canSave) return;
         setBusy(true);
         setMessage("");
         try {
@@ -149,7 +150,12 @@ export function ChooseUsername({ current }: { current: string | null }) {
     >
       {saved && <p>Changing @{saved} releases it for others to use.</p>}
       <UsernameField state={state} busy={busy} />
-      <button disabled={busy || !!state.problem || saved === state.handle}>Save username</button>
+      {state.feedback === offline && (
+        <button type="button" disabled={busy} onClick={() => state.change(state.value)}>
+          Check again
+        </button>
+      )}
+      <button disabled={!canSave}>Save username</button>
       <button
         type="button"
         disabled={busy}
