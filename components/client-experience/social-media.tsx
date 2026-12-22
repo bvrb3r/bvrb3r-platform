@@ -15,30 +15,31 @@ function Clip({post,act}:{post:Entry;act:Action}){
   const userPaused=useRef(false);
   useEffect(()=>{
     const el=ref.current;
-    if(el)setReady(true);
+    if(el){setReady(true);setFailed(false);play(!el.paused&&!el.ended);}
     if(!el||typeof IntersectionObserver==="undefined")return;
     let visible=false;
     const update=()=>{
       if(visible&&!userPaused.current&&!document.hidden&&!matchMedia("(prefers-reduced-motion: reduce)").matches)
-        void el.play().catch(()=>undefined);
+        void el.play().catch(()=>play(!el.paused&&!el.ended));
       else el.pause();
     };
     const observer=new IntersectionObserver(([entry])=>{visible=entry.intersectionRatio>.7;update()},{threshold:[0,.7,1]});
     observer.observe(el);
     document.addEventListener("visibilitychange",update);
     return ()=>{observer.disconnect();el.pause();document.removeEventListener("visibilitychange",update)};
-  },[]);
+  },[post.media]);
   return <section className={styles.clip}>
-    <video onError={()=>setFailed(true)} playsInline muted={muted} ref={ref} preload="metadata" src={post.media??undefined}
-      onPlay={()=>play(true)} onPause={()=>play(false)} onEnded={async e=>{
+    <video onError={()=>{play(false);setFailed(true)}} onEmptied={()=>play(false)} playsInline muted={muted} ref={ref} preload="metadata" src={post.media??undefined}
+      onPlaying={e=>play(!e.currentTarget.paused)} onPause={e=>play(!e.currentTarget.paused&&!e.currentTarget.ended)} onEnded={async e=>{
         const el=e.currentTarget;
+        play(false);
         if(!sent.current){sent.current=true;void act("complete",post.id)}
         el.currentTime=0;
-        if(!document.hidden&&!matchMedia("(prefers-reduced-motion: reduce)").matches)await el.play().catch(()=>undefined);
+        if(!userPaused.current&&!document.hidden&&!matchMedia("(prefers-reduced-motion: reduce)").matches)await el.play().catch(()=>undefined);
       }}/>
     <button disabled={!ready||failed} className={styles.play} aria-label={playing?"Pause clip":"Play clip"} onClick={()=>{
       const el=ref.current;if(!el)return;userPaused.current=!el.paused;
-      if(el.paused)void el.play().catch(()=>undefined);else el.pause()
+      if(el.paused)void el.play().catch(()=>play(false));else {el.pause();play(false)}
     }}>{failed?"Video unavailable":playing?"":"▶"}</button>
     <div className={styles.tools}>
       <button disabled={!ready||failed} aria-label={muted?"Enable sound":"Mute"} onClick={()=>mute(!muted)}>{muted?<VolumeX/>:<Volume2/>}</button>
