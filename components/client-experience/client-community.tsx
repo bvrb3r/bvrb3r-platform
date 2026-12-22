@@ -1,4 +1,5 @@
 "use client";
+import { createReactionQueue } from "./reaction-queue";
 import { ChooseUsername } from "@/components/auth/username-field";
 import { FeedEmpty } from "./feed-empty";
 import { CreatorInsights } from "./creator-insights";
@@ -54,9 +55,11 @@ export function ClientCommunity({
   }, [initial, view]);
   const revision = useRef(0);
   const sending = useRef(false);
+  const [reactions] = useState(createReactionQueue);
   const [denied, deny] = useState(false);
   function clearPrivateView() {
     ++revision.current;
+    reactions.close();
     deny(true);
     set(null);
     append([]);
@@ -189,11 +192,24 @@ export function ClientCommunity({
     .join("")
     .slice(0, 2);
   async function act(op: string, target?: string, content = "", form = new FormData()) {
-    if (denied || !data || sending.current) return false;
+    if (denied || !data) return false;
+    if (target && ["like", "unlike", "save", "unsave"].includes(op)) {
+      if (!sending.current || reactions.hasPending()) {
+        if (!reactions.hasPending()) warn("");
+        return reactions.enqueue(op, target, () => sendAction(op, target, content, form));
+      }
+    }
+    if (sending.current || reactions.hasPending()) {
+      warn("Please wait for the current action to finish and try again.");
+      return false;
+    }
+    return sendAction(op, target, content, form);
+  }
+  async function sendAction(op: string, target: string | undefined, content: string, form: FormData) {
     sending.current = true;
     ++revision.current;
     lock(true);
-    warn("");
+    if (!reactions.hasPending()) warn("");
     const index =
       target && !data?.posts.some((p) => p.id === target)
         ? extra.findIndex((batch) =>
