@@ -3,7 +3,7 @@
 import type { Route } from "next";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
-import { FormEvent, useMemo, useState, useTransition } from "react";
+import { FormEvent, useMemo, useRef, useState, useTransition } from "react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
@@ -104,7 +104,25 @@ export function AuthEntryWorkspace({
   const searchParams = useSearchParams();
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [successMessage, setSuccessMessage] = useState<string | null>(null);
-  const [isPending, startTransition] = useTransition();
+  const [navigating, startTransition] = useTransition();
+  const [submitting, setSubmitting] = useState(false);
+  const [showPassword, setShowPassword] = useState(false);
+  const inFlight = useRef(false);
+  const isPending = submitting || navigating;
+
+  async function submit(action: () => Promise<void>) {
+    if (inFlight.current || navigating) return;
+    inFlight.current = true;
+    setSubmitting(true);
+    try {
+      await action();
+    } catch {
+      setErrorMessage("We couldn’t connect. Check your connection and try again.");
+    } finally {
+      inFlight.current = false;
+      setSubmitting(false);
+    }
+  }
   const supabase = useMemo(() => createSupabaseBrowserClient(), []);
   const unlockKiosk = getUnlockShopId(searchParams);
   const nextPath = useMemo(
@@ -117,7 +135,7 @@ export function AuthEntryWorkspace({
     : "Join BVRB3R.";
   const subtitle = mode === "login"
     ? "Sign in to see your feed, messages and appointments."
-    : "Discover the community and book a cut. You can apply for professional access later in Profile settings.";
+    : "Follow people, share your work and join the conversation.";
   const searchFeedback = getSearchFeedback(searchParams);
   const visibleError = errorMessage ?? (searchFeedback?.kind === "error" ? searchFeedback.message : null);
   const visibleSuccess = successMessage ?? (searchFeedback?.kind === "success" ? searchFeedback.message : null);
@@ -180,14 +198,18 @@ export function AuthEntryWorkspace({
     }
   }
 
-  async function handleEmailSubmit(event: FormEvent<HTMLFormElement>) {
+  function handleEmailSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
+    const form = event.currentTarget;
+    void submit(() => authenticate(form));
+  }
+
+  async function authenticate(form: HTMLFormElement) {
     setErrorMessage(null);
     setSuccessMessage(null);
-    const form = event.currentTarget;
     const formData = new FormData(form);
     const email = String(formData.get("email") ?? "").trim();
-    const password = String(formData.get("password") ?? "").trim();
+    const password = String(formData.get("password") ?? "");
     const fullName = String(formData.get("fullName") ?? "").trim();
     const phone = String(formData.get("phone") ?? "").trim();
     const selectedRole = mode === "signup" ? "client" : null;
@@ -248,7 +270,8 @@ export function AuthEntryWorkspace({
         return;
       }
 
-      setSuccessMessage("Check your email to verify this account. You’ll start on Home.");
+      setSuccessMessage("Check your inbox and open the confirmation link on this device. Then finish contact verification to reach Home.");
+      setShowPassword(false);
       form.reset();
       return;
     }
@@ -269,57 +292,67 @@ export function AuthEntryWorkspace({
 
   return (
     <section className="page-shell safe-top-pad app-safe-bottom flex min-h-[100svh] min-h-[100dvh] items-start py-6 sm:items-center sm:py-10">
-      <div className={`grid w-full gap-4 ${isProductionAuth ? "lg:grid-cols-[1fr]" : "lg:grid-cols-[1fr_0.9fr]"}`}>
+      <div className={`mx-auto grid w-full gap-4 ${isProductionAuth ? "max-w-lg" : "lg:grid-cols-[1fr_0.9fr]"}`}>
         <Card className="rounded-[34px] p-6 sm:p-8 lg:p-10">
           <Badge>{mode === "login" ? "Log in" : "Create account"}</Badge>
           <h1 className="mt-5 text-balance text-4xl font-semibold sm:text-5xl" data-display="true">{title}</h1>
           <p className="mt-5 max-w-2xl text-sm leading-7 text-white/66 sm:text-base">{subtitle}</p>
 
           <div className="mt-8 grid gap-3">
-            {mode === "login" ? (
-              <>
-                <Button type="button" variant="secondary" className="h-12 w-full" onClick={() => void handleOAuth("google")} disabled={isPending}>
-                  Continue with Google
-                </Button>
-                <Button type="button" variant="secondary" className="h-12 w-full" onClick={() => void handleOAuth("apple")} disabled={isPending}>
-                  Continue with Apple
-                </Button>
-              </>
-            ) : null}
-
-            <form onSubmit={handleEmailSubmit} className="grid gap-3 rounded-[28px] border border-white/8 bg-black/20 p-4">
-              {mode === "signup" ? (
+            <form onSubmit={handleEmailSubmit} aria-busy={isPending} className="grid gap-4">
+              {mode === "signup" && (
                 <>
-                  <Input name="fullName" placeholder="Full name" autoComplete="name" />
-                  <Input name="phone" placeholder="Phone number" type="tel" autoComplete="tel" />
+                  <label className="grid gap-1 text-sm">Full name
+                    <Input name="fullName" required placeholder="Full name" autoComplete="name" />
+                  </label>
+                  <label className="grid gap-1 text-sm">Phone number
+                    <Input name="phone" required placeholder="Phone number" type="tel" autoComplete="tel" />
+                    <span className="text-xs text-white/70">Used to verify your account by text.</span>
+                  </label>
                 </>
-              ) : null}
-              <Input name="email" placeholder="Email" type="email" autoComplete="email" />
-              <Input name="password" placeholder="Password" type="password" autoComplete={mode === "login" ? "current-password" : "new-password"} />
+              )}
+              <label className="grid gap-1 text-sm">Email
+                <Input name="email" required placeholder="Email" type="email" autoComplete="email" autoCapitalize="none" />
+              </label>
+              <div className="grid gap-1 text-sm">
+                <label htmlFor="account-password">Password</label>
+                <div className="relative">
+                  <Input id="account-password" className="pr-20" name="password" required
+                    placeholder="Password" type={showPassword ? "text" : "password"}
+                    minLength={mode === "signup" ? 8 : undefined}
+                    autoComplete={mode === "login" ? "current-password" : "new-password"} />
+                  <button type="button" className="absolute inset-y-0 right-0 px-4"
+                    aria-label={showPassword ? "Hide password" : "Show password"}
+                    onClick={() => setShowPassword(value => !value)}>
+                    {showPassword ? "Hide" : "Show"}
+                  </button>
+                </div>
+                {mode === "signup" && <span className="text-xs text-white/70">Use at least 8 characters.</span>}
+              </div>
               {mode === "login" ? (
                 <Link href="/forgot-password" className="w-fit text-sm text-[#e0f6a0] underline-offset-4 hover:underline">
                   Forgot password?
                 </Link>
               ) : null}
               <Button type="submit" className="h-12 w-full" disabled={isPending}>
-                {mode === "login" ? "Log in" : "Create account"}
+                {isPending ? "Please wait…" : mode === "login" ? "Log in" : "Create account"}
               </Button>
             </form>
-
-            {mode === "signup" ? (
-              <>
-                <Button type="button" variant="secondary" className="h-12 w-full" onClick={() => void handleOAuth("google")} disabled={isPending}>
-                  Continue with Google
+            {isProductionAuth && (["google", "apple"] as const).map(provider => {
+              const enabled = provider === "google"
+                ? process.env.NEXT_PUBLIC_GOOGLE_AUTH_ENABLED
+                : process.env.NEXT_PUBLIC_APPLE_AUTH_ENABLED;
+              return enabled === "true" ? (
+                <Button key={provider} type="button" variant="secondary" className="h-12 w-full"
+                  onClick={() => void submit(() => handleOAuth(provider))} disabled={isPending}>
+                  Continue with {provider === "google" ? "Google" : "Apple"}
                 </Button>
-                <Button type="button" variant="secondary" className="h-12 w-full" onClick={() => void handleOAuth("apple")} disabled={isPending}>
-                  Continue with Apple
-                </Button>
-              </>
-            ) : null}
+              ) : null;
+            })}
           </div>
 
-          {visibleError ? <p className="mt-4 text-sm leading-7 text-[#ff8f8f]">{visibleError}</p> : null}
-          {visibleSuccess ? <p className="mt-4 text-sm leading-7 text-[#e4f9b8]">{visibleSuccess}</p> : null}
+          {visibleError ? <p role="alert" className="mt-4 text-sm leading-7 text-[#ff8f8f]">{visibleError}</p> : null}
+          {visibleSuccess ? <p role="status" className="mt-4 text-sm leading-7 text-[#e4f9b8]">{visibleSuccess}</p> : null}
 
           {mode === "login" && !signupEnabled ? (
             <p className="mt-6 text-sm leading-7 text-white/52">

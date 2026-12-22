@@ -85,3 +85,25 @@ it("compares publication periods and links to the creator's top post",()=>{
  expect(screen.getByText("-2 vs previous")).toBeVisible();
  expect(screen.queryByText("Fade · 4 interactions")).toBeNull();
 });
+
+describe("Session and first visit", () => {
+  it("removes private drafts and shortcuts when a write loses authorization", async () => {
+    vi.stubGlobal("fetch", vi.fn().mockResolvedValue({ok:false,status:403}));
+    page("create", {draft:"Personal draft",badges:{barber:true,shop:true}});
+    fireEvent.click(screen.getByText("Save text draft"));
+    expect(await screen.findByRole("alert")).toHaveTextContent("Access interrupted");
+    expect(screen.queryByLabelText("Caption")).toBeNull();
+    expect(screen.queryByLabelText("Business Dashboard")).toBeNull();
+    expect(screen.queryByLabelText("Professional Dashboard")).toBeNull();
+  });
+  it("keeps navigation available without showing empty data as real", () => {
+    render(<ClientCommunity name="Test" initial={null} view="notifications" />);
+    expect(screen.getByRole("alert")).toHaveTextContent("Community is unavailable");
+    expect(screen.queryByText("No new likes or replies.")).toBeNull();
+    expect(screen.getByRole("navigation")).toBeVisible();
+  });
+  it("offers a path from a new feed to interests", () => {
+    page("home");
+    expect(screen.getByText(/Choose your interests/)).toHaveAttribute("href", "?view=groups");
+  });
+});

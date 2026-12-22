@@ -31,3 +31,15 @@ export function scopeFor(surface:string, subject?:string|null, page?:string|numb
     page_no:Number.isInteger(n)&&n>=0&&n<=10000?n:0
   };
 }
+
+// Several screens share the home payload but have their own navigation state.
+const socialViews = new Set([
+  "home", "following", "nearby", "trending", "groups", "topic", "discover",
+  "create", "story", "clips", "inbox", "chat", "notifications", "post",
+  "profile", "member", "edit", "followers", "studio", "settings", "access",
+  "activity", "saved"
+]);
+
+export function socialView(value: unknown): string {
+  return typeof value === "string" && socialViews.has(value) ? value : "home";
+}

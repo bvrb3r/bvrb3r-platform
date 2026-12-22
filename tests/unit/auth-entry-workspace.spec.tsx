@@ -1,5 +1,5 @@
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 const { replaceMock, searchParamsMock, signInWithOAuthMock, signUpMock, createSupabaseBrowserClientMock } = vi.hoisted(() => ({
   replaceMock: vi.fn(),
@@ -23,7 +23,10 @@ vi.mock("@/lib/supabase/browser", () => ({
 import { AuthEntryWorkspace } from "@/components/auth/auth-entry-workspace";
 
 describe("auth entry workspace", () => {
+  afterEach(() => { vi.unstubAllEnvs(); });
   beforeEach(() => {
+    vi.stubEnv("NEXT_PUBLIC_GOOGLE_AUTH_ENABLED", "true");
+    vi.stubEnv("NEXT_PUBLIC_APPLE_AUTH_ENABLED", "false");
     replaceMock.mockReset();
     searchParamsMock.mockReset();
     searchParamsMock.mockReturnValue(new URLSearchParams());
@@ -178,5 +181,29 @@ describe("auth entry workspace", () => {
         }
       });
     });
+  });
+
+  it("offers only configured providers", () => {
+    vi.stubEnv("NEXT_PUBLIC_GOOGLE_AUTH_ENABLED", "false");
+    render(<AuthEntryWorkspace mode="signup" />);
+    expect(screen.queryByRole("button", { name: /Continue with/ })).toBeNull();
+    expect(screen.getByRole("button", { name: "Create account" })).toBeEnabled();
+  });
+
+  it("keeps password whitespace and prevents duplicate requests through network failure", async () => {
+    const login = vi.fn().mockRejectedValueOnce(new Error("offline"));
+    createSupabaseBrowserClientMock.mockReturnValue({ auth: { signInWithPassword: login } });
+    render(<AuthEntryWorkspace mode="login" />);
+    fireEvent.change(screen.getByLabelText("Email"), { target: { value: "test@example.invalid" } });
+    const password = screen.getByLabelText("Password") as HTMLInputElement;
+    fireEvent.change(password, { target: { value: " test value " } });
+    fireEvent.click(screen.getByRole("button", { name: "Show password" }));
+    expect(password.type).toBe("text");
+    fireEvent.submit(password.form!);
+    fireEvent.submit(password.form!);
+    expect(login).toHaveBeenCalledTimes(1);
+    expect(login).toHaveBeenCalledWith({ email: "test@example.invalid", password: " test value " });
+    expect(await screen.findByRole("alert")).toHaveTextContent("connection");
+    expect(screen.getByRole("button", { name: "Log in" })).toBeEnabled();
   });
 });
