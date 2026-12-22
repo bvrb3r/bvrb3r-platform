@@ -571,6 +571,22 @@ describe("production identity provisioning", () => {
     expect(debugState.computed.requiresRoleSelection).toBe(true);
   });
 
+  it("requires fresh verification after replacing a verified number", async () => {
+    const id = "qa-change-phone";
+    const email = "test@example.invalid";
+    state.profiles.push({
+      id, email, role: "client", full_name: "Test Member",
+      phone: "+18135550180", phone_verified_at: "2026-04-09T12:00:00.000Z",
+      onboarding_state: "active"
+    });
+    const result = await updateContactVerificationProfile({
+      id, email, phone: null, email_confirmed_at: "2026-04-09T12:00:00.000Z",
+      phone_confirmed_at: null, user_metadata: { full_name: "Test Member" }
+    }, { firstName: "Test", lastName: "Member", phone: "+18135550181", email });
+    expect(state.profiles[0]?.phone_verified_at).toBeNull();
+    expect(result.phoneVerified).toBe(false);
+  });
+
   it("persists phone to the canonical profile row before recomputing contact completeness", async () => {
     state.profiles.push({
       id: "auth-user-5",

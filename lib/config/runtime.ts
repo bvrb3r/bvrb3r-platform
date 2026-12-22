@@ -40,6 +40,7 @@ export const runtimeConfig = {
   webPushSubject: process.env.WEB_PUSH_SUBJECT ?? "mailto:owner@bvrb3r.app",
   twilioAccountSid: process.env.TWILIO_ACCOUNT_SID ?? "",
   twilioAuthToken: process.env.TWILIO_AUTH_TOKEN ?? "",
+  twilioVerifyServiceSid: process.env.TWILIO_VERIFY_SERVICE_SID ?? "",
   twilioFromNumber: process.env.TWILIO_FROM_NUMBER ?? "",
   twilioMessagingServiceSid: process.env.TWILIO_MESSAGING_SERVICE_SID ?? "",
   resendApiKey: process.env.RESEND_API_KEY ?? "",
@@ -84,7 +85,7 @@ export function hasWebPushExecutionConfig() {
 export function hasTwilioDeliveryConfig() {
   return hasConfiguredValue(runtimeConfig.twilioAccountSid)
     && hasConfiguredValue(runtimeConfig.twilioAuthToken)
-    && (hasConfiguredValue(runtimeConfig.twilioFromNumber) || hasConfiguredValue(runtimeConfig.twilioMessagingServiceSid));
+    && (hasConfiguredValue(runtimeConfig.twilioVerifyServiceSid) || hasConfiguredValue(runtimeConfig.twilioFromNumber) || hasConfiguredValue(runtimeConfig.twilioMessagingServiceSid));
 }
 
 export function hasEmailDeliveryConfig() {

@@ -5,6 +5,7 @@ import { evaluateRoleActivation } from "@/lib/auth/role-activation";
 import { ensureBarberProfileForUser } from "@/lib/barber/profile-repair";
 import { createSupabaseAdminClient } from "@/lib/supabase/admin";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
+import { startVerification, checkVerification } from "@/lib/auth/twilio-verify";
 import { hasTwilioDeliveryConfig, isSupabaseEnabled, runtimeConfig } from "@/lib/config/runtime";
 import {
   getRuntimeRoleForSignupIntent,
@@ -592,10 +593,14 @@ function inferOnboardingState(input: {
   return input.persistedState === "role_selected" ? "role_selected" : "active";
 }
 
+function confirmsSamePhone(user: AuthUserLike, phone: string) {
+  return Boolean(phone && user.phone_confirmed_at && normalizePhoneNumber(user.phone) === phone);
+}
+
 function buildMinimalRuntimeUser(authUser: AuthUserLike): UserAccount {
   const requiredContact = getRequiredContactFields(authUser);
   const emailVerified = Boolean(authUser.email_confirmed_at);
-  const phoneVerified = Boolean(authUser.phone_confirmed_at);
+  const phoneVerified = confirmsSamePhone(authUser, requiredContact.phone);
   const onboardingState = inferOnboardingState({
     emailVerified,
     phoneVerified,
@@ -626,7 +631,7 @@ function buildMinimalRuntimeUser(authUser: AuthUserLike): UserAccount {
 function getProfileSyncPayload(authUser: AuthUserLike, profile?: ProfileRow | null) {
   const requiredContact = getRequiredContactFields(authUser, profile);
   const emailVerified = Boolean(authUser.email_confirmed_at);
-  const phoneVerified = Boolean(authUser.phone_confirmed_at);
+  const phoneVerified = confirmsSamePhone(authUser, requiredContact.phone);
   const onboardingState = inferOnboardingState({
     emailVerified,
     phoneVerified,
@@ -1003,9 +1008,9 @@ async function persistResolvedProfileState(input: {
 
   const normalizedCurrentPhone = normalizePhoneNumber(input.profile?.phone ?? null);
   const normalizedNextPhone = normalizePhoneNumber(input.phone);
-  const nextPhoneVerifiedAt = input.phoneVerified
-    ? input.profile?.phone_verified_at ?? new Date().toISOString()
-    : input.profile?.phone_verified_at ?? null;
+  const nextPhoneVerifiedAt = normalizedCurrentPhone !== normalizedNextPhone
+    ? null
+    : input.profile?.phone_verified_at ?? (input.phoneVerified ? new Date().toISOString() : null);
   const nextFullName = input.fullName.trim();
   const nextEmail = input.email.trim();
   const currentRole = input.profile?.role ? getCanonicalAccountRole(input.profile.role) : null;
@@ -1326,10 +1331,7 @@ async function readCanonicalContactSnapshot(
   options?: { skipSync?: boolean }
 ): Promise<CanonicalContactSnapshot> {
   const beforeSyncProfile = await readProfile(authUser.id);
-  console.info("[auth] contact snapshot pre-sync", {
-    userId: authUser.id,
-    rawProfile: beforeSyncProfile
-  });
+
 
   if (!options?.skipSync) {
     await syncProfileFromAuth(authUser);
@@ -1410,26 +1412,7 @@ async function readCanonicalContactSnapshot(
     }
   }
 
-  console.info("[auth] contact snapshot resolved", {
-    userId: authUser.id,
-    rawProfile: resolvedProfile,
-    computed: {
-      fullName,
-      email,
-      phone,
-      emailVerified,
-      phoneVerified,
-      primaryRole,
-      hasLaneRecord,
-      onboardingState,
-      missingFields,
-      contactComplete: isCanonicalContactComplete({
-        hasRequiredContactFields: missingFields.length === 0,
-        emailVerified,
-        phoneVerified
-      })
-    }
-  });
+
 
   return {
     profile: resolvedProfile,
@@ -1509,7 +1492,7 @@ export async function buildRuntimeUserFromProductionAuth(authUser: AuthUserLike)
 
     const requiredContact = getRequiredContactFields(authUser, profile);
     const emailVerified = Boolean(authUser.email_confirmed_at);
-    const phoneVerified = Boolean(profile?.phone_verified_at || authUser.phone_confirmed_at);
+    const phoneVerified = Boolean(profile?.phone_verified_at || confirmsSamePhone(authUser, requiredContact.phone));
     const primaryRole = profile?.primary_onboarding_role ?? null;
     const runtimeRole = toRuntimeRole({
       primaryRole,
@@ -1638,16 +1621,7 @@ export async function updateContactVerificationProfile(
     throw new Error("An email address is required.");
   }
 
-  console.info("[auth] contact save requested", {
-    userId: authUser.id,
-    incomingPayload: {
-      firstName,
-      lastName,
-      fullName,
-      email,
-      phone
-    }
-  });
+
 
   if (supabase) {
     const existingProfile = await readProfile(profileId);
@@ -1660,26 +1634,21 @@ export async function updateContactVerificationProfile(
       phone,
       primary_onboarding_role: existingProfile?.primary_onboarding_role ?? null,
       onboarding_state: existingProfile?.onboarding_state ?? undefined,
-      phone_verified_at: existingProfile?.phone_verified_at ?? null
+      phone_verified_at: normalizePhoneNumber(existingProfile?.phone) === phone ? existingProfile?.phone_verified_at ?? null : null
     };
 
-    console.info("[auth] contact save before write", {
-      profileId,
-      rawProfile: existingProfile,
-      writePayload
-    });
+
 
     const update = await supabase
       .from("profiles")
       .upsert(writePayload, { onConflict: "id" });
 
-    console.info("[auth] contact save write result", {
-      profileId,
-      method: "profiles.upsert",
-      error: update.error ? describeSupabaseError(update.error) : null
-    });
+
 
     if (update.error) {
+      if (existingProfile?.phone_verified_at && normalizePhoneNumber(existingProfile.phone) !== phone) {
+        throw new Error("Unable to change the verified number. Please retry.");
+      }
       if (!isSchemaError(update.error)) {
         throw new Error(`Profile save failed: ${describeSupabaseError(update.error)}`);
       }
@@ -1694,11 +1663,7 @@ export async function updateContactVerificationProfile(
           phone
         }, { onConflict: "id" });
 
-      console.info("[auth] contact save fallback write result", {
-        profileId,
-        method: "profiles.upsert:fallback",
-        error: fallback.error ? describeSupabaseError(fallback.error) : null
-      });
+
 
       if (fallback.error && !isSchemaError(fallback.error)) {
         throw new Error(`Profile save fallback failed: ${describeSupabaseError(fallback.error)}`);
@@ -1706,10 +1671,7 @@ export async function updateContactVerificationProfile(
     }
 
     const persistedProfile = await readProfile(profileId);
-    console.info("[auth] contact details saved", {
-      profileId,
-      rawProfile: persistedProfile
-    });
+
 
     if (!persistedProfile?.full_name?.trim() || !persistedProfile.email?.trim() || !normalizePhoneNumber(persistedProfile.phone)) {
       throw new Error("Canonical contact persistence failed. Please retry saving your contact details.");
@@ -1729,17 +1691,7 @@ export async function updateContactVerificationProfile(
     }
   }, { skipSync: true });
 
-  console.info("[auth] contact save recomputed", {
-    userId: authUser.id,
-    rawProfile: snapshot.profile,
-    missingFields: snapshot.missingFields,
-    onboardingState: snapshot.onboardingState,
-    contactComplete: isCanonicalContactComplete({
-      hasRequiredContactFields: snapshot.missingFields.length === 0,
-      emailVerified: snapshot.emailVerified,
-      phoneVerified: snapshot.phoneVerified
-    })
-  });
+
 
   return toContactVerificationState(snapshot);
 }
@@ -1911,15 +1863,6 @@ async function markPhoneChallengeVerified(challengeId: string, profileId: string
     throw new Error(`Phone verify failed: phone_verified_at did not persist: ${describeSupabaseError(profileUpdate.error)}`);
   }
 
-  const persistedProfile = await readProfile(profileId);
-  console.info("[auth] phone verification persisted", {
-    profileId,
-    challengeUpdateError: challengeUpdate.error ? describeSupabaseError(challengeUpdate.error) : null,
-    profileUpdateError: profileUpdate.error ? describeSupabaseError(profileUpdate.error) : null,
-    phone: persistedProfile?.phone ?? phone,
-    phoneVerifiedAt: persistedProfile?.phone_verified_at ?? now,
-    onboardingState: persistedProfile?.onboarding_state ?? null
-  });
 }
 
 async function resolveProfileId(authUser: AuthUserLike) {
@@ -1953,14 +1896,7 @@ export async function sendPhoneVerificationChallenge(
     throw new Error("A valid phone number is required.");
   }
 
-  console.info("[auth] phone send requested", {
-    userId: authUser.id,
-    profileId,
-    requestedPhone,
-    candidatePhone,
-    rawProfileBeforeSend: profileBeforeSend,
-    twilioReady: hasTwilioDeliveryConfig()
-  });
+
 
   const supabase = await getSupabase();
 
@@ -1976,16 +1912,15 @@ export async function sendPhoneVerificationChallenge(
         phone: candidatePhone,
         primary_onboarding_role: existingProfile?.primary_onboarding_role ?? null,
         onboarding_state: existingProfile?.onboarding_state ?? "awaiting_contact_verification",
-        phone_verified_at: existingProfile?.phone_verified_at ?? null
+        phone_verified_at: normalizePhoneNumber(existingProfile?.phone) === candidatePhone ? existingProfile?.phone_verified_at ?? null : null
       }, { onConflict: "id" });
 
-    console.info("[auth] phone send canonical phone write result", {
-      profileId,
-      method: "profiles.upsert",
-      error: update.error ? describeSupabaseError(update.error) : null
-    });
+
 
     if (update.error) {
+      if (existingProfile?.phone_verified_at && normalizePhoneNumber(existingProfile.phone) !== candidatePhone) {
+        throw new Error("Unable to change the verified number. Please retry.");
+      }
       if (!isSchemaError(update.error)) {
         throw new Error(`SMS send failed: canonical phone could not be persisted: ${describeSupabaseError(update.error)}`);
       }
@@ -2000,11 +1935,7 @@ export async function sendPhoneVerificationChallenge(
           phone: candidatePhone
         }, { onConflict: "id" });
 
-      console.info("[auth] phone send canonical phone fallback write result", {
-        profileId,
-        method: "profiles.upsert:fallback",
-        error: fallback.error ? describeSupabaseError(fallback.error) : null
-      });
+
 
       if (fallback.error && !isSchemaError(fallback.error)) {
         throw new Error(`SMS send failed: canonical phone fallback could not persist: ${describeSupabaseError(fallback.error)}`);
@@ -2016,28 +1947,28 @@ export async function sendPhoneVerificationChallenge(
   const canonicalPhone = supabase
     ? normalizePhoneNumber(canonicalProfileBeforeDelivery?.phone ?? null)
     : candidatePhone;
-  console.info("[auth] phone send canonical profile before delivery", {
-    profileId,
-    rawProfileBeforeDelivery: canonicalProfileBeforeDelivery,
-    canonicalPhone
-  });
+
 
   if (!canonicalPhone) {
     throw new Error("SMS send failed: canonical phone missing after profile persistence.");
   }
 
-  const code = `${randomInt(0, 1_000_000)}`.padStart(6, "0");
+  if (canonicalPhone !== candidatePhone) throw new Error("Phone number changed. Please try again.");
   const expiresAt = new Date(Date.now() + 10 * 60 * 1000).toISOString();
-  const codeHash = buildChallengeHash(profileId, canonicalPhone, code);
-  const persisted = await writePhoneChallenge(profileId, canonicalPhone, codeHash, expiresAt);
-  if (!persisted) throw new Error("Could not save the verification challenge. No SMS was sent.");
-  const delivery = await deliverPhoneCode(canonicalPhone, code);
-  console.info("[auth] phone send delivery result", {
-    profileId,
-    phone: canonicalPhone,
-    challengePersisted: persisted,
-    degraded: delivery.degraded
-  });
+  // Provider verification stores an opaque request reference instead of a local code.
+  if (runtimeConfig.twilioVerifyServiceSid) {
+    const sid = await startVerification(canonicalPhone);
+    if (!await writePhoneChallenge(profileId, canonicalPhone, "verify:" + sid, expiresAt)) {
+      throw new Error("Could not save the verification request. Please request a new code.");
+    }
+  } else {
+    const code = String(randomInt(0, 1_000_000)).padStart(6, "0");
+    const codeHash = buildChallengeHash(profileId, canonicalPhone, code);
+    if (!await writePhoneChallenge(profileId, canonicalPhone, codeHash, expiresAt)) {
+      throw new Error("Could not save the verification challenge. No SMS was sent.");
+    }
+    await deliverPhoneCode(canonicalPhone, code);
+  }
 
   const snapshot = await readCanonicalContactSnapshot({
     ...authUser,
@@ -2048,13 +1979,7 @@ export async function sendPhoneVerificationChallenge(
     }
   }, { skipSync: true });
 
-  console.info("[auth] phone send recomputed", {
-    userId: authUser.id,
-    profileId,
-    rawProfileAfterSend: snapshot.profile,
-    missingFields: snapshot.missingFields,
-    onboardingState: snapshot.onboardingState
-  });
+
 
   if (!normalizePhoneNumber(snapshot.profile?.phone ?? null)) {
     throw new Error("Canonical phone persistence failed before SMS delivery could continue.");
@@ -2062,7 +1987,7 @@ export async function sendPhoneVerificationChallenge(
 
   return {
     ...toContactVerificationState(snapshot),
-    degraded: delivery.degraded || !persisted
+    degraded: false
   };
 }
 
@@ -2083,12 +2008,7 @@ export async function verifyPhoneVerificationChallenge(
   }
 
   const challenge = await readLatestPhoneChallenge(profileId);
-  console.info("[auth] phone verify challenge lookup result", {
-    userId: authUser.id,
-    profileId,
-    foundChallenge: Boolean(challenge),
-    canonicalProfileBeforeVerify: profileBeforeVerify
-  });
+
 
   if (!challenge) {
     throw new Error("No active SMS verification code was found.");
@@ -2110,22 +2030,15 @@ export async function verifyPhoneVerificationChallenge(
     throw new Error("A valid phone number is required.");
   }
 
-  console.info("[auth] phone verify requested", {
-    userId: authUser.id,
-    profileId,
-    codeLength: code.trim().length,
-    phone,
-    submittedPhone,
-    challengePhone,
-    rawProfileBeforeVerify: profileBeforeVerify,
-    updateValues: {
-      phone,
-      phone_verified_at: "now()"
-    }
-  });
-  const expectedHash = buildChallengeHash(profileId, phone, code.trim());
-  const currentHash = getPhoneChallengeHash(challenge);
-  if (expectedHash !== currentHash) {
+
+  if (normalizePhoneNumber(profileBeforeVerify.phone) !== phone) {
+    throw new Error("Phone number changed. Request a new verification code.");
+  }
+  const reference = getPhoneChallengeHash(challenge);
+  const valid = reference.startsWith("verify:")
+    ? await checkVerification(phone, reference.slice(7), code.trim())
+    : !runtimeConfig.twilioVerifyServiceSid && reference === buildChallengeHash(profileId, phone, code.trim());
+  if (!valid) {
     throw new Error("That verification code is not valid.");
   }
 
@@ -2135,18 +2048,7 @@ export async function verifyPhoneVerificationChallenge(
     phone
   }, { skipSync: true });
 
-  console.info("[auth] phone verify recomputed", {
-    userId: authUser.id,
-    profileId,
-    rawProfileAfterVerify: snapshot.profile,
-    missingFields: snapshot.missingFields,
-    onboardingState: snapshot.onboardingState,
-    contactComplete: isCanonicalContactComplete({
-      hasRequiredContactFields: snapshot.missingFields.length === 0,
-      emailVerified: snapshot.emailVerified,
-      phoneVerified: snapshot.phoneVerified
-    })
-  });
+
 
   if (!normalizePhoneNumber(snapshot.profile?.phone ?? null) || !snapshot.profile?.phone_verified_at) {
     throw new Error("Phone verification did not persist to the canonical profile row. Please request a new code.");
