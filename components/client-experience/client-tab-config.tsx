@@ -1,7 +1,7 @@
 import type { Route } from "next";
 import {
   CircleUserRound,
-  Clapperboard,
+  Heart,
   Home,
   SquarePlus,
   Search,
@@ -33,7 +33,7 @@ export const CLIENT_PRIMARY_NAV_ITEMS: Array<{
   { key: "home", href: CLIENT_PRIMARY_TAB_HREFS.home, label: "Home", icon: Home },
   { key: "search", href: "/dashboard/client?view=discover" as Route, label: "Discover", icon: Search },
   { key: "culture", href: "/dashboard/client?view=create" as Route, label: "Create", icon: SquarePlus },
-  { key: "clips", href: CLIENT_PRIMARY_TAB_HREFS.clips, label: "Clips", icon: Clapperboard },
+  { key: "activity", href: "/dashboard/client?view=activity" as Route, label: "Activity", icon: Heart },
   { key: "profile", href: "/dashboard/client?view=profile" as Route, label: "Profile", icon: CircleUserRound }
 ];
 

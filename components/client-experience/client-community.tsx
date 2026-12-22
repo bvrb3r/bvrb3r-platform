@@ -21,7 +21,7 @@ const tabs = [
   ["Home", "home", Home],
   ["Discover", "discover", Search],
   ["Create", "create", Plus],
-  ["Clips", "clips", Clapperboard],
+  ["Activity", "activity", Heart],
   ["Profile", "profile", UserRound],
 ] as const;
 export function ClientCommunity({
@@ -140,6 +140,7 @@ export function ClientCommunity({
         "chat",
         "inbox",
         "notifications",
+        "activity",
         "home",
         "nearby",
         "following",
@@ -354,6 +355,7 @@ export function ClientCommunity({
                       {label}
                     </a>
                   ))}
+                  <a href="?view=clips"><Clapperboard size={16} /> Clips</a>
                   <Link href="/dashboard/client/culture">Culture</Link>
                 </div>
               </>
@@ -575,6 +577,7 @@ export function ClientCommunity({
                   <button>Search</button>
                 </form>
                 <div className={styles.row}>
+                  <a href="?view=clips">Clips</a>
                   <a href="?view=groups">Communities</a>
                   <a href="/booking/new">Book a cut</a>
                   <a href="/dashboard/client/store">Shop products</a>
@@ -790,23 +793,9 @@ export function ClientCommunity({
                   })}
               </>
             )}
-            {view === "activity" && (
+            {(view === "notifications" || view === "activity") && (
               <>
-                <h1>Activity</h1>
-                <a className={styles.line} href="/dashboard/client/store">
-                  Orders →
-                </a>
-                <Link className={styles.line} href="/dashboard/client/activity">
-                  My appointments →
-                </Link>
-                <a className={styles.line} href="?view=access">
-                  Application status →
-                </a>
-              </>
-            )}
-            {view === "notifications" && (
-              <>
-                <h1>Notifications</h1>
+                <h1>{view === "activity" ? "Activity" : "Notifications"}</h1>
                 {alerts > 0 && <button onClick={() => act("clear_alerts")}>Mark all as read</button>}
                 {!data?.events.length && <p>No new likes or replies.</p>}
                 {data?.events.map((e, i) => (
@@ -814,6 +803,24 @@ export function ClientCommunity({
                     {e.name} {e.kind === "like" ? "liked" : "replied to"} “{e.preview}”
                   </a>
                 ))}
+                {view === "activity" && (
+                  <>
+                    <a className={styles.line} href="?view=followers">Followers →</a>
+                    <a className={styles.line} href="?view=saved">Saved posts →</a>
+                    <details>
+                      <summary>Bookings and account activity</summary>
+                      <a className={styles.line} href="/dashboard/client/store">
+                        Orders →
+                      </a>
+                      <Link className={styles.line} href="/dashboard/client/activity">
+                        My appointments →
+                      </Link>
+                      <a className={styles.line} href="?view=access">
+                        Application status →
+                      </a>
+                    </details>
+                  </>
+                )}
               </>
             )}
             {view === "saved" && <h1>Saved posts</h1>}

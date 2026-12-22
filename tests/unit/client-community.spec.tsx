@@ -7,7 +7,7 @@ describe("universal client home",()=>{
  it.each([[false,false],[true,false],[false,true],[true,true]])("barber %s shop %s",(barber,shop)=>{
    render(<ClientCommunity name="Test Member" initial={{...data,badges:{barber,shop}}} view="home"/>);
    const nav=within(screen.getByRole("navigation",{name:"Social navigation"}));
-   expect(nav.getAllByRole("link").map(a=>a.textContent)).toEqual(["Home","Discover","Create","Clips","Profile"]);
+   expect(nav.getAllByRole("link").map(a=>a.textContent)).toEqual(["Home","Discover","Create","Activity","Profile"]);
    expect(screen.queryByLabelText("Professional Dashboard")?.getAttribute("href")).toBe(barber?"/dashboard/barber":undefined);
    expect(screen.queryByLabelText("Business Dashboard")?.getAttribute("href")).toBe(shop?"/dashboard/owner":undefined);
  });
