@@ -48,6 +48,17 @@ export async function community(actor:string, op="read", target:string|null=null
     if(data?.duplicate)return community(actor,"read",null,"",undefined,scope);
     throw Error("Community query failed");
   }
+  if(op==="delete"||scope.surface==="profile"){
+    // Cleanup failure must not turn a committed deletion into a failed post action.
+    try{
+      const pending=await db.rpc("social_media_cleanup",{actor_id:actor});
+      const paths:string[]=Array.isArray(pending.data)?pending.data.filter((v:unknown)=>typeof v==="string"&&v.startsWith(actor+"/")):[];
+      if(paths.length){
+        const removed=await bucket.remove(paths);
+        if(!removed.error)await db.rpc("social_media_cleanup",{actor_id:actor,removed:paths});
+      }
+    }catch{ /* The queue is retried on the next profile visit. */ }
+  }
   const result=data as Community;
   if (scope.surface === "profile" || (scope.surface === "member" && result.person)) {
     const id = scope.surface === "profile" ? actor : result.person?.id;

@@ -1,4 +1,5 @@
 "use client";
+import type { UploadDraft } from "./upload-draft";
 import Image from "next/image";
 import {useEffect,useRef,useState} from "react";
 
@@ -28,7 +29,7 @@ export async function prepareAttachments(form:FormData,story:boolean){
   }
 }
 
-export function MediaPreview({story=false}:{story?:boolean}){
+export function MediaPreview({story=false,draft,onEdit}:{story?:boolean;draft?:UploadDraft;onEdit?:()=>void}){
   const input=useRef<HTMLInputElement>(null);
   const [ready,setReady]=useState(false);
   useEffect(()=>{setReady(true)},[]);
@@ -42,7 +43,19 @@ export function MediaPreview({story=false}:{story?:boolean}){
   const [mono,tone]=useState(false);
   const [error,warn]=useState("");
 
+  useEffect(()=>{
+    if(!draft||!input.current)return;
+    try{
+      const transfer=new DataTransfer();
+      draft.files.forEach(file=>transfer.items.add(file));
+      input.current.files=transfer.files;
+      crop(draft.square);tone(draft.mono);
+      isVideo(draft.files[0]?.type==="video/mp4");
+      preview(draft.files.map(file=>URL.createObjectURL(file)));
+    }catch{warn("Choose the original files again to restore this draft.");}
+  },[draft]);
   function clear(reason=""){
+    onEdit?.();
     if(input.current)input.current.value="";
     preview([]);warn(reason);
   }
@@ -63,7 +76,7 @@ export function MediaPreview({story=false}:{story?:boolean}){
     {url&&<div>{video?<video src={url} controls playsInline aria-label="Video preview" onError={()=>clear("Video could not be played.")}/>:
       <>{urls.map((src,i)=><div key={src}><Image src={src} width={600} height={600} style={{height:"auto",aspectRatio:square?"1":"auto",objectFit:square?"cover":"contain",maxHeight:"none",filter:mono?"grayscale(1)":undefined}} unoptimized alt={"Photo preview "+(i+1)} onError={()=>clear("Photo could not be opened.")}/>
       <label>Describe photo {i+1} for screen readers
-        <input name="description" maxLength={240} placeholder="What’s happening in this photo?" />
+        <input name="description" defaultValue={draft?.descriptions[i]??""} maxLength={240} placeholder="What’s happening in this photo?" />
       </label>
       {i>0&&<button type="button" onClick={()=>{
         if(!input.current)return;
@@ -73,7 +86,7 @@ export function MediaPreview({story=false}:{story?:boolean}){
         order.forEach(n=>transfer.items.add(files[n]));
         input.current.files=transfer.files;
         preview(order.map(n=>urls[n]));
-        input.current.form?.dispatchEvent(new Event("input",{bubbles:true}));
+        onEdit?.();
       }}>Move photo {i+1} earlier</button>}</div>)}
       <label>Framing<select name="crop" value={square?"square":"original"} onChange={e=>crop(e.target.value==="square")}>
         <option value="original">Original</option><option value="square">Square · centered</option></select></label>

@@ -1,4 +1,5 @@
 "use client";
+import { forgetDraft, readDraft, rememberDraft, type UploadDraft } from "./upload-draft";
 import { createReactionQueue } from "./reaction-queue";
 import { ChooseUsername } from "@/components/auth/username-field";
 import { FeedEmpty } from "./feed-empty";
@@ -59,6 +60,17 @@ export function ClientCommunity({
     warn("");
     show("");
   }, [initial, view]);
+  const [available,offer]=useState<UploadDraft>();
+  const [restored,restore]=useState<UploadDraft>();
+  const [preparing,prepare]=useState(false);
+  const [failedUpload,retryUpload]=useState(false);
+  const owner=initial?.person?.id;
+  useEffect(()=>{
+    if(!owner||view!=="create")return;
+    let active=true;
+    void readDraft(owner).then(d=>{if(active)offer(d)}).catch(()=>{});
+    return ()=>{active=false};
+  },[owner,view]);
   const publishing = useRef(false);
   const publishToken = useRef("");
   const revision = useRef(0);
@@ -146,6 +158,8 @@ export function ClientCommunity({
         "clips",
         "chat",
         "inbox",
+        "settings",
+        "followers",
         "notifications",
         "activity",
         "home",
@@ -187,11 +201,13 @@ export function ClientCommunity({
     if (view === "chat") void refresh();
     const unsubscribe = subscribeToSignals(refresh);
     const timer = setInterval(refresh, view === "chat" ? 12000 : 180000);
+    window.addEventListener("online", refresh);
     document.addEventListener("visibilitychange", refresh);
     return () => {
       unsubscribe();
       controller.abort();
       clearInterval(timer);
+      window.removeEventListener("online", refresh);
       document.removeEventListener("visibilitychange", refresh);
     };
   }, [denied, initial, busy, page, view, subject, term]);
@@ -626,28 +642,45 @@ export function ClientCommunity({
             {(view === "create" || view === "story") && (
               <>
                 <h1>Create</h1>
-                <form onChange={()=>{publishToken.current="";}}
+                {available&&owner&&<section>
+                  <p>One draft saved on this device</p>
+                  <button onClick={()=>{
+                    restore(available);write(available.caption);format(available.story?"story":"post");
+                    publishToken.current=available.token;offer(undefined);retryUpload(false);
+                  }}>Restore saved draft</button>
+                  <button onClick={async()=>{
+                    try{await forgetDraft(owner);offer(undefined);}catch{warn("Could not remove this draft.");}
+                  }}>Discard saved draft</button>
+                </section>}
+                <form onChange={()=>{publishToken.current="";retryUpload(false);}}
                   className={styles.stack}
                   onSubmit={async (e) => {
                     e.preventDefault();
                     const f = new FormData(e.currentTarget);
                     if (publishing.current) return;
                     publishing.current=true;
+                    prepare(true);
                     try {
                       const kind=view==="story"?"story":compose;
                       publishToken.current ||= crypto.randomUUID();
                       f.set("token",publishToken.current);
                       await prepareAttachments(f,kind==="story");
-                      if(await act(kind,undefined,String(f.get("body")),f))location.assign(root);
+                      if(await act(kind,undefined,String(f.get("body")),f)){
+                        if(owner){
+                          const saved=await readDraft(owner).catch(()=>undefined);
+                          if(saved?.token===f.get("token"))await forgetDraft(owner).catch(()=>{});
+                        }
+                        location.assign(root);
+                      }else retryUpload(true);
                     } catch(err) {
                       warn(err instanceof Error && err.message.startsWith("Choose") ? err.message : "Could not prepare media. Try smaller files under 4 MB combined.");
-                    } finally { publishing.current=false; }
+                    } finally { publishing.current=false; prepare(false); }
                   }}
                 >
                   {view === "story" ? (
                     <strong>Story · 24 hours</strong>
                   ) : (
-                    <select aria-label="Publish as" onChange={(e) => format(e.target.value)}>
+                    <select value={compose} aria-label="Publish as" onChange={(e) => format(e.target.value)}>
                       <option value="post">Post</option>
                       <option value="story">Story · 24 hours</option>
                     </select>
@@ -673,10 +706,28 @@ export function ClientCommunity({
                       Save text draft
                     </button>
                   )}
-                  <MediaPreview story={view==="story"||compose==="story"} />
-                  <p>Visible to members of the community.</p>
-                  <button className={styles.cta} disabled={busy || !data}>
-                    {busy ? "Publishing…" : "Publish"}
+                  <MediaPreview key={restored?.token??"fresh"} draft={restored} onEdit={()=>{publishToken.current="";}} story={view==="story"||compose==="story"} />
+                  {view==="create"&&owner&&<>
+                    <button type="button" disabled={busy||preparing} onClick={async e=>{
+                      const form=e.currentTarget.form;
+                      if(!form)return;
+                      const fields=new FormData(form);
+                      const files=fields.getAll("media").filter((x):x is File=>x instanceof File&&x.size>0);
+                      if(!files.length){warn("Choose media before saving an upload draft.");return;}
+                      if(!confirm("Save one draft including media on this browser? This replaces your previous draft. Only use a trusted device."))return;
+                      publishToken.current ||= crypto.randomUUID();
+                      const draft={owner,files,token:publishToken.current,caption,story:compose==="story",
+                        descriptions:fields.getAll("description").map(String),square:fields.get("crop")==="square",mono:fields.get("color")==="mono",
+                        expires:Date.now()+86400000};
+                      try{await rememberDraft(draft);offer(draft);warn("Draft saved. Restore it from Create within 24 hours.");}
+                      catch{warn("Could not save on this device. Keep this tab open to retry.");}
+                    }}>Save media draft on device</button>
+                    <small>Local drafts remain on this browser after sign-out. Expired drafts are removed the next time you open Create.</small>
+                  </>}
+                  {failedUpload&&<p role="status">Check your connection and retry without changing your post. A repeat request won’t publish it twice.</p>}
+                  <p>{data?.locked?"Visible to approved followers.":"Subject to your account privacy settings."}</p>
+                  <button className={styles.cta} disabled={busy || preparing || !data}>
+                    {busy||preparing ? "Publishing…" : failedUpload?"Retry publish":"Publish"}
                   </button>
                 </form>
               </>
