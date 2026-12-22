@@ -1,7 +1,7 @@
 // Use the approved branch alias, never a request-supplied host.
 export const PASSWORD_RESET_REDIRECT_TO =
   process.env.NEXT_PUBLIC_SUPABASE_URL?.replace(/\/$/, "") === "https://xtgothygxfdiifolfxwa.supabase.co"
-    ? "https://bvrb3r-platform-git-staging-client-firs-4ce837-bvrb3rs-projects.vercel.app/reset-password"
+    ? "https://bvrb3r-platform-git-staging-client-firs-4ce837-bvrb3rs-projects.vercel.app/reset-password?type=recovery"
     : "https://bvrb3r.app/reset-password";
 export const PASSWORD_RESET_GENERIC_SUCCESS = "If an account exists for that information, reset instructions have been sent.";
 export const PASSWORD_RESET_GENERIC_FAILURE = "We couldn't process that request right now. Please try again.";
