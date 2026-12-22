@@ -4,6 +4,11 @@ import {useState} from "react";
 export function AgeCheck({initial}:{initial:string}) {
   const [status,setStatus]=useState(initial);
   const [busy,setBusy]=useState(false);
+  if(status==="paused")return <main className="mx-auto max-w-md p-6">
+    <h1>Social access is paused</h1>
+    <p>Review your account status and available restoration options.</p>
+    <a href="/dashboard/account/privacy">Open account privacy →</a>
+  </main>;
   return <main className="mx-auto max-w-md p-6">
     <h1 className="text-2xl font-semibold">BVRB3R is for adults 18+</h1>
     {status==="underage" ? <p role="alert">You must be at least 18 to join. If this is a mistake, contact support for review.</p> :

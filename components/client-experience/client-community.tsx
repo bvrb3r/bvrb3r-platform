@@ -5,6 +5,7 @@ import { FeedEmpty } from "./feed-empty";
 import { CreatorInsights } from "./creator-insights";
 import { subscribeToSignals } from "./social-signals";
 import { LiveRehearsal } from "./live-rehearsal";
+import { SafetyCenter, Report } from "./social-safety";
 import { SocialPrivacy } from "./social-privacy";
 import { MediaPreview, prepareAttachments } from "./media-preview";
 import { Clips, StoryViewer } from "./social-media";
@@ -246,6 +247,7 @@ export function ClientCommunity({
           return true;
         }
       }
+      if(op.startsWith("report"))warn("Report received. Track it in Settings.");
       if (index < 0) set(result);
       else append((prev) => prev.map((batch, i) => (i === index ? result.posts : batch)));
       return true;
@@ -458,6 +460,7 @@ export function ClientCommunity({
                       {s.name} · {s.city} →
                     </a>
                   ))}
+                  {!person.mine&&<Report kind="member" id={person.id} act={act}/>}
                   {!person.mine && <button onClick={() => act("block", person.id)}>Block member</button>}
                 </>
               ))}
@@ -474,6 +477,7 @@ export function ClientCommunity({
                     <a href={"?view=member&id="+c.id}>@{c.name}</a>
                     <div className={styles.row}>
                       <button disabled={busy} onClick={()=>act("accept_chat",c.id)}>Follow back and accept</button>
+                      <Report kind="invite" id={c.id} act={act}/>
                       <button disabled={busy} onClick={()=>act("decline_chat",c.id)}>Decline</button>
                       <button disabled={busy} onClick={()=>act("block",c.id)}>Block</button>
                     </div>
@@ -519,6 +523,7 @@ export function ClientCommunity({
                             {new Date(m.created).toISOString().slice(0, 16).replace("T", " ")} UTC{" "}
                             {m.mine && m.seen ? " · Seen" : ""}
                           </small>
+                          {!m.mine&&<Report kind="message" id={m.id} act={act}/>}
                           {m.shared ? (m.link ? <a className={styles.line} href={"?view=post&id="+m.link}>View shared post →</a> : <p>Shared post unavailable</p>) : <p>{m.body}</p>}
                         </article>
                       ))}
@@ -715,6 +720,7 @@ export function ClientCommunity({
             {view === "settings" && (
               <>
                 <h1>Settings</h1>
+                {data&&<SafetyCenter act={act} data={data}/>} 
                 {data&&<SocialPrivacy act={act} data={data} busy={busy}/>} 
                 <a className={styles.line} href="?view=access">
                   Professional Access →

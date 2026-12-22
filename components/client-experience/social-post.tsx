@@ -1,5 +1,6 @@
 "use client";
 
+import { Report } from "./social-safety";
 import { useState } from "react";
 import Image from "next/image";
 import { Bookmark, Heart, MessageCircle, Send } from "lucide-react";
@@ -78,7 +79,7 @@ export function SocialPost({
             <button onClick={() => confirm("Delete this post?") && act("delete", p.id)}>Delete</button>
           ) : (
             <>
-              <button onClick={() => act("report", p.id)}>Report</button>
+              <Report kind="post" id={p.id} act={act}/>
               <button onClick={() => act("mute", p.author)}>Mute</button>
               <button onClick={() => act("block", p.author)}>Block</button>
             </>
@@ -223,6 +224,7 @@ export function SocialPost({
             setParent(r.id!);
             document.getElementById("reply-"+p.id)?.focus();
           }}>Reply</button>}
+          {!r.mine&&r.id&&<Report kind="reply" id={r.id} act={act}/>}
           {r.removable && r.id && <button onClick={() => act("remove_reply", r.id)}>Remove</button>}
         </p>
       ))}

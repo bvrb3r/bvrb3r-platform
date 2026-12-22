@@ -4,7 +4,7 @@ import {isRoleAllowed} from "@/lib/auth/roles";
 import {community,ageStatus} from "@/lib/community/server";
 import {z} from "zod";
 const schema=z.object({
- op:z.enum(["privacy_mode","mention_setting","ask_follow","approve_follow","deny_follow","withdraw_follow","remove_follower","request_setting","ask_chat","accept_chat","decline_chat","withdraw_chat","archive","restore","collect","rename_collection","remove_collection","thread","share_post","hide_person","edit","draft","complete","dismiss","quote","reset_feed","join","leave","read","message","seen","clear_alerts","remove_reply","bio","inbox","post","story","apply","follow","unfollow","block","unblock","mute","unmute","save","unsave","like","unlike","reply","report","delete"]),
+ op:z.enum(["report_member","report_message","report_reply","report_invite","appeal","privacy_mode","mention_setting","ask_follow","approve_follow","deny_follow","withdraw_follow","remove_follower","request_setting","ask_chat","accept_chat","decline_chat","withdraw_chat","archive","restore","collect","rename_collection","remove_collection","thread","share_post","hide_person","edit","draft","complete","dismiss","quote","reset_feed","join","leave","read","message","seen","clear_alerts","remove_reply","bio","inbox","post","story","apply","follow","unfollow","block","unblock","mute","unmute","save","unsave","like","unlike","reply","report","delete"]),
  target:z.string().uuid().nullable(),content:z.string().trim().max(2200)
 });
 export async function POST(req:Request){

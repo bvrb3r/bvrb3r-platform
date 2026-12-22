@@ -775,6 +775,9 @@ export async function schedulePr27AccountDeletion(user: UserAccount, input: {
     throw new ProductPr27ServiceError("The verification code expired. Request a new one.", 409, "challenge_expired");
   }
 
+  if (Number(challengeResult.data.failed_attempts ?? 0) >= 5) {
+    throw new ProductPr27ServiceError("Request a new verification code.",429,"challenge_locked");
+  }
   const expectedHash = challengeResult.data.challenge_hash;
   const submittedHash = hashChallenge(user.id, input.submittedChallenge);
   const eligibility = resolvePr27DeletionEligibility({

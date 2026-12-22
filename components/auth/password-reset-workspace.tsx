@@ -577,9 +577,14 @@ export function ResetPasswordWorkspace() {
     }
 
     clearRecoverySessionFlag();
-    await supabase.auth.signOut({ scope: "local" }).catch(() => undefined);
+    const revoked=await supabase.auth.signOut({scope:"global"}).then(r=>!r.error).catch(()=>false);
+    if(!revoked) await supabase.auth.signOut({scope:"local"}).catch(()=>undefined);
     clearBrowserAccountState();
     setStatus("success");
+    if(!revoked){
+      setMessage("Password changed. We couldn’t confirm sign-out on other devices. Check your active sessions before continuing.");
+      return;
+    }
     setMessage("Password updated. Please log in with your new password.");
     window.setTimeout(() => {
       router.replace(RESET_COMPLETE_LOGIN_PATH);

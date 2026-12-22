@@ -22,9 +22,10 @@ export type Entry = {
   saved: boolean;
   archived?: boolean;
   collection?: string | null;
-  replies: { parent?: string | null; id?: string; removable?: boolean; name: string; body: string }[];
+  replies: { mine?:boolean; parent?: string | null; id?: string; removable?: boolean; name: string; body: string }[];
 };
 export type Community = {
+  cases?:{id:string;mine:boolean;status:string;kind:string;reason?:string|null}[];
   locked?:boolean;
   mentionsOn?:boolean;
   followQueue?:(Contact & {incoming:boolean})[];
