@@ -1,7 +1,7 @@
 import type { Metadata, Route } from "next";
 import { redirect } from "next/navigation";
 import { AuthSessionRecovery } from "@/components/auth/auth-session-recovery";
-import { CinematicHome } from "@/components/public-site/cinematic-home";
+import { SocialWelcome } from "@/components/auth/social-welcome";
 import { buildOAuthCallbackRedirectPath, type OAuthCallbackSearchParams } from "@/lib/auth/oauth-callback";
 import { getCurrentUserFromServer } from "@/lib/auth/session";
 import { isOwnerReviewMode } from "@/lib/config/owner-review";
@@ -12,15 +12,15 @@ type HomePageProps = {
 };
 
 export const metadata: Metadata = {
-  title: "BVRB3R — The whole barbershop. One system.",
+  title: "BVRB3R — Come for the cut. Stay for the culture.",
   description:
-    "Find the right barber, book a real chair, follow the live floor, and run the shop from one connected BVRB3R platform.",
+    "Share your style, follow creators, discover barbers and book a cut.",
   alternates: {
     canonical: "/"
   },
   openGraph: {
-    title: "BVRB3R — The whole barbershop. One system.",
-    description: "Discovery, booking, walk-ins, and floor control built around how barbering actually works.",
+    title: "BVRB3R — Come for the cut. Stay for the culture.",
+    description: "Join the conversation around barber culture.",
     type: "website",
     url: "/"
   }
@@ -40,7 +40,7 @@ export default async function HomePage({ searchParams }: HomePageProps) {
   return (
     <>
       <AuthSessionRecovery mode="public" />
-      <CinematicHome signupEnabled={!isOwnerReviewMode()} />
+      <SocialWelcome signupEnabled={!isOwnerReviewMode()} />
     </>
   );
 }

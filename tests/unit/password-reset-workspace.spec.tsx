@@ -1,3 +1,4 @@
+import { RecoveryLinkForm } from "@/components/auth/recovery-link-form";
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -322,4 +323,15 @@ describe("password reset workspaces", () => {
       expect(window.location.search).toBe("?recovery=1");
     });
   });
+});
+
+it("uses an email reset link without displaying unavailable SMS options", async () => {
+  const resetPasswordForEmail = vi.fn().mockResolvedValue({ error: null });
+  createSupabaseBrowserClientMock.mockReturnValue({auth:{resetPasswordForEmail}});
+  render(<RecoveryLinkForm />);
+  expect(screen.queryByText("SMS")).toBeNull();
+  fireEvent.change(screen.getByLabelText("Email"), { target: { value: "qa@example.invalid" } });
+  fireEvent.click(screen.getByRole("button", {name: "Send reset link"}));
+  expect(await screen.findByRole("status")).toHaveTextContent("If an account exists");
+  expect(resetPasswordForEmail).toHaveBeenCalledWith("qa@example.invalid", {redirectTo: "https://bvrb3r.app/reset-password"});
 });

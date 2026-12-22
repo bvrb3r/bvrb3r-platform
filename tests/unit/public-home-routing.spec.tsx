@@ -96,7 +96,7 @@ describe("public home routing", () => {
     expect(getCurrentUserFromServerMock).not.toHaveBeenCalled();
   });
 
-  it("keeps the cinematic public front door available for unauthenticated visitors", async () => {
+  it("offers one social signup to visitors with secondary guest and booking paths", async () => {
     getCurrentUserFromServerMock.mockResolvedValue({
       mode: "supabase",
       authenticated: false,
@@ -113,15 +113,12 @@ describe("public home routing", () => {
 
     render(await HomePage({ searchParams: Promise.resolve({}) }));
 
-    expect(screen.getAllByLabelText("BVRB3R home")[0]).toHaveTextContent("BVRB3R");
-    expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent(
-      "Every great cut starts with a spin."
-    );
-    expect(screen.getAllByRole("link", { name: "Book a cut" })).toHaveLength(2);
-    for (const link of screen.getAllByRole("link", { name: "Book a cut" })) {
-      expect(link).toHaveAttribute("href", "/booking/new");
-    }
-    expect(screen.getAllByRole("link", { name: "Enter as guest" })[0]).toHaveAttribute("href", "/discover?entry=guest");
+    expect(screen.getByRole("heading", {level: 1})).toHaveTextContent("Stay for the culture.");
+    expect(screen.getByRole("link", {name: "Create account"})).toHaveAttribute("href", "/signup");
+    expect(screen.getByRole("link", {name: "Log in"})).toHaveAttribute("href", "/login");
+    expect(screen.getByRole("link", {name: "Browse as guest"})).toHaveAttribute("href", "/discover?entry=guest");
+    expect(screen.getByRole("link", {name: "Book a cut"})).toHaveAttribute("href", "/booking/new");
+    expect(screen.queryByText(/I'm a barber/i)).toBeNull();
     expect(screen.queryByLabelText("Password")).not.toBeInTheDocument();
   });
 
