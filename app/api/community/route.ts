@@ -4,7 +4,7 @@ import {isRoleAllowed} from "@/lib/auth/roles";
 import {community} from "@/lib/community/server";
 import {z} from "zod";
 const schema=z.object({
- op:z.enum(["archive","restore","collect","rename_collection","remove_collection","thread","share_post","hide_person","edit","draft","complete","dismiss","quote","reset_feed","join","leave","read","message","seen","clear_alerts","remove_reply","bio","inbox","post","story","apply","follow","unfollow","block","unblock","mute","unmute","save","unsave","like","unlike","reply","report","delete"]),
+ op:z.enum(["request_setting","ask_chat","accept_chat","decline_chat","withdraw_chat","archive","restore","collect","rename_collection","remove_collection","thread","share_post","hide_person","edit","draft","complete","dismiss","quote","reset_feed","join","leave","read","message","seen","clear_alerts","remove_reply","bio","inbox","post","story","apply","follow","unfollow","block","unblock","mute","unmute","save","unsave","like","unlike","reply","report","delete"]),
  target:z.string().uuid().nullable(),content:z.string().trim().max(2200)
 });
 export async function POST(req:Request){

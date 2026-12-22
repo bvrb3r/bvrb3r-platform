@@ -433,6 +433,8 @@ export function ClientCommunity({
                         {person.following ? "Unfollow" : person.followsYou ? "Follow back" : "Follow"}
                       </button>
                     )}
+                    {person.invite==="allowed" && <button disabled={busy} onClick={()=>act("ask_chat",person.id)}>Request to message</button>}
+                    {person.invite==="pending" && <button disabled={busy} onClick={()=>act("withdraw_chat",person.id)}>Withdraw message request</button>}
                     {person.chat && <a href={"?view=chat&id=" + person.id}>Message →</a>}
                   </div>
                   <p>{person.bio}</p>
@@ -462,6 +464,18 @@ export function ClientCommunity({
                 <Link className={styles.line} href="/dashboard/client/messages">
                   Bookings, shops and support →
                 </Link>
+                {!!data?.invites?.length && <section aria-label="Message requests">
+                  <h2>Message requests</h2>
+                  <p>Accepting follows this person back and lets you message each other.</p>
+                  {data.invites.map(c=><article key={c.id}>
+                    <a href={"?view=member&id="+c.id}>@{c.name}</a>
+                    <div className={styles.row}>
+                      <button disabled={busy} onClick={()=>act("accept_chat",c.id)}>Follow back and accept</button>
+                      <button disabled={busy} onClick={()=>act("decline_chat",c.id)}>Decline</button>
+                      <button disabled={busy} onClick={()=>act("block",c.id)}>Block</button>
+                    </div>
+                  </article>)}
+                </section>}
                 <h2>Personal conversations</h2>
                 <p>
                   {data?.inbox === "off"
@@ -725,6 +739,15 @@ export function ClientCommunity({
                       <option value="off">Off</option>
                     </select>
                   </label>
+                )}
+                {data && data.inbox!=="off" && (
+                  <div>
+                    <button className={styles.line} disabled={busy} aria-pressed={!!data.acceptRequests}
+                      onClick={()=>act("request_setting",undefined,data.acceptRequests?"no":"yes")}>
+                      Message requests · {data.acceptRequests?"On":"Off"}
+                    </button>
+                    <p>Allow followers to ask to chat. No message text is sent until you follow back. Switching this off closes pending requests.</p>
+                  </div>
                 )}
                 {data?.hidden.map((u) => (
                   <button

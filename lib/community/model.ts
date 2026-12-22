@@ -42,6 +42,8 @@ export type Community = {
   readThrough?: string;
   unread?: number;
   contacts?: Contact[];
+  invites?: Contact[];
+  acceptRequests?: boolean;
   followers?: Contact[];
   followingList?: Contact[] | null;
   suggested?: (Contact & {matches: boolean; avatar?: string})[];
@@ -64,6 +66,7 @@ export type Person = Contact & {
   barberId: string | null;
   shops: { name: string; city: string }[];
   chat: boolean;
+  invite?: "allowed" | "pending" | null;
   following: boolean;
   followsYou: boolean;
 };
