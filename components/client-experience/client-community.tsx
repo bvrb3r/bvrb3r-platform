@@ -9,6 +9,7 @@ import { MediaPreview } from "./media-preview";
 import { Clips, StoryViewer } from "./social-media";
 import { ProfessionalMark } from "./professional-mark";
 import { Portrait, PhotoEditor } from "./portrait";
+import { Connections, Suggestions } from "./social-connections";
 import { SocialPost } from "./social-post";
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
@@ -478,19 +479,8 @@ export function ClientCommunity({
                 </a>
               </>
             )}
-            {view === "followers" && (
-              <>
-                <h1>Followers</h1>
-                {data?.followers?.length ? (
-                  data.followers.map((c) => (
-                    <a className={styles.line} key={c.id} href={"?view=member&id=" + c.id}>
-                      {c.name} →
-                    </a>
-                  ))
-                ) : (
-                  <p>No followers yet.</p>
-                )}
-              </>
+            {(view === "followers" || view === "connections") && (
+              <Connections view={view} page={page} people={view === "followers" ? data?.followers : data?.followingList} />
             )}
             {view === "chat" && (
               <>
@@ -506,7 +496,7 @@ export function ClientCommunity({
                             {new Date(m.created).toISOString().slice(0, 16).replace("T", " ")} UTC{" "}
                             {m.mine && m.seen ? " · Seen" : ""}
                           </small>
-                          <p>{m.body}</p>
+                          {m.shared ? (m.link ? <a className={styles.line} href={"?view=post&id="+m.link}>View shared post →</a> : <p>Shared post unavailable</p>) : <p>{m.body}</p>}
                         </article>
                       ))}
                     </div>
@@ -588,6 +578,7 @@ export function ClientCommunity({
                 >
                   Find barbers and shops →
                 </a>
+                {!term && <Suggestions people={data?.suggested} busy={busy} act={act} />}
                 {data?.people?.map((c) => (
                   <a className={styles.line} key={c.id} href={"?view=member&id=" + c.id}>
                     @{c.name} →
@@ -674,6 +665,7 @@ export function ClientCommunity({
                 <div className={styles.row}>
                   <a href="?view=edit">Edit bio</a>
                   <a href="?view=followers">Followers</a>
+                  <a href="?view=connections">Following</a>
                 </div>
                 <div className={styles.row}>
                   {shortcuts}
@@ -710,7 +702,7 @@ export function ClientCommunity({
                   className={styles.line}
                   onClick={() =>
                     confirm(
-                      "Remove your followed topics and video preferences and restore hidden recommendations?",
+                      "Reset followed topics, video preferences and hidden creator and post suggestions?",
                     ) && act("reset_feed")
                   }
                 >
@@ -823,6 +815,7 @@ export function ClientCommunity({
                 )}
               </>
             )}
+            {view === "home" && !feed.length && <Suggestions people={data?.suggested} busy={busy} act={act} />}
             {view === "saved" && <h1>Saved posts</h1>}
             {[
               "home",
@@ -841,6 +834,7 @@ export function ClientCommunity({
                 feed.map((post) => (
                   <SocialPost
                     key={post.id}
+                    contacts={data.contacts}
                     post={post}
                     name={name}
                     busy={busy}

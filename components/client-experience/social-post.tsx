@@ -1,14 +1,16 @@
 "use client";
 
+import { useState } from "react";
 import Image from "next/image";
 import { Bookmark, Heart, MessageCircle, Send } from "lucide-react";
 import { Portrait } from "./portrait";
-import type { Entry } from "@/lib/community/model";
+import type { Entry, Contact } from "@/lib/community/model";
 import { ProfessionalMark } from "./professional-mark";
 import styles from "./community.module.css";
 
 type SocialPostProps = {
   post: Entry;
+  contacts?: Contact[];
   name: string;
   busy: boolean;
   editor: string;
@@ -21,6 +23,7 @@ type SocialPostProps = {
 
 export function SocialPost({
   post: p,
+  contacts,
   name,
   busy,
   editor,
@@ -30,6 +33,10 @@ export function SocialPost({
   topicLink,
   root,
 }: SocialPostProps) {
+  const [parent, setParent] = useState<string | null>(null);
+  const [sharing, setSharing] = useState(false);
+  const [sent, setSent] = useState("");
+  const replying = p.replies.find(r=>r.id===parent);
   const profile = p.mine ? "?view=profile" : "?view=member&id=" + p.author;
   return (
     <article id={"post-" + p.id}>
@@ -165,9 +172,28 @@ export function SocialPost({
           <Bookmark fill={p.saved ? "currentColor" : "none"} />
         </button>
       </div>
+      {!!contacts?.length && (
+        <div>
+          <button aria-expanded={sharing} onClick={()=>{setSent("");setSharing(!sharing)}}>Send in messages</button>
+          {sharing && <div aria-label="Share with a mutual follow" className={styles.row}>
+            {contacts.map(c=><button key={c.id} disabled={busy} onClick={async()=>{
+              if(await act("share_post", c.id, p.id)){
+                setSharing(false);
+                setSent("Sent to @"+c.name);
+              }
+            }}>Send to @{c.name}</button>)}
+          </div>}
+          {sent && <small role="status">{sent}</small>}
+        </div>
+      )}
       {p.replies.map((r, i) => (
-        <p key={r.id ?? i}>
+        <p key={r.id ?? i} style={r.parent?{marginLeft:20,borderLeft:"2px solid currentColor",paddingLeft:10}:undefined}>
+          {r.parent && <small>↳ </small>}
           <strong>{r.name}</strong> {r.body}{" "}
+          {!r.parent && r.id && <button aria-label={"Reply to @"+r.name} onClick={()=>{
+            setParent(r.id!);
+            document.getElementById("reply-"+p.id)?.focus();
+          }}>Reply</button>}
           {r.removable && r.id && <button onClick={() => act("remove_reply", r.id)}>Remove</button>}
         </p>
       ))}
@@ -175,9 +201,15 @@ export function SocialPost({
         onSubmit={async (e) => {
           e.preventDefault();
           const f = e.currentTarget;
-          if (await act("reply", p.id, String(new FormData(f).get("body")))) f.reset();
+          if(parent && !replying){warn("Comment unavailable. Cancel the reply to post a new comment.");return;}
+          if (await act(parent?"thread":"reply", parent??p.id, String(new FormData(f).get("body")))) {
+            f.reset();
+            setParent(null);
+          }
         }}
       >
+        {parent && <div><small>{replying ? "Replying to @"+replying.name : "Comment unavailable"}</small>
+          <button type="button" onClick={()=>setParent(null)}>Cancel reply</button></div>}
         <input
           id={"reply-" + p.id}
           name="body"

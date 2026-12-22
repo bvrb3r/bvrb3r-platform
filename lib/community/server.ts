@@ -42,6 +42,7 @@ export async function community(actor:string, op="read", target:string|null=null
   }
   const authors = new Set(result.posts.map(post => post.author));
   if (result.person) authors.add(result.person.id);
+  for (const candidate of result.suggested ?? []) authors.add(candidate.id);
   if (authors.size) {
     const { data: rows } = await db.from("profiles").select("id,profile_photo_url").in("id", [...authors]);
     const photos = new Map<string,string>();
@@ -57,6 +58,7 @@ export async function community(actor:string, op="read", target:string|null=null
         if (item.path && item.signedUrl) photos.set(item.path.split("/")[0],item.signedUrl);
       }
     }
+    for (const candidate of result.suggested ?? []) candidate.avatar = photos.get(candidate.id);
     if (result.person) result.person.avatar = photos.get(result.person.id);
     for (const post of result.posts) post.avatar = photos.get(post.author);
   }
