@@ -1,3 +1,4 @@
+import { ChooseUsername } from "@/components/auth/username-field";
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -128,11 +129,49 @@ describe("auth entry workspace", () => {
     expect(screen.getByRole("link", { name: "Forgot password?" })).toHaveAttribute("href", "/forgot-password");
   });
 
+  it("checks only well-formed, non-reserved names and reports collisions", async () => {
+    const check = vi.fn().mockResolvedValue({ok:true, json:async()=>({available:false})});
+    vi.stubGlobal("fetch", check);
+    render(<AuthEntryWorkspace mode="signup" />);
+    const input = screen.getByLabelText("Username");
+    expect(input).toBeRequired();
+    fireEvent.change(input, { target: { value: "@Admin" } });
+    expect(screen.getByText(/is reserved/)).toBeVisible();
+    fireEvent.change(input, { target: { value: "a b" } });
+    expect(input).toHaveAttribute("aria-invalid", "true");
+    expect(check).not.toHaveBeenCalled();
+    fireEvent.change(input, { target: { value: "Taken" } });
+    expect(await screen.findByText(/is taken/)).toBeVisible();
+    expect(signUpMock).not.toHaveBeenCalled();
+  });
+
+  it("keeps the previous username after a conflict and saves the next choice", async () => {
+    const save = vi.fn().mockResolvedValueOnce({status:409,ok:false})
+      .mockResolvedValueOnce({ok:true,json:async()=>({available:false})}).mockResolvedValue({ok:true});
+    vi.stubGlobal("fetch", save);
+    render(<ChooseUsername current="andre" />);
+    fireEvent.click(screen.getByText("Change username"));
+    fireEvent.change(screen.getByLabelText("Username"), {target:{value:"taken"}});
+    fireEvent.click(screen.getByText("Save username"));
+    expect(await screen.findByRole("alert")).toBeVisible();
+    fireEvent.click(screen.getByText("Cancel"));
+    expect(screen.getByText("@andre")).toBeVisible();
+    fireEvent.click(screen.getByText("Change username"));
+    fireEvent.change(screen.getByLabelText("Username"), {target:{value:"@AndreNew"}});
+    fireEvent.click(screen.getByText("Save username"));
+    expect(await screen.findByText("@andrenew")).toBeVisible();
+    expect(save).toHaveBeenLastCalledWith("/api/auth/username",expect.objectContaining({
+      body:JSON.stringify({username:"andrenew",action:"claim",previous:"andre"})
+    }));
+  });
+
   it("starts email signup as client with no role picker", async () => {
     render(<AuthEntryWorkspace mode="signup" />);
 
     expect(screen.queryByRole("radio")).toBeNull(); expect(screen.getByRole("button", { name: "Create account" })).toBeEnabled();
 
+    vi.stubGlobal("fetch", vi.fn().mockResolvedValue({ok:true, json:async()=>({available:true})}));
+    fireEvent.change(screen.getByLabelText("Username"), { target: { value: "@Fresh_Barber" } });
     fireEvent.change(screen.getByPlaceholderText("Full name"), { target: { value: "Fresh Barber" } });
     fireEvent.change(screen.getByPlaceholderText("Phone number"), { target: { value: "(813) 555-0199" } });
     fireEvent.change(screen.getByPlaceholderText("Email"), { target: { value: "fresh@bvrb3r.app" } });
@@ -147,6 +186,7 @@ describe("auth entry workspace", () => {
           emailRedirectTo: `${window.location.origin}/auth/callback`,
           data: {
             full_name: "Fresh Barber",
+            signup_username: "fresh_barber",
             phone: "(813) 555-0199",
             signup_role_intent: "client",
             primary_onboarding_role: "client"

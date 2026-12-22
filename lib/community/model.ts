@@ -20,6 +20,7 @@ export type Entry = {
   replies: { id?: string; removable?: boolean; name: string; body: string }[];
 };
 export type Community = {
+  username?: string | null;
   insights?: Record<
     7 | 30,
     {

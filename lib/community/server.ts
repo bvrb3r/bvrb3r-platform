@@ -31,6 +31,11 @@ export async function community(actor:string, op="read", target:string|null=null
     throw Error("Community query failed");
   }
   const result=data as Community;
+  if (scope.surface === "profile" || (scope.surface === "member" && result.person)) {
+    const id = scope.surface === "profile" ? actor : result.person?.id;
+    const profile = await db.from("profiles").select("public_username").eq("id", id).single();
+    if (profile.data) result.username = profile.data.public_username;
+  }
   if(scope.surface==="studio"){
     const stats=await db.rpc("creator_insights_v1",{a:actor});
     if(!stats.error)result.insights=stats.data;

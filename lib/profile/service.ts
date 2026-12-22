@@ -366,52 +366,8 @@ export type PublicUsernameAvailability = {
   reason: PublicUsernameAvailabilityReason;
 };
 
-export const CANONICAL_SHOP_ROUTE_USERNAME_RESERVATIONS = [
-  "ai",
-  "analytics",
-  "bridge",
-  "chairfill",
-  "chairs",
-  "floor",
-  "home",
-  "identity",
-  "kiosk",
-  "messages",
-  "money",
-  "more",
-  "policies",
-  "rent",
-  "reports",
-  "schedule",
-  "switch",
-  "sync",
-  "team",
-  "tv",
-  "verify"
-] as const;
-
-const RESERVED_PUBLIC_USERNAMES = new Set([
-  "admin",
-  "support",
-  "bvrb3r",
-  "help",
-  "payments",
-  "system",
-  "official",
-  "login",
-  "signup",
-  "dashboard",
-  "api",
-  "client",
-  "barber",
-  "shop",
-  "owner",
-  "architect",
-  "settings",
-  "profile",
-  "public",
-  ...CANONICAL_SHOP_ROUTE_USERNAME_RESERVATIONS
-]);
+import { RESERVED_PUBLIC_USERNAMES } from "./username";
+export { CANONICAL_SHOP_ROUTE_USERNAME_RESERVATIONS } from "./username";
 
 function normalizePublicUsername(value?: string | null) {
   return value?.trim().toLowerCase().replace(/[^a-z0-9_-]+/g, "").slice(0, 32) ?? "";

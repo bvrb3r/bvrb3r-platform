@@ -1,5 +1,6 @@
 "use client";
 
+import { UsernameField, useUsername } from "./username-field";
 import type { Route } from "next";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
@@ -103,6 +104,7 @@ export function AuthEntryWorkspace({
   const [successMessage, setSuccessMessage] = useState<string | null>(null);
   const [navigating, startTransition] = useTransition();
   const [submitting, setSubmitting] = useState(false);
+  const username = useUsername();
   const [showPassword, setShowPassword] = useState(false);
   const inFlight = useRef(false);
   const isPending = submitting || navigating;
@@ -239,6 +241,7 @@ export function AuthEntryWorkspace({
     }
 
     if (mode === "signup") {
+      if (!(await username.verify())) return;
       const { data, error } = await supabase.auth.signUp({
         email,
         password,
@@ -246,6 +249,7 @@ export function AuthEntryWorkspace({
           emailRedirectTo: `${window.location.origin}/auth/callback`,
           data: {
             full_name: fullName,
+            signup_username: username.handle,
             phone,
             [SIGNUP_ROLE_INTENT_METADATA_KEY]: selectedRole,
             primary_onboarding_role: selectedRole,
@@ -254,7 +258,7 @@ export function AuthEntryWorkspace({
       });
 
       if (error) {
-        setErrorMessage(error.message);
+        if (await username.verify()) setErrorMessage(error.message);
         return;
       }
 
@@ -272,6 +276,7 @@ export function AuthEntryWorkspace({
         "Check your inbox and open the confirmation link on this device. Then finish contact verification to reach Home.",
       );
       setShowPassword(false);
+      username.change("");
       form.reset();
       return;
     }
@@ -310,6 +315,7 @@ export function AuthEntryWorkspace({
                     Full name
                     <Input name="fullName" required placeholder="Full name" autoComplete="name" />
                   </label>
+                  {supabase && <UsernameField state={username} busy={isPending} />}
                   <label className="grid gap-1 text-sm">
                     Phone number
                     <Input

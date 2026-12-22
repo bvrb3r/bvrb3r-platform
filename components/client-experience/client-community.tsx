@@ -1,4 +1,5 @@
 "use client";
+import { ChooseUsername } from "@/components/auth/username-field";
 import { FeedEmpty } from "./feed-empty";
 import { CreatorInsights } from "./creator-insights";
 import { subscribeToSignals } from "./social-signals";
@@ -400,6 +401,7 @@ export function ClientCommunity({
               ) : (
                 <>
                   <h1>{person.name}</h1>
+                  {data?.username && <p>@{data.username}</p>}
                   <div className={styles.row}>
                     {person.badges.barber && <ProfessionalMark kind="barber" />}
                     {person.badges.shop && <ProfessionalMark kind="shop" />}
@@ -645,6 +647,7 @@ export function ClientCommunity({
               <>
                 <h1>{name}</h1>
                 <small>User Account</small>
+                {data?.username !== undefined && <ChooseUsername key={data.username} current={data.username} />}
                 <p>{person?.bio}</p>
                 <div className={styles.row}>
                   <a href="?view=edit">Edit bio</a>
