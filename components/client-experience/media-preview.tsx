@@ -34,11 +34,14 @@ export function MediaPreview({story=false}:{story?:boolean}){
   useEffect(()=>{setReady(true)},[]);
   const [urls,preview]=useState<string[]>([]);
   const url=urls[0];
+  const active=useRef<string[]>([]);
+  useEffect(()=>{active.current.forEach(u=>{if(!urls.includes(u))URL.revokeObjectURL(u)});active.current=urls;},[urls]);
+  useEffect(()=>()=>{active.current.forEach(u=>URL.revokeObjectURL(u))},[]);
   const [video,isVideo]=useState(false);
   const [square,crop]=useState(false);
   const [mono,tone]=useState(false);
   const [error,warn]=useState("");
-  useEffect(()=>()=>{urls.forEach(u=>URL.revokeObjectURL(u))},[urls]);
+
   function clear(reason=""){
     if(input.current)input.current.value="";
     preview([]);warn(reason);
@@ -59,6 +62,9 @@ export function MediaPreview({story=false}:{story?:boolean}){
     {error&&<p role="alert">{error}</p>}
     {url&&<div>{video?<video src={url} controls playsInline aria-label="Video preview" onError={()=>clear("Video could not be played.")}/>:
       <>{urls.map((src,i)=><div key={src}><Image src={src} width={600} height={600} style={{height:"auto",aspectRatio:square?"1":"auto",objectFit:square?"cover":"contain",maxHeight:"none",filter:mono?"grayscale(1)":undefined}} unoptimized alt={"Photo preview "+(i+1)} onError={()=>clear("Photo could not be opened.")}/>
+      <label>Describe photo {i+1} for screen readers
+        <input name="description" maxLength={240} placeholder="What’s happening in this photo?" />
+      </label>
       {i>0&&<button type="button" onClick={()=>{
         if(!input.current)return;
         const files=Array.from(input.current.files??[]);
@@ -66,7 +72,8 @@ export function MediaPreview({story=false}:{story?:boolean}){
         const order=files.map((_,n)=>n===i?i-1:n===i-1?i:n);
         order.forEach(n=>transfer.items.add(files[n]));
         input.current.files=transfer.files;
-        preview(order.map(n=>URL.createObjectURL(files[n])));
+        preview(order.map(n=>urls[n]));
+        input.current.form?.dispatchEvent(new Event("input",{bubbles:true}));
       }}>Move photo {i+1} earlier</button>}</div>)}
       <label>Framing<select name="crop" value={square?"square":"original"} onChange={e=>crop(e.target.value==="square")}>
         <option value="original">Original</option><option value="square">Square · centered</option></select></label>

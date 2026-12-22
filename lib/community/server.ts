@@ -17,7 +17,7 @@ export async function ageStatus(actor:string,date?:string):Promise<string>{
   return data;
 }
 
-export async function community(actor:string, op="read", target:string|null=null, content="", attachments?:File|File[],scope:Scope=scopeFor("home"),options?:PhotoOptions,token?:string):Promise<Community> {
+export async function community(actor:string, op="read", target:string|null=null, content="", attachments?:File|File[],scope:Scope=scopeFor("home"),options?:PhotoOptions,token?:string,descriptions:string[]=[]):Promise<Community> {
   const db=isolatedDatabase();
   const bucket=db.storage.from("client-community");
   const files=attachments ? [attachments].flat() : [];
@@ -41,7 +41,7 @@ export async function community(actor:string, op="read", target:string|null=null
     if(keys.length)await bucket.remove(keys);
     throw error;
   }
-  const media_key=publishing?JSON.stringify({keys,token:token??crypto.randomUUID()}):null;
+  const media_key=publishing?JSON.stringify({keys,descriptions,token:token??crypto.randomUUID()}):null;
   const {data,error}=await db.rpc("user_social_v3",{...scope,a:actor,op,target_id:target,content,media_key});
   if(error||!data||data.duplicate){
     if(keys.length && (data?.duplicate || error?.code==="P0001"))await bucket.remove(keys);

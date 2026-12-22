@@ -4,7 +4,7 @@ import {isRoleAllowed} from "@/lib/auth/roles";
 import {community,ageStatus} from "@/lib/community/server";
 import {z} from "zod";
 const schema=z.object({
- op:z.enum(["request_setting","ask_chat","accept_chat","decline_chat","withdraw_chat","archive","restore","collect","rename_collection","remove_collection","thread","share_post","hide_person","edit","draft","complete","dismiss","quote","reset_feed","join","leave","read","message","seen","clear_alerts","remove_reply","bio","inbox","post","story","apply","follow","unfollow","block","unblock","mute","unmute","save","unsave","like","unlike","reply","report","delete"]),
+ op:z.enum(["privacy_mode","mention_setting","ask_follow","approve_follow","deny_follow","withdraw_follow","remove_follower","request_setting","ask_chat","accept_chat","decline_chat","withdraw_chat","archive","restore","collect","rename_collection","remove_collection","thread","share_post","hide_person","edit","draft","complete","dismiss","quote","reset_feed","join","leave","read","message","seen","clear_alerts","remove_reply","bio","inbox","post","story","apply","follow","unfollow","block","unblock","mute","unmute","save","unsave","like","unlike","reply","report","delete"]),
  target:z.string().uuid().nullable(),content:z.string().trim().max(2200)
 });
 export async function POST(req:Request){
@@ -20,6 +20,6 @@ export async function POST(req:Request){
     if(op==="apply"&&!/^(barber|shop):.{3,500}$/.test(content)) return new Response(null,{status:400});
     const files=form.getAll("media").filter((f):f is File=>f instanceof File && f.size>0);
     const token=z.string().uuid().nullable().parse(form.get("token"));
-    return Response.json(await community(user.id,op,target,content,files,scopeFor(String(form.get("view")),String(form.get("id")),String(form.get("page")),String(form.get("q")??"")),{square:form.get("crop")==="square",mono:form.get("color")==="mono"},token??undefined),{headers:{"Cache-Control":"private, no-store"}});
+    return Response.json(await community(user.id,op,target,content,files,scopeFor(String(form.get("view")),String(form.get("id")),String(form.get("page")),String(form.get("q")??"")),{square:form.get("crop")==="square",mono:form.get("color")==="mono"},token??undefined,z.array(z.string().trim().max(240)).max(4).parse(form.getAll("description"))),{headers:{"Cache-Control":"private, no-store"}});
   } catch {return Response.json({error:"Could not save. Check the details or reload and retry."},{status:400});}
 }

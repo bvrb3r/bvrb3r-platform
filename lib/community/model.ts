@@ -14,6 +14,7 @@ export type Entry = {
   story: boolean;
   media: string | null;
   photos?: string[];
+  descriptions?: string[];
   video?: boolean;
   following: boolean;
   liked: boolean;
@@ -24,6 +25,9 @@ export type Entry = {
   replies: { parent?: string | null; id?: string; removable?: boolean; name: string; body: string }[];
 };
 export type Community = {
+  locked?:boolean;
+  mentionsOn?:boolean;
+  followQueue?:(Contact & {incoming:boolean})[];
   username?: string | null;
   insights?: Record<
     7 | 30,

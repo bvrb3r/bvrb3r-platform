@@ -5,6 +5,7 @@ import { FeedEmpty } from "./feed-empty";
 import { CreatorInsights } from "./creator-insights";
 import { subscribeToSignals } from "./social-signals";
 import { LiveRehearsal } from "./live-rehearsal";
+import { SocialPrivacy } from "./social-privacy";
 import { MediaPreview, prepareAttachments } from "./media-preview";
 import { Clips, StoryViewer } from "./social-media";
 import { ProfessionalMark } from "./professional-mark";
@@ -498,7 +499,11 @@ export function ClientCommunity({
               </>
             )}
             {(view === "followers" || view === "connections") && (
+              <>
+              {view==="followers" && <details><summary>Remove a follower</summary>{data?.followers?.slice(0,50).map(c=>
+                <button key={c.id} disabled={busy} onClick={()=>{if(confirm("Remove @"+c.name+" from your followers?"))void act("remove_follower",c.id)}}>Remove @{c.name}</button>)}</details>}
               <Connections view={view} page={page} people={view === "followers" ? data?.followers : data?.followingList} />
+              </>
             )}
             {view === "chat" && (
               <>
@@ -710,6 +715,7 @@ export function ClientCommunity({
             {view === "settings" && (
               <>
                 <h1>Settings</h1>
+                {data&&<SocialPrivacy act={act} data={data} busy={busy}/>} 
                 <a className={styles.line} href="?view=access">
                   Professional Access →
                 </a>
@@ -816,15 +822,16 @@ export function ClientCommunity({
               <>
                 <h1>{view === "activity" ? "Activity" : "Notifications"}</h1>
                 {alerts > 0 && <button onClick={() => act("clear_alerts")}>Mark all as read</button>}
-                {!data?.events.length && <p>No new likes or replies.</p>}
+                {!data?.events.length && <p>No new likes, replies or mentions.</p>}
                 {data?.events.map((e, i) => (
                   <a className={styles.line} key={i} href={"?view=post&id=" + e.id}>
-                    {e.name} {e.kind === "like" ? "liked" : "replied to"} “{e.preview}”
+                    {e.name} {e.kind === "mention" ? "mentioned you in" : e.kind === "like" ? "liked" : "replied to"} “{e.preview}”
                   </a>
                 ))}
                 {view === "activity" && (
                   <>
                     <a className={styles.line} href="?view=followers">Followers →</a>
+                    <a className={styles.line} href="?view=settings">Follow requests · {data?.followQueue?.filter(c=>c.incoming).length??0}</a>
                     <a className={styles.line} href="?view=saved">Saved posts →</a>
                     <details>
                       <summary>Bookings and account activity</summary>

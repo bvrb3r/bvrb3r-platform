@@ -98,7 +98,7 @@ export function SocialPost({
             height={960}
             style={{ height: "auto" }}
             src={photos[current] ?? p.media}
-            alt={p.body.slice(0, 140) || "Photo " + (current + 1)}
+            alt={p.descriptions?.[current] || p.body.slice(0, 140) || "Photo " + (current + 1)}
           />
         ))}
       {photos.length > 1 && <div className="flex items-center justify-between">
