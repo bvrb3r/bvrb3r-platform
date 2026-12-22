@@ -18,6 +18,8 @@ export type Entry = {
   liked: boolean;
   likes: number;
   saved: boolean;
+  archived?: boolean;
+  collection?: string | null;
   replies: { parent?: string | null; id?: string; removable?: boolean; name: string; body: string }[];
 };
 export type Community = {
@@ -32,6 +34,7 @@ export type Community = {
   >;
   draft?: string;
   topics?: string[];
+  collections?: string[] | null;
   popular?: { tag: string; total: number }[];
   people?: Contact[];
   studio?: Record<string, number>;
@@ -75,7 +78,7 @@ export function scopeFor(
   return {
     ...(term ? { term: term.trim().slice(0, 80) } : {}),
     surface:
-      /^(connections|followers|topic|clips|create|trending|groups|studio|discover|profile|saved|nearby|following|chat|member|post)$/.test(
+      /^(archive|connections|followers|topic|clips|create|trending|groups|studio|discover|profile|saved|nearby|following|chat|member|post)$/.test(
         surface,
       )
         ? surface
@@ -104,6 +107,7 @@ const socialViews = new Set([
   "profile",
   "member",
   "edit",
+  "archive",
   "followers",
   "connections",
   "studio",

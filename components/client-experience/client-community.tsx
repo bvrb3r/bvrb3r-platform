@@ -9,6 +9,7 @@ import { MediaPreview } from "./media-preview";
 import { Clips, StoryViewer } from "./social-media";
 import { ProfessionalMark } from "./professional-mark";
 import { Portrait, PhotoEditor } from "./portrait";
+import { SavedLibrary, SearchTools } from "./social-library";
 import { Connections, Suggestions } from "./social-connections";
 import { SocialPost } from "./social-post";
 import Link from "next/link";
@@ -43,6 +44,7 @@ export function ClientCommunity({
   const [data, set] = useState(initial),
     [busy, lock] = useState(false),
     [error, warn] = useState("");
+  const [filter,onFilter]=useState("All");
   const [query, search] = useState(term),
     [story, show] = useState("");
   const [editor, edit] = useState("");
@@ -578,8 +580,10 @@ export function ClientCommunity({
                 >
                   Find barbers and shops →
                 </a>
+                <SearchTools key={person?.id??""} viewer={person?.id??""} term={term} filter={filter} onFilter={onFilter}/>
+                {filter==="People" && !data?.people?.length && <p>No matching people yet.</p>}
                 {!term && <Suggestions people={data?.suggested} busy={busy} act={act} />}
-                {data?.people?.map((c) => (
+                {filter!=="Posts" && data?.people?.map((c) => (
                   <a className={styles.line} key={c.id} href={"?view=member&id=" + c.id}>
                     @{c.name} →
                   </a>
@@ -686,6 +690,7 @@ export function ClientCommunity({
                 <Link className={styles.line} href="/dashboard/client/profile">
                   Account details →
                 </Link>
+                <a className={styles.line} href="?view=archive">Archived posts →</a>
                 <h2>My posts</h2>
               </>
             )}
@@ -816,7 +821,8 @@ export function ClientCommunity({
               </>
             )}
             {view === "home" && !feed.length && <Suggestions people={data?.suggested} busy={busy} act={act} />}
-            {view === "saved" && <h1>Saved posts</h1>}
+            {view === "saved" && <SavedLibrary names={data?.collections??[]} term={term} act={act} busy={busy}/>}
+            {view === "archive" && <h1>Archived posts</h1>}
             {[
               "home",
               "nearby",
@@ -825,15 +831,17 @@ export function ClientCommunity({
               "topic",
               "discover",
               "profile",
+              "archive",
               "saved",
               "member",
               "post",
-            ].includes(view) &&
+            ].includes(view) && filter!=="People" &&
               data &&
               (feed.length ? (
                 feed.map((post) => (
                   <SocialPost
                     key={post.id}
+                    collections={view==="saved"?data.collections:undefined}
                     contacts={data.contacts}
                     post={post}
                     name={name}
@@ -847,11 +855,11 @@ export function ClientCommunity({
                   />
                 ))
               ) : (
-                <FeedEmpty view={view} term={term} />
+                view==="archive"?<p>No archived posts yet.</p>:<FeedEmpty view={view} term={term} />
               ))}
             {data &&
               (feedView ||
-                ["topic", "discover", "clips", "member", "profile", "chat", "saved"].includes(view)) && (
+                ["topic", "discover", "clips", "member", "profile", "chat", "saved", "archive"].includes(view)) && (
                 <div className={styles.row}>
                   {page > 0 && <a href={pageUrl(page - 1)}>← Newer</a>}
                   {failed && <span role="alert">Could not load more posts.</span>}

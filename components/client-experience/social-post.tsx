@@ -11,6 +11,7 @@ import styles from "./community.module.css";
 type SocialPostProps = {
   post: Entry;
   contacts?: Contact[];
+  collections?: string[] | null;
   name: string;
   busy: boolean;
   editor: string;
@@ -24,6 +25,7 @@ type SocialPostProps = {
 export function SocialPost({
   post: p,
   contacts,
+  collections,
   name,
   busy,
   editor,
@@ -38,6 +40,13 @@ export function SocialPost({
   const [sent, setSent] = useState("");
   const replying = p.replies.find(r=>r.id===parent);
   const profile = p.mine ? "?view=profile" : "?view=member&id=" + p.author;
+  if (p.archived) return (
+    <article>
+      <small>Only you can see this archived post</small>
+      <p>{p.body || (p.video ? "Video" : "Photo")}</p>
+      <button disabled={busy} onClick={()=>act("restore",p.id)}>Restore post</button>
+    </article>
+  );
   return (
     <article id={"post-" + p.id}>
       <div className={styles.row}>
@@ -71,6 +80,7 @@ export function SocialPost({
               <button onClick={() => act("block", p.author)}>Block</button>
             </>
           )}
+          {!p.story && p.mine && <button disabled={busy} onClick={()=>act("archive",p.id)}>Archive</button>}
           {!p.story && p.mine && <button onClick={() => edit("edit" + p.id)}>Edit post</button>}
           {!p.mine && <button onClick={() => act("dismiss", p.id)}>Not interested</button>}
         </details>
@@ -172,6 +182,17 @@ export function SocialPost({
           <Bookmark fill={p.saved ? "currentColor" : "none"} />
         </button>
       </div>
+      {collections && p.saved && <form key={p.collection??""} onSubmit={async e=>{
+        e.preventDefault();
+        const input=String(new FormData(e.currentTarget).get("collection")??"").trim();
+        await act("collect",p.id,input);
+      }}>
+        <input name="collection" defaultValue={p.collection??""} list={"folders-"+p.id}
+          aria-label="Collection name" placeholder="New or existing collection" maxLength={48}/>
+        <datalist id={"folders-"+p.id}>{collections.map(c=><option key={c} value={c}/>)}</datalist>
+        <button disabled={busy}>Organize</button>
+        {p.collection && <button type="button" disabled={busy} onClick={()=>act("collect",p.id,"")}>Unfile</button>}
+      </form>}
       {!!contacts?.length && (
         <div>
           <button aria-expanded={sharing} onClick={()=>{setSent("");setSharing(!sharing)}}>Send in messages</button>
