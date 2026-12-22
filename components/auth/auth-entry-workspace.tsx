@@ -105,6 +105,7 @@ export function AuthEntryWorkspace({
   const [navigating, startTransition] = useTransition();
   const [submitting, setSubmitting] = useState(false);
   const username = useUsername();
+  const [adult, setAdult] = useState(false);
   const [showPassword, setShowPassword] = useState(false);
   const inFlight = useRef(false);
   const isPending = submitting || navigating;
@@ -157,6 +158,10 @@ export function AuthEntryWorkspace({
   }
 
   async function handleOAuth(provider: "google" | "apple") {
+    if (mode === "signup" && !adult) {
+      setErrorMessage("Confirm that you are at least 18 to join BVRB3R.");
+      return;
+    }
     setErrorMessage(null);
     setSuccessMessage(null);
     if (!supabase) {
@@ -204,6 +209,10 @@ export function AuthEntryWorkspace({
   }
 
   async function authenticate(form: HTMLFormElement) {
+    if (mode === "signup" && !adult) {
+      setErrorMessage("Confirm that you are at least 18 to join BVRB3R.");
+      return;
+    }
     setErrorMessage(null);
     setSuccessMessage(null);
     const formData = new FormData(form);
@@ -314,6 +323,10 @@ export function AuthEntryWorkspace({
                   <label className="grid gap-1 text-sm">
                     Full name
                     <Input name="fullName" required placeholder="Full name" autoComplete="name" />
+                  </label>
+                  <label className="flex items-center gap-2 text-sm">
+                    <input type="checkbox" required checked={adult} onChange={e => setAdult(e.target.checked)} />
+                    I’m 18 or older. BVRB3R is for adults only.
                   </label>
                   {supabase && <UsernameField state={username} busy={isPending} />}
                   <label className="grid gap-1 text-sm">

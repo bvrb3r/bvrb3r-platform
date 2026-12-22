@@ -35,6 +35,9 @@ export function SocialPost({
   topicLink,
   root,
 }: SocialPostProps) {
+  const [slide, setSlide] = useState(0);
+  const photos = p.media ? [p.media, ...(p.photos ?? [])] : [];
+  const current = slide < photos.length ? slide : 0;
   const [parent, setParent] = useState<string | null>(null);
   const [sharing, setSharing] = useState(false);
   const [sent, setSent] = useState("");
@@ -94,10 +97,15 @@ export function SocialPost({
             width={960}
             height={960}
             style={{ height: "auto" }}
-            src={p.media}
-            alt={p.body.slice(0, 140)}
+            src={photos[current] ?? p.media}
+            alt={p.body.slice(0, 140) || "Photo " + (current + 1)}
           />
         ))}
+      {photos.length > 1 && <div className="flex items-center justify-between">
+        <button disabled={!current} onClick={()=>setSlide(current-1)}>Previous photo</button>
+        <span aria-live="polite">{current+1} of {photos.length}</span>
+        <button disabled={current===photos.length-1} onClick={()=>setSlide(current+1)}>Next photo</button>
+      </div>}
       <p>
         {p.body.split(/(#[a-zA-Z0-9_]{2,32}\b)/g).map((part, i) =>
           i % 2 ? (

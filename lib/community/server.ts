@@ -11,23 +11,41 @@ export function isolatedDatabase(){
   return db;
 }
 
-export async function community(actor:string, op="read", target:string|null=null, content="", file?:File,scope:Scope=scopeFor("home"),options?:PhotoOptions) {
+export async function ageStatus(actor:string,date?:string):Promise<string>{
+  const {data,error}=await isolatedDatabase().rpc("community_age_gate",{actor_id:actor,...(date?{birth_date:date}:{})});
+  if(error || typeof data!=="string") throw Error("Age check unavailable");
+  return data;
+}
+
+export async function community(actor:string, op="read", target:string|null=null, content="", attachments?:File|File[],scope:Scope=scopeFor("home"),options?:PhotoOptions,token?:string):Promise<Community> {
   const db=isolatedDatabase();
   const bucket=db.storage.from("client-community");
-  let key:string|null=null;
-  if(file?.size){
-    if(!["post","story"].includes(op)||file.size>10485760) throw Error("Invalid upload");
-    const input=Buffer.from(await file.arrayBuffer());
-    const video=file.type==="video/mp4";
-    if(video && input.toString("ascii",4,8)!=="ftyp") throw Error("Invalid MP4");
-    const bytes=video?input:await preparePhoto(input,options);
-    key=actor+"/"+crypto.randomUUID()+(video?".mp4":".webp");
-    const upload=await bucket.upload(key,bytes,{contentType:video?"video/mp4":"image/webp"});
-    if(upload.error) throw upload.error;
+  const files=attachments ? [attachments].flat() : [];
+  const keys:string[]=[];
+  const publishing=op==="post"||op==="story";
+  if(files.length && (!publishing || files.length>(op==="story"?1:4) ||
+    (files.length>1 && files.some(f=>f.type==="video/mp4")))) throw Error("Invalid selection");
+  try {
+    for(const file of files){
+      if(file.size>10485760) throw Error("Invalid upload");
+      const input=Buffer.from(await file.arrayBuffer());
+      const video=file.type==="video/mp4";
+      if(video && input.toString("ascii",4,8)!=="ftyp") throw Error("Invalid MP4");
+      const bytes=video?input:await preparePhoto(input,options);
+      const key=actor+"/"+crypto.randomUUID()+(video?".mp4":".webp");
+      const upload=await bucket.upload(key,bytes,{contentType:video?"video/mp4":"image/webp"});
+      if(upload.error) throw upload.error;
+      keys.push(key);
+    }
+  }catch(error){
+    if(keys.length)await bucket.remove(keys);
+    throw error;
   }
-  const {data,error}=await db.rpc("user_social_v3",{...scope,a:actor,op,target_id:target,content,media_key:key});
-  if(error||!data){
-    if(key) await bucket.remove([key]);
+  const media_key=publishing?JSON.stringify({keys,token:token??crypto.randomUUID()}):null;
+  const {data,error}=await db.rpc("user_social_v3",{...scope,a:actor,op,target_id:target,content,media_key});
+  if(error||!data||data.duplicate){
+    if(keys.length && (data?.duplicate || error?.code==="P0001"))await bucket.remove(keys);
+    if(data?.duplicate)return community(actor,"read",null,"",undefined,scope);
     throw Error("Community query failed");
   }
   const result=data as Community;
@@ -64,8 +82,9 @@ export async function community(actor:string, op="read", target:string|null=null
   }
   const media=result.posts.filter(p=>p.media);
   if(media.length){
-    const signed=await bucket.createSignedUrls(media.map(p=>p.media!),300);
+    const signed=await bucket.createSignedUrls(media.flatMap(p=>[p.media!,...(p.photos??[])]),300);
     for(const post of media){
+      post.photos=(post.photos??[]).map(key=>signed.data?.find(s=>s.path===key)?.signedUrl??"").filter(Boolean);
       post.video=post.media!.endsWith(".mp4");
       post.media=signed.data?.find(s=>s.path===post.media)?.signedUrl??null;
     }

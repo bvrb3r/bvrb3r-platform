@@ -1,7 +1,7 @@
 import sharp from "sharp";
 import { getCurrentUserFromServer } from "@/lib/auth/session";
 import { isRoleAllowed } from "@/lib/auth/roles";
-import { isolatedDatabase } from "@/lib/community/server";
+import { isolatedDatabase, ageStatus } from "@/lib/community/server";
 
 async function change(req:Request) {
   if (req.headers.get("origin") !== new URL(req.url).origin) return new Response(null,{status:403});
@@ -9,6 +9,7 @@ async function change(req:Request) {
   if (mode!=="supabase" || !authenticated || user.accountStatus!=="active" ||
     !isRoleAllowed(user.role,["client_user","barber_user","shop_owner_user"])) return new Response(null,{status:403});
   try {
+    if(await ageStatus(user.id)!=="eligible") return new Response(null,{status:403});
     const db=isolatedDatabase();
     const bucket=db.storage.from("client-community");
     const {data:row,error}=await db.from("profiles").select("profile_photo_url").eq("id",user.id).single();

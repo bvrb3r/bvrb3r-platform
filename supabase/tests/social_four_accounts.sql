@@ -3,6 +3,8 @@ do $$ declare a uuid; b uuid; r text; expected jsonb; oldname text; newname text
 for i in 0..3 loop
  a:=gen_random_uuid(); ids:=array_append(ids,a);r:=a::text; oldname:='qatest' || left(r,8); newname:=oldname || '_updated';
  insert into auth.users(id,email,raw_user_meta_data) values(a,r||'@example.invalid',jsonb_build_object('signup_username',upper(oldname),'full_name','QA Sample'));
+ update public.profiles set phone_verified_at=now(),onboarding_state='active' where id=a;
+ perform public.community_age_gate(a,date '1990-01-01');
  if i in (1,3) then
  insert into public.barbers(profile_id,reference_code,app_approval_status,status) values(a,r,'approved','active');
  insert into public.barber_verifications(id,user_id,barber_reference,category,legal_name,verification_status) values(r,a,r,'barber','QA test','approved');

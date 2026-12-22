@@ -13,6 +13,7 @@ export type Entry = {
   body: string;
   story: boolean;
   media: string | null;
+  photos?: string[];
   video?: boolean;
   following: boolean;
   liked: boolean;

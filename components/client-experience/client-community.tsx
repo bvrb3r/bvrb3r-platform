@@ -5,7 +5,7 @@ import { FeedEmpty } from "./feed-empty";
 import { CreatorInsights } from "./creator-insights";
 import { subscribeToSignals } from "./social-signals";
 import { LiveRehearsal } from "./live-rehearsal";
-import { MediaPreview } from "./media-preview";
+import { MediaPreview, prepareAttachments } from "./media-preview";
 import { Clips, StoryViewer } from "./social-media";
 import { ProfessionalMark } from "./professional-mark";
 import { Portrait, PhotoEditor } from "./portrait";
@@ -57,6 +57,8 @@ export function ClientCommunity({
     warn("");
     show("");
   }, [initial, view]);
+  const publishing = useRef(false);
+  const publishToken = useRef("");
   const revision = useRef(0);
   const sending = useRef(false);
   const reactions = useRef(createReactionQueue());
@@ -614,25 +616,22 @@ export function ClientCommunity({
             {(view === "create" || view === "story") && (
               <>
                 <h1>Create</h1>
-                <form
+                <form onChange={()=>{publishToken.current="";}}
                   className={styles.stack}
                   onSubmit={async (e) => {
                     e.preventDefault();
                     const f = new FormData(e.currentTarget);
-                    const file = f.get("media");
-                    if (file instanceof File && file.size > 10485760) {
-                      warn("Choose a file under 10 MB.");
-                      return;
-                    }
-                    if (
-                      await act(
-                        view === "story" ? "story" : compose,
-                        undefined,
-                        String(f.get("body")),
-                        f,
-                      )
-                    )
-                      location.assign(root);
+                    if (publishing.current) return;
+                    publishing.current=true;
+                    try {
+                      const kind=view==="story"?"story":compose;
+                      publishToken.current ||= crypto.randomUUID();
+                      f.set("token",publishToken.current);
+                      await prepareAttachments(f,kind==="story");
+                      if(await act(kind,undefined,String(f.get("body")),f))location.assign(root);
+                    } catch(err) {
+                      warn(err instanceof Error && err.message.startsWith("Choose") ? err.message : "Could not prepare media. Try smaller files under 4 MB combined.");
+                    } finally { publishing.current=false; }
                   }}
                 >
                   {view === "story" ? (
@@ -664,7 +663,7 @@ export function ClientCommunity({
                       Save text draft
                     </button>
                   )}
-                  <MediaPreview />
+                  <MediaPreview story={view==="story"||compose==="story"} />
                   <p>Visible to members of the community.</p>
                   <button className={styles.cta} disabled={busy || !data}>
                     {busy ? "Publishing…" : "Publish"}

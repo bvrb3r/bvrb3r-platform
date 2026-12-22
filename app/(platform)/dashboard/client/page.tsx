@@ -1,11 +1,14 @@
 import { getAuthorizedUser } from "@/lib/auth/guards";
-import { community } from "@/lib/community/server";
+import { AgeCheck } from "@/components/client-experience/age-check";
+import { community, ageStatus } from "@/lib/community/server";
 import { scopeFor, socialView } from "@/lib/community/model";
 import { ClientCommunity } from "@/components/client-experience/client-community";
 
 type Params = { view?: string; id?: string; q?: string; page?: string };
 export default async function ClientDashboardPage({ searchParams }: { searchParams: Promise<Params> }) {
   const user = await getAuthorizedUser(["client_user", "barber_user", "shop_owner_user"]);
+  const status = await ageStatus(user.id).catch(() => "unavailable");
+  if (status !== "eligible") return <AgeCheck initial={status} />;
   const params = await searchParams;
   const view = socialView(params.view);
   const id = typeof params.id === "string" ? params.id : undefined;
