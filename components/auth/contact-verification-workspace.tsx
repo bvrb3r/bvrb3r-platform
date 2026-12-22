@@ -28,6 +28,13 @@ export function ContactVerificationWorkspace() {
   const [firstName, setFirstName] = useState("");
   const [lastName, setLastName] = useState("");
   const [phone, setPhone] = useState("");
+  const smsBusy = useRef(false);
+  const [smsWait, setSmsWait] = useState(0);
+  useEffect(() => {
+    if (!smsWait) return;
+    const timer = window.setTimeout(() => setSmsWait(n => Math.max(0,n-1)), 1000);
+    return () => window.clearTimeout(timer);
+  }, [smsWait]);
   const [code, setCode] = useState("");
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [successMessage, setSuccessMessage] = useState<string | null>(null);
@@ -41,6 +48,7 @@ export function ContactVerificationWorkspace() {
   const resolvedFirstName = firstName || payload?.firstName || "";
   const resolvedLastName = lastName || payload?.lastName || "";
   const resolvedPhone = phone || payload?.phone || "";
+  const verifiedPhone = Boolean(payload?.phoneVerified && resolvedPhone === payload.phone);
 
   async function continueFromCanonicalState(preferredNextPath?: string) {
     if (isContinuing) {
@@ -142,6 +150,9 @@ export function ContactVerificationWorkspace() {
 
   async function handleSendSms(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
+    if (smsBusy.current || smsWait || verifiedPhone || !payload || !resolvedPhone.trim()) return;
+    smsBusy.current = true;
+    setSmsWait(60);
     setErrorMessage(null);
     setSuccessMessage(null);
 
@@ -154,7 +165,9 @@ export function ContactVerificationWorkspace() {
           : "Verification code sent by SMS."
       );
     } catch (error) {
-      setErrorMessage(error instanceof Error ? error.message : "Unable to send the verification code.");
+      setErrorMessage("We couldn’t confirm delivery. If a code arrives, enter it below before requesting another.");
+    } finally {
+      smsBusy.current = false;
     }
   }
 
@@ -271,8 +284,8 @@ export function ContactVerificationWorkspace() {
               We send a short SMS code to the phone number attached to this account. Phone verification is required before you continue.
             </p>
             <form onSubmit={handleSendSms} className="mt-5 grid gap-3">
-              <Button type="submit" variant="secondary" className="h-12 w-full" disabled={sendPhoneMutation.isPending}>
-                {sendPhoneMutation.isPending ? "Sending code..." : payload?.phoneVerified ? "Send another code" : "Send SMS code"}
+              <Button type="submit" variant="secondary" className="h-12 w-full" disabled={sendPhoneMutation.isPending || smsWait>0 || verifiedPhone || !payload || !resolvedPhone.trim()}>
+                {sendPhoneMutation.isPending ? "Sending code..." : verifiedPhone ? "Phone verified" : smsWait ? "Resend in "+smsWait+"s" : "Send SMS code"}
               </Button>
             </form>
             <form onSubmit={handleVerifyCode} className="mt-5 grid gap-3">
@@ -280,11 +293,12 @@ export function ContactVerificationWorkspace() {
                 value={code}
                 onChange={(event) => setCode(event.target.value)}
                 placeholder="Enter verification code"
+                aria-label="SMS verification code"
                 inputMode="numeric"
                 autoComplete="one-time-code"
               />
-              <Button type="submit" className="h-12 w-full" disabled={verifyPhoneMutation.isPending || !code.trim()}>
-                {verifyPhoneMutation.isPending ? "Verifying..." : payload?.phoneVerified ? "Phone verified" : "Verify phone"}
+              <Button type="submit" className="h-12 w-full" disabled={verifyPhoneMutation.isPending || verifiedPhone || !code.trim()}>
+                {verifyPhoneMutation.isPending ? "Verifying..." : verifiedPhone ? "Phone verified" : "Verify phone"}
               </Button>
             </form>
           </Card>
@@ -308,8 +322,8 @@ export function ContactVerificationWorkspace() {
             Contact verification is running in a degraded mode, but your session is still active.
           </div>
         ) : null}
-        {errorMessage ? <p className="mt-5 text-sm leading-7 text-[#ff8f8f]">{errorMessage}</p> : null}
-        {successMessage ? <p className="mt-5 text-sm leading-7 text-[#e4f9b8]">{successMessage}</p> : null}
+        {errorMessage ? <p role="alert" className="mt-5 text-sm leading-7 text-[#ff8f8f]">{errorMessage}</p> : null}
+        {successMessage ? <p role="status" className="mt-5 text-sm leading-7 text-[#e4f9b8]">{successMessage}</p> : null}
       </Card>
     </section>
   );

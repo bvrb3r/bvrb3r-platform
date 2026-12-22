@@ -1,5 +1,6 @@
 "use client";
 
+import { PendingEmail } from "./pending-email";
 import { UsernameField, useUsername } from "./username-field";
 import type { Route } from "next";
 import Link from "next/link";
@@ -101,10 +102,10 @@ export function AuthEntryWorkspace({
   const router = useRouter();
   const searchParams = useSearchParams();
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
-  const [successMessage, setSuccessMessage] = useState<string | null>(null);
   const [navigating, startTransition] = useTransition();
   const [submitting, setSubmitting] = useState(false);
   const username = useUsername();
+  const [pendingEmail, setPendingEmail] = useState("");
   const [adult, setAdult] = useState(false);
   const [showPassword, setShowPassword] = useState(false);
   const inFlight = useRef(false);
@@ -139,7 +140,7 @@ export function AuthEntryWorkspace({
   const visibleError =
     errorMessage ?? (searchFeedback?.kind === "error" ? searchFeedback.message : null);
   const visibleSuccess =
-    successMessage ?? (searchFeedback?.kind === "success" ? searchFeedback.message : null);
+    (searchFeedback?.kind === "success" ? searchFeedback.message : null);
 
   async function persistSignupRoleIntent(role: SignupRoleIntent) {
     const response = await fetch("/api/auth/signup-intent", {
@@ -163,7 +164,6 @@ export function AuthEntryWorkspace({
       return;
     }
     setErrorMessage(null);
-    setSuccessMessage(null);
     if (!supabase) {
       setErrorMessage("Supabase auth is not configured in this runtime. Use local demo mode below.");
       return;
@@ -214,7 +214,6 @@ export function AuthEntryWorkspace({
       return;
     }
     setErrorMessage(null);
-    setSuccessMessage(null);
     const formData = new FormData(form);
     const email = String(formData.get("email") ?? "").trim();
     const password = String(formData.get("password") ?? "");
@@ -281,9 +280,8 @@ export function AuthEntryWorkspace({
         return;
       }
 
-      setSuccessMessage(
-        "Check your inbox and open the confirmation link on this device. Then finish contact verification to reach Home.",
-      );
+      setPendingEmail(email);
+      setAdult(false);
       setShowPassword(false);
       username.change("");
       form.reset();
@@ -291,6 +289,11 @@ export function AuthEntryWorkspace({
     }
 
     const { error } = await supabase.auth.signInWithPassword({ email, password });
+    if (error?.code === "email_not_confirmed") {
+      form.reset();
+      setPendingEmail(email);
+      return;
+    }
     if (error) {
       setErrorMessage(error.message);
       return;
@@ -303,6 +306,8 @@ export function AuthEntryWorkspace({
       router.replace(nextPath);
     });
   }
+
+  if (pendingEmail) return <PendingEmail email={pendingEmail} onBack={()=>setPendingEmail("")} />;
 
   return (
     <section className="page-shell safe-top-pad app-safe-bottom flex min-h-[100svh] min-h-[100dvh] items-start py-6 sm:items-center sm:py-10">
