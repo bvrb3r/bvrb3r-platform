@@ -8,7 +8,7 @@ import { createSupabaseBrowserClient } from "@/lib/supabase/browser";
 import { PASSWORD_RESET_GENERIC_FAILURE, PASSWORD_RESET_GENERIC_SUCCESS, PASSWORD_RESET_REDIRECT_TO } from "@/lib/auth/password-recovery";
 
 export function RecoveryLinkForm() {
-  const [state, setState] = useState<"idle" | "sending" | "sent" | "failed">("idle");
+  const [state, setState] = useState<"idle" | "sending" | "sent" | "limited" | "failed">("idle");
   async function request(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (state === "sending" || state === "sent") return;
@@ -18,7 +18,7 @@ export function RecoveryLinkForm() {
       const client = createSupabaseBrowserClient();
       if (!client) throw new Error();
       const { error } = await client.auth.resetPasswordForEmail(email, { redirectTo: PASSWORD_RESET_REDIRECT_TO });
-      setState(error ? "failed" : "sent");
+      setState(error?.status === 429 ? "limited" : error ? "failed" : "sent");
     } catch {
       setState("failed");
     }
@@ -33,6 +33,9 @@ export function RecoveryLinkForm() {
           <label className="grid gap-2">Email
             <Input required type="email" name="email" autoComplete="email" />
           </label>
+          {state === "limited" && (
+            <p role="alert">Too many reset requests. Wait before trying again. Check your inbox for a recent link.</p>
+          )}
           {state === "failed" && <p role="alert">{PASSWORD_RESET_GENERIC_FAILURE}</p>}
           <Button type="submit" disabled={state === "sending"}>
             {state === "sending" ? "Sending…" : "Send reset link"}
