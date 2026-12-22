@@ -400,8 +400,7 @@ export function ClientCommunity({
                 <p>Profile unavailable.</p>
               ) : (
                 <>
-                  <h1>{person.name}</h1>
-                  {data?.username && <p>@{data.username}</p>}
+                  <h1>{data?.username ? `@${data.username}` : person.name}</h1>
                   <div className={styles.row}>
                     {person.badges.barber && <ProfessionalMark kind="barber" />}
                     {person.badges.shop && <ProfessionalMark kind="shop" />}
