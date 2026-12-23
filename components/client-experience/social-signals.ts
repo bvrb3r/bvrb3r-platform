@@ -19,7 +19,14 @@ export function subscribeToSignals(refresh:()=>void){
      if(event==="INSERT")channel.on("postgres_changes",{...filter,event:"INSERT"},request);
      else channel.on("postgres_changes",{...filter,event:"UPDATE"},request);
    }
-   channel.subscribe(status=>{if(status==="SUBSCRIBED")request()});
+   // The server just supplied this view. Catch up on reconnect or a slow first handshake.
+   const started = Date.now();
+   let subscribed = false;
+   channel.subscribe(status => {
+     if (status !== "SUBSCRIBED") return;
+     if (subscribed || Date.now() - started > 2000) request();
+     subscribed = true;
+   });
    remove=()=>{void client.removeChannel(channel)};
  }).catch(()=>{/* Periodic reads continue if the session cannot be restored. */});
  return ()=>{closed=true;clearTimeout(timer);remove()};

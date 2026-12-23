@@ -406,9 +406,9 @@
 .shell :is(input,textarea)::placeholder { color: color-mix(in srgb, var(--ink) 72%, var(--paper)); opacity: 1; }
 .shell .welcome { margin: 12px 0; padding: 16px; border: 1px solid var(--line); background: var(--paper); }
 .welcome h2 { flex: 1; min-width: 0; padding: 0; }
-.shell .welcome .row > a { width: auto; border: 0; padding: 10px 14px; border-radius: 12px; }
-.shell .welcome .row > a:first-child { background: var(--ink); color: var(--paper); }
-.shell .welcome .row > a:last-child { text-decoration: underline; }
+.shell .welcomeActions > a { width: auto; border: 0; padding: 10px 14px; border-radius: 12px; }
+.shell .welcomeActions > a:first-child { background: var(--ink); color: var(--paper); }
+.shell .welcomeActions > a:last-child { text-decoration: underline; }
 
 .shell a.cta { min-height: 48px; padding: 10px 16px; }
 .shell .row > a:not(.cta):focus-visible { text-decoration: underline; }
@@ -417,4 +417,29 @@
   .shell nav { gap: 0; }
   .shell nav a { min-width: 0; flex: 1; }
   .shell .row { row-gap: 4px; }
+}
+
+.shell .suggestion {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto 44px;
+  align-items: center;
+  gap: 6px;
+  padding-block: 8px;
+  border-bottom: 1px solid var(--line);
+}
+.shell .suggestion > a {
+  min-width: 0;
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  justify-content: start;
+  gap: 10px;
+  text-align: left;
+}
+.shell .suggestion small { display: block; font-weight: 400; font-size: 14px; }
+.shell .suggestion button:first-of-type { border: 1px solid var(--ink); border-radius: 22px; padding-inline: 14px; }
+.shell .suggestion button:last-child { font-size: 21px; }
+@media (max-width: 440px) {
+  .shell .suggestion { grid-template-columns: minmax(0,1fr) 44px; }
+  .shell .suggestion button:first-of-type { grid-column: 1 / -1; grid-row: 2; }
+  .shell .suggestion button:last-child { grid-column: 2; grid-row: 1; }
 }

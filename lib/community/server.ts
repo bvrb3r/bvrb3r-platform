@@ -48,32 +48,21 @@ export async function community(actor:string, op="read", target:string|null=null
     if(data?.duplicate)return community(actor,"read",null,"",undefined,scope);
     throw Error("Community query failed");
   }
-  if(op==="delete"||scope.surface==="profile"){
-    // Cleanup failure must not turn a committed deletion into a failed post action.
-    try{
-      const pending=await db.rpc("social_media_cleanup",{actor_id:actor});
-      const paths:string[]=Array.isArray(pending.data)?pending.data.filter((v:unknown)=>typeof v==="string"&&v.startsWith(actor+"/")):[];
-      if(paths.length){
-        const removed=await bucket.remove(paths);
-        if(!removed.error)await db.rpc("social_media_cleanup",{actor_id:actor,removed:paths});
-      }
-    }catch{ /* The queue is retried on the next profile visit. */ }
-  }
-  const result=data as Community;
-  if (scope.surface === "profile" || (scope.surface === "member" && result.person)) {
-    const id = scope.surface === "profile" ? actor : result.person?.id;
-    const profile = await db.from("profiles").select("public_username").eq("id", id).single();
-    if (profile.data) result.username = profile.data.public_username;
-  }
-  if(scope.surface==="studio"){
-    const stats=await db.rpc("creator_insights_v1",{a:actor});
-    if(!stats.error)result.insights=stats.data;
-  }
+  const result = data as Community;
+  // Only sign paths from the current authorized response. Never share URLs across viewers.
+  const media = result.posts.filter(post => post.media);
+  const keysToSign = [...new Set(media.flatMap(post => [post.media!, ...(post.photos ?? [])]))];
   const authors = new Set(result.posts.map(post => post.author));
   if (result.person) authors.add(result.person.id);
+  if (scope.surface === "profile") authors.add(actor);
   for (const candidate of result.suggested ?? []) authors.add(candidate.id);
-  if (authors.size) {
-    const { data: rows } = await db.from("profiles").select("id,profile_photo_url").in("id", [...authors]);
+
+  async function profiles() {
+    if (!authors.size) return;
+    const { data: rows } = await db.from("profiles")
+      .select("id,profile_photo_url,public_username").in("id", [...authors]);
+    const owner = scope.surface === "profile" ? actor : scope.surface === "member" ? result.person?.id : null;
+    if (owner) result.username = rows?.find(row => row.id === owner)?.public_username ?? null;
     const photos = new Map<string,string>();
     const paths: string[] = [];
     for (const row of rows ?? []) {
@@ -91,14 +80,40 @@ export async function community(actor:string, op="read", target:string|null=null
     if (result.person) result.person.avatar = photos.get(result.person.id);
     for (const post of result.posts) post.avatar = photos.get(post.author);
   }
-  const media=result.posts.filter(p=>p.media);
-  if(media.length){
-    const signed=await bucket.createSignedUrls(media.flatMap(p=>[p.media!,...(p.photos??[])]),300);
-    for(const post of media){
-      post.photos=(post.photos??[]).map(key=>signed.data?.find(s=>s.path===key)?.signedUrl??"").filter(Boolean);
-      post.video=post.media!.endsWith(".mp4");
-      post.media=signed.data?.find(s=>s.path===post.media)?.signedUrl??null;
+
+  async function signMedia() {
+    if (!keysToSign.length) return;
+    const signed = await bucket.createSignedUrls(keysToSign, 300);
+    const urls = new Map<string,string>();
+    for (const entry of signed.data ?? []) {
+      if (entry.path && entry.signedUrl) urls.set(entry.path,entry.signedUrl);
+    }
+    for (const post of media) {
+      post.photos = (post.photos ?? []).map(key => urls.get(key) ?? "").filter(Boolean);
+      post.video = post.media!.endsWith(".mp4");
+      post.media = urls.get(post.media!) ?? null;
     }
   }
+
+  async function loadInsights() {
+    if (scope.surface !== "studio") return;
+    const stats = await db.rpc("creator_insights_v1", {a:actor});
+    if (!stats.error) result.insights = stats.data;
+  }
+
+  async function cleanup() {
+    if (op !== "delete" && scope.surface !== "profile") return;
+    // Cleanup failure must not turn a committed deletion into a failed post action.
+    try{
+      const pending=await db.rpc("social_media_cleanup",{actor_id:actor});
+      const paths:string[]=Array.isArray(pending.data)?pending.data.filter((v:unknown)=>typeof v==="string"&&v.startsWith(actor+"/")):[];
+      if(paths.length){
+        const removed=await bucket.remove(paths);
+        if(!removed.error)await db.rpc("social_media_cleanup",{actor_id:actor,removed:paths});
+      }
+    }catch{ /* The queue is retried on the next profile visit. */ }
+  }
+
+  await Promise.all([profiles(),signMedia(),loadInsights(),cleanup()]);
   return result;
 }

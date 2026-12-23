@@ -21,6 +21,18 @@ describe("first visit creator suggestions", () => {
     expect(act).toHaveBeenCalledWith("follow","one");
   });
 
+  it("keeps creator links separate from the hide action",async()=>{
+    const person={id:"fixture",name:"long_creator_handle_qa",matches:true};
+    vi.stubGlobal("fetch",vi.fn().mockResolvedValue({ok:true,status:200,json:async()=>({suggested:[person]})}));
+    const act=vi.fn().mockResolvedValue(true);
+    render(<HomeSuggestions busy={false} act={act} onDenied={vi.fn()}/>);
+    const profile=await screen.findByRole("link",{name:/long_creator_handle_qa/});
+    expect(profile.getAttribute("href")).toBe("?view=member&id=fixture");
+    fireEvent.click(screen.getByRole("button",{name:"Hide suggestion @long_creator_handle_qa"}));
+    await waitFor(()=>expect(screen.queryByRole("button",{name:"Follow @long_creator_handle_qa"})).toBeNull());
+    expect(act).toHaveBeenCalledWith("hide_person","fixture");
+  });
+
   it("clears the private view if access expires", async () => {
     vi.stubGlobal("fetch", vi.fn().mockResolvedValue({ok:false,status:401}));
     const denied = vi.fn();

@@ -15,8 +15,9 @@ const views = ["home","discover","profile","studio","topic","following","clips",
 const times = [];
 const percentile = values => [...values].sort((a,b)=>a-b)[Math.ceil(values.length*.95)-1];
 let failed=0;
-for (const width of [6,12,24]) {
+for (const width of [6,12,24,32,6,12,24]) {
   const offset=times.length;
+  const durations=[];
   for (let wave=0;wave<8;wave++) {
     const jobs=Array.from({length:width},async (_,i)=>{
       const a=fixtures[i%6].id;
@@ -24,13 +25,15 @@ for (const width of [6,12,24]) {
       const start=performance.now();
       const result=await db.rpc("user_social_v3",{a,op:"read",surface,...(surface==="topic"?{term:"barberculture"}:{})})
         .abortSignal(AbortSignal.timeout(12000));
-      times.push(performance.now()-start);
+      const elapsed=performance.now()-start;
+      times.push(elapsed);
+      durations.push(elapsed);
       assert.ok(!result.error && Array.isArray(result.data?.posts) && !result.data.error);
       if(surface==="profile") assert.ok(result.data.person?.id===a);
     });
     failed+=(await Promise.allSettled(jobs)).filter(r=>r.status==="rejected").length;
   }
-  console.log("[social-qa] parallel",width,"total",times.length,"failed",failed,"p95 ms",Math.round(percentile(times.slice(offset))));
+  console.log("[social-qa] parallel",width,"total",times.length,"failed",failed,"p95 ms",Math.round(percentile(times.slice(offset))),"max ms", Math.round(Math.max(...durations)));
   assert.equal(failed,0);
 }
 times.sort((a,b)=>a-b);

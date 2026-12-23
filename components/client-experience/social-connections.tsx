@@ -10,10 +10,10 @@ export function Suggestions({people,busy,act}:{
   if(!people?.length) return null;
   return <section aria-label="Suggested creators">
     <h2>People to follow</h2>
-    {people.map(person=><div key={person.id} className={styles.row}>
-      <a href={"?view=member&id="+person.id} style={{flex:1,minWidth:0,overflowWrap:"anywhere"}}>
-        <Portrait src={person.avatar}/>@{person.name}
-        <small style={{display:"block"}}>{person.matches?"Posts about your interests":"Recently posted"}</small>
+    {people.map(person=><div key={person.id} className={styles.suggestion}>
+      <a href={"?view=member&id="+person.id}>
+        <Portrait src={person.avatar}/><span>@{person.name}
+        <small>{person.matches?"Posts about your interests":"Recently posted"}</small></span>
       </a>
       <button disabled={busy} aria-label={"Follow @"+person.name} onClick={()=>act("follow",person.id)}>Follow</button>
       <button disabled={busy} aria-label={"Hide suggestion @"+person.name} onClick={()=>act("hide_person",person.id)}>×</button>

@@ -185,8 +185,15 @@ export function ClientCommunity({
     )
       return;
     const controller = new AbortController();
+    let running = false;
+    let queued = false;
     const refresh = async () => {
-      if (document.hidden) return;
+      if (document.hidden || controller.signal.aborted) return;
+      if (running) {
+        queued = true;
+        return;
+      }
+      running = true;
       const current = ++revision.current;
       const f = new FormData();
       f.set("op", view === "chat" && subject ? "seen" : "read");
@@ -208,6 +215,12 @@ export function ClientCommunity({
         if (current === revision.current && !controller.signal.aborted) set(updated);
       } catch {
         if (!controller.signal.aborted) warn("Refresh failed. Check your connection.");
+      } finally {
+        running = false;
+        if (queued && !controller.signal.aborted) {
+          queued = false;
+          void refresh();
+        }
       }
     };
     if (view === "chat") void refresh();
@@ -371,7 +384,7 @@ export function ClientCommunity({
                   <button onClick={()=>showWelcome(false)}>Dismiss</button>
                 </div>
                 <p>Your feed is ready. What’s one style you’d try next?</p>
-                <div className={styles.row}>
+                <div className={`${styles.row} ${styles.welcomeActions}`}>
                   <a href="?view=create">Share your first post</a>
                   <a href="?view=discover">Find creators</a>
                 </div>
