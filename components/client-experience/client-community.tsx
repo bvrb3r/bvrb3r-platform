@@ -3,6 +3,7 @@ import { forgetDraft, readDraft, rememberDraft, type UploadDraft } from "./uploa
 import { createReactionQueue } from "./reaction-queue";
 import { clearStep, readStep } from "@/components/auth/signup-progress-state";
 import { ChooseUsername } from "@/components/auth/username-field";
+import { LogoutButton } from "@/components/auth/logout-button";
 import { FeedEmpty } from "./feed-empty";
 import { CreatorInsights } from "./creator-insights";
 import { subscribeToSignals } from "./social-signals";
@@ -436,7 +437,7 @@ export function ClientCommunity({
                     <p>Share a cut, a story or a question. Add #barberculture so people can find your post here.</p>
                     <div className={styles.row}>
                       <a href="?view=studio">Creator Studio</a>
-                      <a href="?view=create">Open drafts</a>
+                      <a href="?view=create">Create or open a draft</a>
                       <Link href="/dashboard/client/culture">Explore featured posts</Link>
                     </div>
                   </>
@@ -808,13 +809,14 @@ export function ClientCommunity({
             {view === "settings" && (
               <>
                 <h1>Settings</h1>
+                <a className={styles.line} href="?view=profile">Back to profile</a>
                 {data&&<SafetyCenter act={act} data={data}/>} 
                 {data&&<SocialPrivacy act={act} data={data} busy={busy}/>} 
                 <a className={styles.line} href="?view=access">
                   Professional Access →
                 </a>
                 <Link className={styles.line} href="/dashboard/account/privacy">
-                  Privacy →
+                  Privacy, data and account deletion →
                 </Link>
                 <button
                   className={styles.line}
@@ -828,13 +830,13 @@ export function ClientCommunity({
                 </button>
                 {data && (
                   <label className={styles.line}>
-                    Personal messages
+                    Who can message you
                     <select
                       value={data.inbox ?? "mutual"}
                       disabled={busy}
                       onChange={(e) => act("inbox", undefined, e.target.value)}
                     >
-                      <option value="mutual">Mutual follows</option>
+                      <option value="mutual">People you follow who follow you back</option>
                       <option value="off">Off</option>
                     </select>
                   </label>
@@ -857,6 +859,7 @@ export function ClientCommunity({
                     {u.kind === "mute" ? "Unmute" : "Unblock"} {u.name}
                   </button>
                 ))}
+                <LogoutButton className="mt-6" />
               </>
             )}
             {view === "access" && (
@@ -1005,7 +1008,7 @@ export function ClientCommunity({
           <a
             key={key}
             href={key === "home" ? root : "?view=" + key}
-            aria-current={view === key || (feedView && key === "home") ? "page" : undefined}
+            aria-current={view === key || ((feedView || view === "topic" || view === "clips") && key === "home") || (["settings","access","edit","studio","archive","saved","followers","connections"].includes(view) && key === "profile") ? "page" : undefined}
           >
             <Icon size={23} />
             {label}

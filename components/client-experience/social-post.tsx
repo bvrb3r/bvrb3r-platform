@@ -44,6 +44,7 @@ export function SocialPost({
   const [sent, setSent] = useState("");
   const replying = p.replies.find(r=>r.id===parent);
   const profile = p.mine ? "?view=profile" : "?view=member&id=" + p.author;
+  const author = p.mine ? name : p.name;
   if (p.archived) return (
     <article>
       <small>Only you can see this archived post</small>
@@ -52,7 +53,7 @@ export function SocialPost({
     </article>
   );
   return (
-    <article id={"post-" + p.id}>
+    <article id={"post-" + p.id} aria-label={"Post by " + author}>
       <div className={styles.row}>
         <a href={profile}>
           <Portrait src={p.avatar} />
@@ -69,12 +70,12 @@ export function SocialPost({
           </a>
         )}
         {!p.mine && (
-          <button onClick={() => act(p.following ? "unfollow" : "follow", p.author)}>
+          <button aria-pressed={p.following} aria-label={(p.following ? "Following " : "Follow ") + author} disabled={busy} onClick={() => act(p.following ? "unfollow" : "follow", p.author)}>
             {p.following ? "Following" : "Follow"}
           </button>
         )}
         <details>
-          <summary aria-label="Post options">•••</summary>
+          <summary aria-label={"Post options for " + author}>•••</summary>
           {p.mine ? (
             <button onClick={() => confirm("Delete this post?") && act("delete", p.id)}>Delete</button>
           ) : (
@@ -91,7 +92,7 @@ export function SocialPost({
       </div>
       {p.media &&
         (p.video ? (
-          <video controls playsInline src={p.media} />
+          <video controls playsInline preload="metadata" aria-label={p.descriptions?.[0] || p.body || "Video by " + author} src={p.media} />
         ) : (
           <Image
             unoptimized
@@ -155,17 +156,17 @@ export function SocialPost({
       )}
       <div className={styles.row}>
         <button
-          aria-label="Like"
+          aria-label={"Like post by " + author + ", " + p.likes + (p.likes === 1 ? " like" : " likes")}
           aria-pressed={p.liked}
           onClick={() => act(p.liked ? "unlike" : "like", p.id)}
         >
           <Heart fill={p.liked ? "#db163c" : "none"} /> {p.likes}
         </button>
-        <button aria-label="Comment" onClick={() => document.getElementById("reply-" + p.id)?.focus()}>
+        <button aria-label={"Comment on post by " + author} onClick={() => document.getElementById("reply-" + p.id)?.focus()}>
           <MessageCircle /> {p.replies.length}
         </button>
         <button
-          aria-label="Share"
+          aria-label={"Share post by " + author}
           onClick={async () => {
             const url = location.origin + root + "?view=post&id=" + p.id;
             try {
@@ -183,7 +184,7 @@ export function SocialPost({
         </button>
         {!p.story && !p.quote && <button onClick={() => edit("quote" + p.id)}>Quote</button>}
         <button
-          aria-label="Save"
+          aria-label={"Save post by " + author}
           aria-pressed={p.saved}
           style={{ marginLeft: "auto" }}
           onClick={() => act(p.saved ? "unsave" : "save", p.id)}
@@ -232,8 +233,10 @@ export function SocialPost({
         onSubmit={async (e) => {
           e.preventDefault();
           const f = e.currentTarget;
+          const body = String(new FormData(f).get("body") ?? "").trim();
+          if (!body) { warn("Write a comment first."); return; }
           if(parent && !replying){warn("Comment unavailable. Cancel the reply to post a new comment.");return;}
-          if (await act(parent?"thread":"reply", parent??p.id, String(new FormData(f).get("body")))) {
+          if (await act(parent?"thread":"reply", parent??p.id, body)) {
             f.reset();
             setParent(null);
           }
@@ -244,7 +247,7 @@ export function SocialPost({
         <input
           id={"reply-" + p.id}
           name="body"
-          aria-label="Comment text"
+          aria-label={"Comment on " + author + "’s post"}
           required
           maxLength={500}
           placeholder="Add a comment…"

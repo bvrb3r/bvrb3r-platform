@@ -2,6 +2,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { RecoveryLinkForm } from "@/components/auth/recovery-link-form";
 import { AccountPrivacyWorkspace } from "@/components/trust/account-privacy-workspace";
+import { SocialPost } from "@/components/client-experience/social-post";
 import { scopeFor } from "@/lib/community/model";
 
 const { reset } = vi.hoisted(()=>({reset:vi.fn()}));
@@ -49,5 +50,32 @@ describe("safe exits from account flows",()=>{
     click(/keep my account/i);click(/delete my account/i);click(/i understand/i);
     expect(screen.queryByRole("textbox")).toBeNull();
     expect(request).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe("accessible post actions",()=>{
+  function renderPost(){
+    const act=vi.fn().mockResolvedValue(true);
+    const warn=vi.fn();
+    const post={id:"qa",author:"demo",name:"Zara",mine:false,badges:{barber:false,shop:false},
+      created:"2026-12-23",body:"A new look",story:false,media:null,following:false,liked:true,likes:1,saved:false,replies:[]};
+    render(<SocialPost post={post} name="Viewer" busy={false} editor="" edit={vi.fn()} warn={warn} act={act} topicLink={()=>"#"} root="/"/>);
+    return {act,warn};
+  }
+  it("names the author and shows the reaction state",()=>{
+    renderPost();
+    expect(screen.getByRole("article",{name:"Post by Zara"})).toBeTruthy();
+    expect(screen.getByRole("button",{name:"Like post by Zara, 1 like"}).getAttribute("aria-pressed")).toBe("true");
+    expect(screen.getByRole("button",{name:"Save post by Zara"}).getAttribute("aria-pressed")).toBe("false");
+  });
+  it("focuses the right comment box and stops whitespace-only replies",()=>{
+    const {act,warn}=renderPost();
+    click(/comment on post by Zara/i);
+    const box=screen.getByRole("textbox",{name:/Comment on Zara/i});
+    expect(document.activeElement).toBe(box);
+    fireEvent.change(box,{target:{value:"   "}});
+    click(/^Post$/);
+    expect(warn).toHaveBeenCalledWith("Write a comment first.");
+    expect(act).not.toHaveBeenCalled();
   });
 });

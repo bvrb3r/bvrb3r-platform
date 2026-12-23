@@ -13,8 +13,10 @@ const {data: fixtures,error} = await db.from("profiles").select("id").in("email"
 assert.ok(!error && fixtures?.length === 6, "Need all six QA profiles");
 const views = ["home","discover","profile","studio","topic","following","clips","saved"];
 const times = [];
+const percentile = values => [...values].sort((a,b)=>a-b)[Math.ceil(values.length*.95)-1];
 let failed=0;
 for (const width of [6,12,24]) {
+  const offset=times.length;
   for (let wave=0;wave<8;wave++) {
     const jobs=Array.from({length:width},async (_,i)=>{
       const a=fixtures[i%6].id;
@@ -28,7 +30,7 @@ for (const width of [6,12,24]) {
     });
     failed+=(await Promise.allSettled(jobs)).filter(r=>r.status==="rejected").length;
   }
-  console.log("[social-qa] parallel",width,"total",times.length,"failed",failed);
+  console.log("[social-qa] parallel",width,"total",times.length,"failed",failed,"p95 ms",Math.round(percentile(times.slice(offset))));
   assert.equal(failed,0);
 }
 times.sort((a,b)=>a-b);

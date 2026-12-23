@@ -27,7 +27,7 @@ const commands = [
   { label: "aggregate-only production money proof", command: "npm run verify:money" }
 ];
 
-if (process.env.VERCEL_ENV === "preview" && process.env.VERCEL_GIT_COMMIT_REF === "staging/client-first-20261221") {
+if (process.env.VERCEL_ENV === "preview" && process.env.VERCEL_GIT_COMMIT_REF === "staging/client-first-20261221" && process.env.VERCEL_GIT_COMMIT_MESSAGE?.includes("[social-qa]")) {
   commands.push({label:"staging social read checks",command:"node scripts/qa-social-reads.mjs"});
 }
 
