@@ -21,6 +21,7 @@ import { SocialPost } from "./social-post";
 import { SocialAction } from "./social-action";
 import { SocialLink } from "./social-link";
 import { SocialNavigation } from "./social-navigation";
+import { enableSocialQaMetrics, recordSocialQaPageReady } from "./social-qa-metrics";
 import Form from "next/form";
 import { useEffect, useRef, useState } from "react";
 import { Clapperboard, Heart, MessageCircle, Search } from "lucide-react";
@@ -28,6 +29,15 @@ import type { Community, Entry } from "@/lib/community/model";
 import styles from "./community.module.css";
 
 const root = "/dashboard/client";
+
+function isCommunitySnapshot(value: unknown): value is Community {
+  if (!value || typeof value !== "object") return false;
+  const result = value as Partial<Community>;
+  return Array.isArray(result.posts) && Array.isArray(result.events) && Array.isArray(result.hidden)
+    && !!result.badges && typeof result.badges === "object"
+    && !!result.requests && typeof result.requests === "object"
+    && result.posts.every(post => post && typeof post.id === "string" && typeof post.body === "string" && Array.isArray(post.replies) && !!post.badges);
+}
 export function ClientCommunity({
   viewerId,
   name,
@@ -45,6 +55,10 @@ export function ClientCommunity({
   initial: Community | null;
   view: string;
 }) {
+  useEffect(() => {
+    enableSocialQaMetrics();
+    if (initial) recordSocialQaPageReady(view);
+  }, [initial, view]);
   const [welcome, showWelcome] = useState(false);
   useEffect(() => {
     if (viewerId && view === "home" && initial && !page && readStep("welcome")?.value === viewerId) {
@@ -161,8 +175,8 @@ export function ClientCommunity({
           return;
         }
         if (!r.ok) throw Error();
-        const next: Community = await r.json();
-        if (!Array.isArray(next.posts)) throw Error();
+        const next: unknown = await r.json();
+        if (!isCommunitySnapshot(next)) throw Error();
         if (!controller.signal.aborted) {
           append((prev) => [...prev, next.posts]);
           retry(false);
@@ -230,10 +244,11 @@ export function ClientCommunity({
           return;
         }
         if (!r.ok) throw Error();
-        const updated = await r.json();
-        if (current === revision.current && !controller.signal.aborted) set(updated);
+        const updated: unknown = await r.json();
+        if (!isCommunitySnapshot(updated)) throw Error();
+        if (current === revision.current && !controller.signal.aborted && !sending.current && !reactions.current.hasPending()) set(updated);
       } catch {
-        if (!controller.signal.aborted) warn("Refresh failed. Check your connection.");
+        if (current === revision.current && !controller.signal.aborted && !sending.current && !reactions.current.hasPending() && !needsReconciliation.current) warn("Refresh failed. Check your connection.");
       } finally {
         running = false;
         if (queued && !controller.signal.aborted) {
@@ -308,6 +323,7 @@ export function ClientCommunity({
     const controller = new AbortController();
     const deadline = setTimeout(() => controller.abort(), 20000);
     let receivedResponse = false;
+    let outcomeUnknown = false;
     try {
       const r = await fetch("/api/community", { method: "POST", body: form, signal: controller.signal });
       receivedResponse = true;
@@ -315,9 +331,12 @@ export function ClientCommunity({
         clearPrivateView();
         return false;
       }
+      // Gateway, server, and timeout failures do not prove that a write rolled back.
+      outcomeUnknown = r.status >= 500 || r.status === 408 || r.ok;
       if (!r.ok) throw Error();
-      const result: Community = await r.json();
-      if (!Array.isArray(result.posts)) throw Error();
+      const result: unknown = await r.json();
+      if (!isCommunitySnapshot(result)) throw Error();
+      outcomeUnknown = false;
       if (["block", "mute", "unfollow", "follow", "reset_feed", "report"].includes(op)) {
         append([]);
         if (index >= 0) {
@@ -330,7 +349,7 @@ export function ClientCommunity({
       else append((prev) => prev.map((batch, i) => (i === index ? result.posts : batch)));
       return true;
     } catch {
-      if (!receivedResponse || controller.signal.aborted) {
+      if (!receivedResponse || outcomeUnknown || controller.signal.aborted) {
         // A lost response is not evidence the database rolled back. Cancel queued
         // writes instead of replaying or racing an operation of unknown outcome.
         needsReconciliation.current = true;
@@ -391,11 +410,11 @@ export function ClientCommunity({
           BVRB3R
         </SocialLink>
         {shortcuts}
-        <SocialLink aria-label="Notifications" href="/dashboard/client?view=notifications">
+        <SocialLink aria-label={alerts > 0 ? `Notifications, ${alerts} unread` : "Notifications"} href="/dashboard/client?view=notifications">
           <Heart />
           {alerts > 0 && <small>{alerts}</small>}
         </SocialLink>
-        <SocialLink aria-label="Messages" href="/dashboard/client?view=inbox">
+        <SocialLink aria-label={data?.unread ? `Messages, ${data.unread} unread` : "Messages"} href="/dashboard/client?view=inbox">
           <MessageCircle />
           {!!data?.unread && <small>{data.unread}</small>}
         </SocialLink>
@@ -650,6 +669,7 @@ export function ClientCommunity({
                     >
                       <input
                         name="text"
+                        readOnly={messagePending}
                         required
                         maxLength={1500}
                         aria-label="Message"

@@ -47,4 +47,14 @@ describe("social session boundary", () => {
     expect((await POST(request(actor))).status).toBe(403);
     expect(auth.community).not.toHaveBeenCalled();
   });
+  it("distinguishes validation rejection from an uncertain committed operation", async () => {
+    const invalid = await POST(request(actor, origin, "not-an-operation"));
+    expect(invalid.status).toBe(400);
+    expect(auth.community).not.toHaveBeenCalled();
+    auth.community.mockRejectedValueOnce(new Error("response unavailable after operation"));
+    const uncertain = await POST(request(actor));
+    expect(uncertain.status).toBe(503);
+    expect(uncertain.headers.get("cache-control")).toBe("private, no-store");
+    expect(await uncertain.json()).toEqual({error:"Could not confirm the operation. Refresh to verify before retrying."});
+  });
 });

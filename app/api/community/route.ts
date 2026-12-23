@@ -13,6 +13,7 @@ export async function POST(req:Request){
   if(mode!=="supabase" || !authenticated || user.accountStatus!=="active" ||
    !isRoleAllowed(user.role,["client_user","barber_user","shop_owner_user"])) return new Response(null,{status:403});
   if(Number(req.headers.get("content-length"))>11000000) return new Response(null,{status:413});
+  let operationStarted=false;
   try{
     if(await ageStatus(user.id)!=="eligible") return new Response(null,{status:403});
     const form=await req.formData();
@@ -24,6 +25,13 @@ export async function POST(req:Request){
     if(op==="apply"&&!/^(barber|shop):.{3,500}$/.test(content)) return new Response(null,{status:400});
     const files=form.getAll("media").filter((f):f is File=>f instanceof File && f.size>0);
     const token=z.string().uuid().nullable().parse(form.get("token"));
-    return Response.json(await community(user.id,op,target,content,files,scopeFor(String(form.get("view")),String(form.get("id")),String(form.get("page")),String(form.get("q")??"")),{square:form.get("crop")==="square",mono:form.get("color")==="mono"},token??undefined,z.array(z.string().trim().max(240)).max(4).parse(form.getAll("description"))),{headers:{"Cache-Control":"private, no-store"}});
-  } catch {return Response.json({error:"Could not save. Check the details or reload and retry."},{status:400});}
+    const descriptions=z.array(z.string().trim().max(240)).max(4).parse(form.getAll("description"));
+    const scope=scopeFor(String(form.get("view")),String(form.get("id")),String(form.get("page")),String(form.get("q")??""));
+    // The RPC or a later response-enrichment step can fail after a write commits.
+    // An unconfirmed operation must not be advertised as a safe validation retry.
+    operationStarted=true;
+    return Response.json(await community(user.id,op,target,content,files,scope,{square:form.get("crop")==="square",mono:form.get("color")==="mono"},token??undefined,descriptions),{headers:{"Cache-Control":"private, no-store"}});
+  } catch {
+    return Response.json({error:operationStarted?"Could not confirm the operation. Refresh to verify before retrying.":"Could not save. Check the details or reload and retry."},{status:operationStarted?503:400,headers:{"Cache-Control":"private, no-store"}});
+  }
 }

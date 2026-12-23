@@ -59,7 +59,7 @@ describe("accessible post actions",()=>{
     const warn=vi.fn();
     const post={id:"qa",author:"demo",name:"Zara",mine:false,badges:{barber:false,shop:false},
       created:"2026-12-23",body:"A new look",story:false,media:null,following:false,liked:true,likes:1,saved:false,replies:[]};
-    render(<SocialPost post={post} name="Viewer" busy={false} editor="" edit={vi.fn()} warn={warn} act={act} topicLink={()=>"#"} root="/"/>);
+    render(<SocialPost post={post} name="Viewer" busy={false} editor="" edit={vi.fn()} warn={warn} act={act} topicLink={()=>"?topic=look"} root="/"/>);
     return {act,warn};
   }
   it("names the author and shows the reaction state",()=>{

@@ -41,7 +41,7 @@ describe("Social foundation: immediate feedback and reconciliation",()=>{
     fireEvent.click(like());
     expect(like()).toHaveAttribute("aria-pressed","true");
     expect(like()).toHaveAccessibleName("Like post by Zara, 4 likes");
-    await act(async()=>request.resolve({ok:false,status:500}));
+    await act(async()=>request.resolve({ok:false,status:400}));
     expect(like()).toHaveAttribute("aria-pressed","false");
     expect(like()).toHaveAccessibleName("Like post by Zara, 3 likes");
     expect(screen.getByText(/Could not save/)).toBeVisible();
@@ -76,7 +76,7 @@ describe("Social foundation: immediate feedback and reconciliation",()=>{
     expect(screen.getByRole("button",{name:"Posting…"})).toBeDisabled();
     fireEvent.submit(input.closest("form")!);
     await waitFor(()=>expect(send).toHaveBeenCalledTimes(1));
-    await act(async()=>req.resolve({ok:false,status:500}));
+    await act(async()=>req.resolve({ok:false,status:400}));
     expect(input).toHaveValue("Keep this text");
     expect(screen.getByRole("button",{name:"Post"})).toBeEnabled();
   });
