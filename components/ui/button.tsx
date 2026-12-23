@@ -29,5 +29,5 @@ export const Button = forwardRef<HTMLButtonElement, ButtonProps>(function Button
   { className, variant, ...props },
   ref
 ) {
-  return <button ref={ref} className={cn(buttonVariants({ variant }), className)} {...props} />;
+  return <button data-ui-action={variant ?? "primary"} ref={ref} className={cn(buttonVariants({ variant }), className)} {...props} />;
 });

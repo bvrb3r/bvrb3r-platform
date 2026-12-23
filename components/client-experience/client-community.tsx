@@ -1,6 +1,7 @@
 "use client";
 import { forgetDraft, readDraft, rememberDraft, type UploadDraft } from "./upload-draft";
 import { createReactionQueue } from "./reaction-queue";
+import { clearStep, readStep } from "@/components/auth/signup-progress-state";
 import { ChooseUsername } from "@/components/auth/username-field";
 import { FeedEmpty } from "./feed-empty";
 import { CreatorInsights } from "./creator-insights";
@@ -30,6 +31,7 @@ const tabs = [
   ["Profile", "profile", UserRound],
 ] as const;
 export function ClientCommunity({
+  viewerId,
   name,
   initial,
   view,
@@ -40,10 +42,18 @@ export function ClientCommunity({
   term?: string;
   subject?: string | null;
   page?: number;
+  viewerId?: string;
   name: string;
   initial: Community | null;
   view: string;
 }) {
+  const [welcome, showWelcome] = useState(false);
+  useEffect(() => {
+    if (viewerId && view === "home" && initial && !page && readStep("welcome")?.value === viewerId) {
+      showWelcome(true);
+      clearStep("welcome");
+    }
+  }, [viewerId, view, initial, page]);
   const [data, set] = useState(initial),
     [busy, lock] = useState(false),
     [error, warn] = useState("");
@@ -352,6 +362,20 @@ export function ClientCommunity({
               </div>
             )}
 
+            {welcome && view === "home" && (
+              <section aria-label="Welcome to BVRB3R" className={styles.welcome}>
+                <div className={styles.row}>
+                  <h2>Welcome{ name.trim() ? ", " + name.trim().split(/\s+/)[0] : "" }!</h2>
+                  <button onClick={()=>showWelcome(false)}>Dismiss</button>
+                </div>
+                <p>Your feed is ready. What’s one style you’d try next?</p>
+                <div className={styles.row}>
+                  <a href="?view=create">Share your first post</a>
+                  <a href="?view=discover">Find creators</a>
+                </div>
+                {!!feed.length && <Suggestions people={data.suggested?.slice(0,2)} busy={busy} act={act} />}
+              </section>
+            )}
             {feedView && (
               <>
                 <div className={styles.stories}>

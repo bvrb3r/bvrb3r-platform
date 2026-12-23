@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState, type FormEvent } from "react";
+import { clearStep, readStep, rememberStep } from "./signup-progress-state";
 import { SignupProgress } from "./signup-progress";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
@@ -21,7 +22,7 @@ type Details = {
   phoneVerified: boolean;
 };
 
-export function ContactVerificationWorkspace({initial}: {initial: Details}) {
+export function ContactVerificationWorkspace({initial, accountId}: {initial: Details; accountId?: string}) {
   const send = useSendPhoneVerificationMutation();
   const verify = useVerifyPhoneVerificationMutation();
   const update = useUpdateContactVerificationMutation();
@@ -47,11 +48,25 @@ export function ContactVerificationWorkspace({initial}: {initial: Details}) {
     return () => window.clearTimeout(timer);
   }, [wait]);
 
+  useEffect(() => {
+    if (!initial.emailVerified || !accountId) return;
+    clearStep("inbox");
+    const saved = readStep("sms");
+    if (saved?.value === accountId && initial.phone && initial.fullName.trim()) {
+      setEntering(true);
+      setSent(true);
+      setWait(Math.max(0, 60 - Math.floor(saved.elapsed / 1000)));
+    }
+  }, [accountId, initial.emailVerified, initial.phone, initial.fullName]);
+
   if (!initial.emailVerified) {
     return <PendingEmail email={initial.email} onBack={()=>window.location.replace("/login")} />;
   }
 
   function finish() {
+    clearStep("inbox");
+    clearStep("sms");
+    if (accountId) rememberStep("welcome", accountId);
     setLeaving(true);
     // Read the verified server session afresh. Active social users land on Home.
     openAfterVerification();
@@ -79,6 +94,7 @@ export function ContactVerificationWorkspace({initial}: {initial: Details}) {
         setError("Text delivery is unavailable. Please try again later.");
         return;
       }
+      if (accountId) rememberStep("sms", accountId);
       setPhone(result.phone || phone);
       setEditing(false);
       setSent(true);
@@ -116,7 +132,7 @@ export function ContactVerificationWorkspace({initial}: {initial: Details}) {
     <Card className="account-sheet w-full max-w-lg rounded-[34px] p-6 sm:p-8">
       <SignupProgress step={3} />
       <h1 className="mt-4 text-3xl font-semibold" data-display="true">Verify your phone</h1>
-      <p className="mt-2">Email confirmed. One last step to open your feed.</p>
+      <p className="mt-2">Email confirmed{initial.fullName.trim() ? ", " + initial.fullName.trim().split(/\s+/)[0] : ""}. One last step to open your feed.</p>
       <form id="request-phone-code" className="mt-5 grid gap-4" onSubmit={requestCode}>
         {needsName && <>
           <label>First name<Input required name="firstName" autoComplete="given-name" /></label>
@@ -128,7 +144,7 @@ export function ContactVerificationWorkspace({initial}: {initial: Details}) {
         </label> : <div className="flex flex-wrap items-center justify-between gap-2">
           <p role="status">{sent ? "Code sent to" : "Text a code to"} •••• {phone.slice(-4)}</p>
           <button type="button" disabled={busy} className="min-h-11 text-sm text-[#c4f24e]"
-            onClick={()=>{setEditing(true);setError("");}}>Change number</button>
+            onClick={()=>{clearStep("sms");setEditing(true);setError("");}}>Change number</button>
         </div>}
       </form>
       {entering && !needsName && !editing && <form onSubmit={checkCode} className="mt-5 grid gap-4">

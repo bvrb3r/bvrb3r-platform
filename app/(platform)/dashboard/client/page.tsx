@@ -28,6 +28,7 @@ export default async function ClientDashboardPage({ searchParams }: { searchPara
   return (
     <ClientCommunity
       key={[user.id, view, id, page, scope.term].join("/")}
+      viewerId={user.id}
       name={user.canonicalFullName ?? user.name}
       term={scope.term}
       initial={initial}

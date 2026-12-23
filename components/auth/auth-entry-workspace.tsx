@@ -1,11 +1,12 @@
 "use client";
 
+import { clearStep, readStep, rememberStep, passwordHint } from "./signup-progress-state";
 import { PendingEmail } from "./pending-email";
 import { UsernameField, useUsername } from "./username-field";
 import type { Route } from "next";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
-import { FormEvent, useMemo, useRef, useState, useTransition } from "react";
+import { FormEvent, useEffect, useMemo, useRef, useState, useTransition } from "react";
 import { SignupProgress } from "./signup-progress";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
@@ -127,6 +128,12 @@ export function AuthEntryWorkspace({
     return (await response.json()).receipt;
   }
   const [showPassword, setShowPassword] = useState(false);
+  const [passwordLength, setPasswordLength] = useState(0);
+  useEffect(() => {
+    if (mode !== "signup") return;
+    const inbox = readStep("inbox");
+    if (inbox && inbox.value.includes("@")) setPendingEmail(inbox.value);
+  }, [mode]);
   const inFlight = useRef(false);
   const isPending = submitting || navigating;
 
@@ -295,6 +302,8 @@ export function AuthEntryWorkspace({
         return;
       }
 
+      rememberStep("inbox", email);
+      setPasswordLength(0);
       setPendingEmail(email);
       setBirthday("");
       setShowPassword(false);
@@ -322,7 +331,7 @@ export function AuthEntryWorkspace({
     });
   }
 
-  if (pendingEmail) return <PendingEmail email={pendingEmail} onBack={()=>setPendingEmail("")} />;
+  if (pendingEmail) return <PendingEmail email={pendingEmail} onBack={()=>{clearStep("inbox");setPendingEmail("");}} />;
 
   return (
     <section className="account-flow page-shell safe-top-pad app-safe-bottom flex min-h-[100svh] min-h-[100dvh] items-start py-6 sm:items-center sm:py-10">
@@ -360,7 +369,7 @@ export function AuthEntryWorkspace({
                       type="tel"
                       autoComplete="tel"
                     />
-                    <span className="text-xs text-white/70">After you confirm your email, we’ll text you a code.</span>
+                    <span className="text-xs text-white/70">After email confirmation, tap Send code to get a text.</span>
                   </label>
                 </>
               )}
@@ -380,6 +389,8 @@ export function AuthEntryWorkspace({
                 <div className="relative">
                   <Input
                     id="account-password"
+                    aria-describedby={mode === "signup" ? "password-length" : undefined}
+                    onChange={event => setPasswordLength(event.currentTarget.value.length)}
                     className="pr-20"
                     name="password"
                     required
@@ -398,7 +409,7 @@ export function AuthEntryWorkspace({
                   </button>
                 </div>
                 {mode === "signup" && (
-                  <span className="text-xs text-white/70">Use at least 8 characters.</span>
+                  <span id="password-length" aria-live="polite" className="text-xs text-white/70">{passwordHint(passwordLength)}</span>
                 )}
               </div>
               {mode === "login" ? (

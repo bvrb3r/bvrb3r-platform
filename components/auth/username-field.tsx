@@ -92,6 +92,10 @@ export function UsernameField({
         aria-invalid={!!value && (!!problem || feedback === taken)}
         onChange={(e) => change(e.target.value)}
       />
+      {available && !problem && <span className="handle-preview">
+        <b aria-hidden="true">{handle.slice(0, 2).toUpperCase()}</b>
+        <span>Your profile<strong className="block">@{handle}</strong></span>
+      </span>}
       <span
         id={id + "-hint"}
         aria-live="polite"

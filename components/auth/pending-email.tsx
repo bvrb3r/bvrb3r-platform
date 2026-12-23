@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
+import { clearStep } from "./signup-progress-state";
 import { SignupProgress } from "./signup-progress";
 import Link from "next/link";
 import { createSupabaseBrowserClient } from "@/lib/supabase/browser";
@@ -28,6 +29,7 @@ export function PendingEmail({email, onBack}:{email:string; onBack:()=>void}) {
       const {data} = await client.auth.getUser();
       if (active && data.user?.email_confirmed_at &&
           data.user.email?.toLowerCase() === email.toLowerCase()) {
+        clearStep("inbox");
         window.location.replace("/verify-contact");
       }
     }
@@ -74,7 +76,7 @@ export function PendingEmail({email, onBack}:{email:string; onBack:()=>void}) {
       <SignupProgress step={2} />
       <h1 tabIndex={-1} ref={heading} className="mt-4 outline-none text-3xl font-semibold">Confirm your email</h1>
       <p className="mt-4">Open the email we sent to <strong className="block break-words">{email}</strong></p>
-      <p className="mt-3">Tap the link in that email to confirm. You’ll come back here to verify your phone.</p>
+      <p className="mt-3">Tap the newest link in that email. Open it in this browser to continue to your phone.</p>
       <p className="mt-5 text-sm">No email? Check your spam folder or request a new link.</p>
       <Button type="button" className="mt-3 w-full" data-secondary="" variant="secondary" disabled={busy || wait>0} onClick={resend}>
         {busy ? "Requesting…" : wait ? "Resend email in "+wait+"s" : "Resend confirmation email"}

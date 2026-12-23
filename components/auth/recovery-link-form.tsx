@@ -25,7 +25,7 @@ export function RecoveryLinkForm() {
   }
 
   return (
-    <main className="mx-auto grid min-h-dvh max-w-md content-center gap-5 px-6 text-white">
+    <main className="account-flow page-shell mx-auto grid min-h-dvh max-w-md content-center gap-5 px-6">
       <h1 className="text-4xl font-semibold tracking-tight">Reset your password</h1>
       <p>Enter your account email. Open the reset link in this browser.</p>
       {state === "sent" ? <p role="status">{PASSWORD_RESET_GENERIC_SUCCESS}</p> : (
@@ -37,7 +37,7 @@ export function RecoveryLinkForm() {
             <p role="alert">Too many reset requests. Wait before trying again. Check your inbox for a recent link.</p>
           )}
           {state === "failed" && <p role="alert">{PASSWORD_RESET_GENERIC_FAILURE}</p>}
-          <Button type="submit" disabled={state === "sending"}>
+          <Button className="w-full" type="submit" disabled={state === "sending"}>
             {state === "sending" ? "Sending…" : "Send reset link"}
           </Button>
         </form>

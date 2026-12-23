@@ -1,6 +1,7 @@
 @import "tailwindcss";
 @import "../design/theme.css";
 
+
 :root {
   --bg: #0a0a0c;
   --bg-soft: #0e0e11;
@@ -597,9 +598,11 @@ span {
   --social-line: #e7e7eb;
   --social-control: #767679;
 }
-body:has(.account-flow) { background: var(--social-paper); }
+html body:has(.account-flow) { background: var(--social-paper); }
 body:has(.account-flow)::before, body:has(.account-flow)::after { display: none; }
 .account-flow.page-shell {
+  --social-paper: #fff;
+  --social-ink: #111;
   color-scheme: light;
   color: var(--social-ink);
   background: var(--social-paper);
@@ -659,7 +662,7 @@ body:has(.account-flow)::before, body:has(.account-flow)::after { display: none;
   white-space: normal;
 }
 .account-flow a { display: inline-flex; align-items: center; }
-.account-flow button.w-full {
+.account-flow button.w-full:not(.font-mono) {
   height: auto;
   min-height: 48px;
   padding: .8rem 1rem;

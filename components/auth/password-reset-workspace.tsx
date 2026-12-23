@@ -236,12 +236,12 @@ export function ForgotPasswordWorkspace() {
         : 4;
 
   return (
-    <section className="min-h-screen bg-[#060708] px-4 pb-16 text-[#F5F1E8] sm:px-6">
+    <section className="account-flow page-shell recovery-flow min-h-screen px-4 pb-16 sm:px-6">
       <header className="mx-auto flex max-w-[480px] items-center justify-between border-b border-white/10 py-4">
-        <Link href="/login" className="flex items-center gap-2 font-mono text-[9px] font-bold uppercase tracking-[0.16em] text-white/45">
+        <Link href="/login" className="flex items-center gap-2 font-mono text-[9px] font-bold uppercase tracking-[0.16em] text-black/45">
           <ChevronLeft className="h-4 w-4" /> Sign in
         </Link>
-        <span className="font-mono text-[9px] font-bold uppercase tracking-[0.16em] text-white/28">
+        <span className="font-mono text-[9px] font-bold uppercase tracking-[0.16em] text-black/28">
           Account Recovery
         </span>
       </header>
@@ -252,7 +252,7 @@ export function ForgotPasswordWorkspace() {
             <span
               key={value}
               className={`h-1 flex-1 rounded-full ${
-                value <= progressStep ? "bg-[#C4F24E]" : "bg-white/10"
+                value <= progressStep ? "bg-black" : "bg-gray-200"
               }`}
             />
           ))}
@@ -260,11 +260,11 @@ export function ForgotPasswordWorkspace() {
 
         {step === "contact" ? (
           <>
-            <p className="mt-10 font-mono text-[9px] font-bold uppercase tracking-[0.2em] text-[#C4F24E]">01 / Find your account</p>
+            <p className="mt-10 font-mono text-[9px] font-bold uppercase tracking-[0.2em] text-current">01 / Find your account</p>
             <h1 className="mt-3 font-serif text-[46px] leading-[0.98]">
-              Get back in<span className="text-[#C4F24E]">.</span>
+              Get back in<span className="text-current">.</span>
             </h1>
-            <p className="mt-5 text-sm leading-7 text-white/48">
+            <p className="mt-5 text-sm leading-7 text-black/48">
               Choose where your six-digit recovery code should arrive.
             </p>
 
@@ -283,8 +283,8 @@ export function ForgotPasswordWorkspace() {
                   }}
                   className={`flex items-center justify-center gap-2 rounded-full border px-4 py-3 font-mono text-[9px] font-bold uppercase tracking-[0.15em] ${
                     channel === value
-                      ? "border-[#C4F24E] bg-[#C4F24E] text-black"
-                      : "border-white/12 text-white/48"
+                      ? "border-black bg-black text-white"
+                      : "border-white/12 text-black/48"
                   }`}
                 >
                   <Icon className="h-4 w-4" /> {label}
@@ -293,7 +293,7 @@ export function ForgotPasswordWorkspace() {
             </div>
 
             <form onSubmit={requestCode} className="mt-6">
-              <label className="mb-2 block font-mono text-[9px] uppercase tracking-[0.12em] text-white/38" htmlFor="recovery-destination">
+              <label className="mb-2 block font-mono text-[9px] uppercase tracking-[0.12em] text-black/38" htmlFor="recovery-destination">
                 {channel === "email" ? "Email address" : "Mobile number"}
               </label>
               <Input
@@ -315,7 +315,7 @@ export function ForgotPasswordWorkspace() {
                 setStep("support");
                 setErrorMessage(null);
               }}
-              className="mt-6 w-full text-center font-mono text-[9px] uppercase tracking-[0.13em] text-white/38 underline decoration-white/20 underline-offset-4"
+              className="mt-6 w-full text-center font-mono text-[9px] uppercase tracking-[0.13em] text-black/38 underline decoration-white/20 underline-offset-4"
             >
               I can’t access either one
             </button>
@@ -324,20 +324,20 @@ export function ForgotPasswordWorkspace() {
 
         {step === "code" ? (
           <>
-            <p className="mt-10 font-mono text-[9px] font-bold uppercase tracking-[0.2em] text-[#C4F24E]">02 / Verify the code</p>
+            <p className="mt-10 font-mono text-[9px] font-bold uppercase tracking-[0.2em] text-current">02 / Verify the code</p>
             <h1 className="mt-3 font-serif text-[46px] leading-[0.98]">
-              Check your {channel === "sms" ? "phone" : "inbox"}<span className="text-[#C4F24E]">.</span>
+              Check your {channel === "sms" ? "phone" : "inbox"}<span className="text-current">.</span>
             </h1>
-            <p className="mt-5 text-sm leading-7 text-white/48">
+            <p className="mt-5 text-sm leading-7 text-black/48">
               Enter the six digits sent to {maskedDestination}. The code expires in 10 minutes.
             </p>
             {demoCode ? (
-              <p className="mt-4 rounded-xl border border-[#D9B461]/25 bg-[#D9B461]/[0.06] px-4 py-3 font-mono text-[10px] text-[#D9B461]">
+              <p className="mt-4 rounded-xl border border-[#D9B461]/25 bg-[#D9B461]/[0.06] px-4 py-3 font-mono text-[10px] text-current">
                 Demo code: {demoCode}
               </p>
             ) : null}
             <form onSubmit={verifyCode} className="mt-7">
-              <label className="mb-2 block font-mono text-[9px] uppercase tracking-[0.12em] text-white/38" htmlFor="recovery-code">
+              <label className="mb-2 block font-mono text-[9px] uppercase tracking-[0.12em] text-black/38" htmlFor="recovery-code">
                 Six-digit code
               </label>
               <Input
@@ -354,7 +354,7 @@ export function ForgotPasswordWorkspace() {
                 {isPending ? "Checking code…" : "Verify code"}
               </Button>
             </form>
-            <button type="button" onClick={() => setStep("contact")} className="mt-6 font-mono text-[9px] uppercase tracking-[0.13em] text-white/38">
+            <button type="button" onClick={() => setStep("contact")} className="mt-6 font-mono text-[9px] uppercase tracking-[0.13em] text-black/38">
               Use a different contact
             </button>
           </>
@@ -362,11 +362,11 @@ export function ForgotPasswordWorkspace() {
 
         {step === "password" ? (
           <>
-            <p className="mt-10 font-mono text-[9px] font-bold uppercase tracking-[0.2em] text-[#C4F24E]">03 / New password</p>
+            <p className="mt-10 font-mono text-[9px] font-bold uppercase tracking-[0.2em] text-current">03 / New password</p>
             <h1 className="mt-3 font-serif text-[46px] leading-[0.98]">
-              Set a fresh key<span className="text-[#C4F24E]">.</span>
+              Choose a new password<span className="text-current">.</span>
             </h1>
-            <p className="mt-5 text-sm leading-7 text-white/48">
+            <p className="mt-5 text-sm leading-7 text-black/48">
               This verified session can change the password once, then it closes.
             </p>
             <form onSubmit={completeReset} className="mt-7 space-y-3">
@@ -397,36 +397,36 @@ export function ForgotPasswordWorkspace() {
 
         {step === "success" ? (
           <div className="pt-14 text-center">
-            <span className="mx-auto grid h-14 w-14 place-items-center rounded-full border border-[#C4F24E]/40 text-[#C4F24E]">
+            <span className="mx-auto grid h-14 w-14 place-items-center rounded-full border border-black/40 text-current">
               <Check className="h-5 w-5" />
             </span>
-            <p className="mt-7 font-mono text-[9px] font-bold uppercase tracking-[0.2em] text-[#C4F24E]">04 / Complete</p>
-            <h1 className="mt-3 font-serif text-[46px] leading-[0.98]">You’re back in<span className="text-[#C4F24E]">.</span></h1>
-            <p className="mt-5 text-sm leading-7 text-white/48">Your password is updated. Signing you into the correct workspace now.</p>
-            <ShieldCheck className="mx-auto mt-7 h-5 w-5 text-white/38" />
+            <p className="mt-7 font-mono text-[9px] font-bold uppercase tracking-[0.2em] text-current">04 / Complete</p>
+            <h1 className="mt-3 font-serif text-[46px] leading-[0.98]">You’re back in<span className="text-current">.</span></h1>
+            <p className="mt-5 text-sm leading-7 text-black/48">Your password is updated. Signing you into the correct workspace now.</p>
+            <ShieldCheck className="mx-auto mt-7 h-5 w-5 text-black/38" />
           </div>
         ) : null}
 
         {step === "support" ? (
           <>
-            <p className="mt-10 font-mono text-[9px] font-bold uppercase tracking-[0.2em] text-[#D9B461]">Locked out / Support handoff</p>
-            <h1 className="mt-3 font-serif text-[44px] leading-[0.98]">We’ll verify you by hand<span className="text-[#D9B461]">.</span></h1>
-            <p className="mt-5 text-sm leading-7 text-white/48">
+            <p className="mt-10 font-mono text-[9px] font-bold uppercase tracking-[0.2em] text-current">Locked out / Support handoff</p>
+            <h1 className="mt-3 font-serif text-[44px] leading-[0.98]">We’ll verify you by hand<span className="text-current">.</span></h1>
+            <p className="mt-5 text-sm leading-7 text-black/48">
               Support cannot reveal or change an account until identity evidence matches.
             </p>
             <div className="mt-7 rounded-2xl border border-white/10 p-5">
-              <p className="font-mono text-[9px] font-bold uppercase tracking-[0.15em] text-white/35">Have this ready</p>
-              <ul className="mt-4 space-y-3 text-sm text-white/58">
-                <li className="flex gap-3"><KeyRound className="mt-0.5 h-4 w-4 shrink-0 text-[#D9B461]" />Your full name and the last contact you remember</li>
-                <li className="flex gap-3"><KeyRound className="mt-0.5 h-4 w-4 shrink-0 text-[#D9B461]" />A recent appointment, shop, or barber</li>
-                <li className="flex gap-3"><KeyRound className="mt-0.5 h-4 w-4 shrink-0 text-[#D9B461]" />A receipt reference or payout detail only you should know</li>
-                <li className="flex gap-3"><KeyRound className="mt-0.5 h-4 w-4 shrink-0 text-[#D9B461]" />Photo ID only if support explicitly requests it</li>
+              <p className="font-mono text-[9px] font-bold uppercase tracking-[0.15em] text-black/35">Have this ready</p>
+              <ul className="mt-4 space-y-3 text-sm text-black/58">
+                <li className="flex gap-3"><KeyRound className="mt-0.5 h-4 w-4 shrink-0 text-current" />Your full name and the last contact you remember</li>
+                <li className="flex gap-3"><KeyRound className="mt-0.5 h-4 w-4 shrink-0 text-current" />A recent appointment, shop, or barber</li>
+                <li className="flex gap-3"><KeyRound className="mt-0.5 h-4 w-4 shrink-0 text-current" />A receipt reference or payout detail only you should know</li>
+                <li className="flex gap-3"><KeyRound className="mt-0.5 h-4 w-4 shrink-0 text-current" />Photo ID only if support explicitly requests it</li>
               </ul>
             </div>
-            <Link href="/contact?subject=account-recovery" className="mt-6 flex h-12 items-center justify-center gap-2 rounded-full bg-[#C4F24E] px-5 font-mono text-[10px] font-bold uppercase tracking-[0.15em] text-black">
+            <Link href="/contact?subject=account-recovery" className="mt-6 flex h-12 items-center justify-center gap-2 rounded-full bg-black px-5 font-mono text-[10px] font-bold uppercase tracking-[0.15em] text-white">
               <LifeBuoy className="h-4 w-4" /> Start support handoff
             </Link>
-            <button type="button" onClick={() => setStep("contact")} className="mt-6 w-full text-center font-mono text-[9px] uppercase tracking-[0.13em] text-white/38">
+            <button type="button" onClick={() => setStep("contact")} className="mt-6 w-full text-center font-mono text-[9px] uppercase tracking-[0.13em] text-black/38">
               Try email or SMS again
             </button>
           </>
@@ -598,17 +598,17 @@ export function ResetPasswordWorkspace() {
   const passwordInputType = showPasswords ? "text" : "password";
 
   return (
-    <section className="page-shell safe-top-pad app-safe-bottom flex min-h-[100svh] min-h-[100dvh] items-start py-6 sm:items-center sm:py-10">
-      <Card className="w-full rounded-[34px] p-6 sm:p-8 lg:p-10">
+    <section className="account-flow page-shell safe-top-pad app-safe-bottom flex min-h-[100svh] min-h-[100dvh] items-start py-6 sm:items-center sm:py-10">
+      <Card className="account-sheet w-full rounded-[34px] p-6 sm:p-8 lg:p-10">
         <Badge>Secure reset</Badge>
         <h1 className="mt-5 text-balance text-4xl font-semibold sm:text-5xl" data-display="true">
           Create a new password
         </h1>
-        <p className="mt-5 max-w-2xl text-sm leading-7 text-white/66 sm:text-base">
+        <p className="mt-5 max-w-2xl text-sm leading-7 text-black/66 sm:text-base">
           This reset session only lets you update your password. After saving, you&apos;ll log in normally.
         </p>
 
-        <form onSubmit={handleSubmit} className="mt-8 grid gap-3 rounded-[28px] border border-white/8 bg-black/20 p-4">
+        <form onSubmit={handleSubmit} className="mt-8 grid gap-3 rounded-[28px] border border-white/8 bg-gray-50 p-4">
           <Input
             aria-label="New password"
             autoComplete="new-password"
@@ -640,12 +640,12 @@ export function ResetPasswordWorkspace() {
           </Button>
         </form>
 
-        <p className={`mt-4 text-sm leading-7 ${isSuccess ? "text-[#e4f9b8]" : isError ? "text-[#ff8f8f]" : "text-white/62"}`}>
+        <p className={`mt-4 text-sm leading-7 ${isSuccess ? "text-[#e4f9b8]" : isError ? "text-[#ff8f8f]" : "text-black/62"}`}>
           {message}
         </p>
 
         {status === "invalid" ? (
-          <p className="mt-6 text-sm leading-7 text-white/52">
+          <p className="mt-6 text-sm leading-7 text-black/52">
             Need a fresh link?{" "}
             <Link href="/forgot-password" className="text-[#e0f6a0]">
               Send another reset email

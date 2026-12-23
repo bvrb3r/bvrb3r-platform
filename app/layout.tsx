@@ -1,6 +1,7 @@
 import type { Metadata, Viewport } from "next";
 import { Archivo, Instrument_Serif, Space_Mono } from "next/font/google";
 import "./globals.css";
+import "../design/home.css";
 import "mapbox-gl/dist/mapbox-gl.css";
 import { AppProviders } from "@/components/providers/app-providers";
 import { NO_FLASH_SCRIPT } from "@/components/providers/theme-provider";
@@ -73,14 +74,14 @@ export const viewport: Viewport = {
   maximumScale: 5,
   userScalable: true,
   viewportFit: "cover",
-  themeColor: "#0A0A0C",
+  themeColor: "#ffffff",
   colorScheme: "dark",
   interactiveWidget: "resizes-content"
 };
 
 export default function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) {
   return (
-    <html lang="en" className={fontVariables}>
+    <html lang="en" data-theme="day" suppressHydrationWarning className={fontVariables}>
       <head>
         <script dangerouslySetInnerHTML={{ __html: NO_FLASH_SCRIPT }} />
         <meta name="mobile-web-app-capable" content="yes" />

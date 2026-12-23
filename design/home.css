@@ -1,0 +1,124 @@
+/* BVRB3R Home is the app default. Keep video, photos and authored media in full color. */
+html[data-theme="day"] {
+  color-scheme: light;
+  --bg: var(--social-paper);
+  --bg-main: var(--social-paper);
+  --bg-panel: var(--social-paper);
+  --bg-card: var(--social-paper);
+  --bg-soft: #f6f6f7;
+  --bg-card-soft: #f6f6f7;
+  --panel: #fff;
+  --panel-strong: #f6f6f7;
+  --panel-edge: var(--social-line);
+  --text: var(--social-ink);
+  --text-primary: var(--social-ink);
+  --muted: var(--social-secondary);
+  --text-secondary: var(--social-secondary);
+  --text-muted: var(--social-secondary);
+  --text-faint: #606064;
+  --accent: #111;
+  --accent-bright: #111;
+  --accent-soft: #eee;
+  --bvr-green: #111;
+  --bvr-green-ink: #fff;
+  --bvr-green-text: #111;
+  --bvr-green-bright: #111;
+  --bvr-green-dark: #333;
+  --bvr-green-soft: #f4f4f5;
+  --bvr-green-border: #bbb;
+  --bvr-green-glow: transparent;
+  --gold: #333;
+  --gold-bright: #333;
+  --bvr-gold: #333;
+  --bvr-gold-bright: #333;
+  --bvr-gold-glow: transparent;
+  --shadow-night-card: none;
+  --shadow-green-action: none;
+  --shadow-gold-action: none;
+  --font-body: system-ui, sans-serif;
+  --font-display: var(--font-body);
+  --font-kicker: var(--font-body);
+}
+html[data-theme="day"] body.app-screen,
+html[data-theme="day"] body.app-screen .bvr-screen {
+  background: var(--social-paper);
+  color: var(--social-ink);
+  font-family: var(--font-body);
+}
+html[data-theme="day"] body.app-screen::before,
+html[data-theme="day"] body.app-screen::after { display: none; }
+html[data-theme="day"] :is([data-ui="panel"],.bvr-card-calm,.bvr-glass-card,.empty-state-panel) {
+  background: #fff;
+  color: #111;
+  border: 1px solid var(--social-line);
+  box-shadow: none;
+  border-radius: 18px;
+  backdrop-filter: none;
+}
+html[data-theme="day"] [data-ui="panel"]::before,
+html[data-theme="day"] [data-ui="panel"]::after { display: none; }
+html[data-theme="day"] :is([data-ui="badge"],.surface-label,.editorial-kicker,.bvr-section-label) {
+  color: #353537;
+  border-color: #ddd;
+  background: #f5f5f6;
+  box-shadow: none;
+  font: 600 .875rem/1.4 system-ui,sans-serif;
+  text-transform: none;
+  letter-spacing: normal;
+}
+html[data-theme="day"] :is([data-ui-action],.bvr-primary-action,.bvr-secondary-action) {
+  min-height: 48px;
+  height: auto;
+  padding-block: .7rem;
+  border-radius: 14px;
+  background: #fff;
+  color: #111;
+  border: 1px solid #767679;
+  box-shadow: none;
+  font: 600 1rem/1.35 system-ui,sans-serif;
+  text-transform: none;
+  letter-spacing: normal;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+html[data-theme="day"] :is([data-ui-action="primary"],.bvr-primary-action,.start-primary) {
+  background: #111;
+  color: #fff;
+  border-color: #111;
+}
+html[data-theme="day"] [data-ui-action="ghost"] { background: #f6f6f7; border-color: transparent; }
+html[data-theme="day"] [data-ui-action]:disabled { opacity: 1; color: #555; background: #eee; border-color: #ddd; }
+html[data-theme="day"] :is([data-ui="field"],.bvr-search-field) {
+  font-size: 1rem;
+  color: #111;
+  border: 1px solid #767679;
+  background: white;
+  box-shadow: none;
+  min-height: 48px;
+}
+html[data-theme="day"] [data-ui="field"]::placeholder { color: #626264; opacity: 1; }
+html[data-theme="day"] :is([data-ui],[data-ui-action],.social-start a):focus-visible {
+  outline: 2px solid #111; outline-offset: 3px;
+}
+html[data-theme="day"] :is([data-ui="panel"],.bvr-glass-card,.page-shell,.bvr-screen)
+  :is([class*="text-white/"],[class*="text-[#c4f24e]" i],[class*="text-[#e0f6a0]" i],[class*="text-[#d9b461]" i]):not([data-ui-action],[data-ui],.account-flow *,[data-kiosk-surface] *) {
+  color: inherit;
+}
+html[data-theme="day"] [data-ui="panel"] :is(.text-white,.text-lime-300):not([data-ui-action],[data-ui],.bg-black,.bg-black *) { color: #111; }
+html[data-theme="day"] .mobile-dock { background: #fff; color: #111; border-color: var(--social-line); }
+html[data-theme="day"] ::selection { background: #ddd; color: #111; }
+.social-start {
+  background: var(--bg);
+  color: var(--text);
+  font-family: system-ui,sans-serif;
+}
+.social-start .start-primary { background: var(--text); color: var(--bg); }
+.social-start .sample-post { margin-top: 24px; border: 1px solid var(--panel-edge); border-radius: 16px; padding: 18px; }
+.sample-post p { margin: 8px 0; }
+.sample-post small { font-size: .9rem; color: var(--muted); }
+.handle-preview { display: flex; align-items: center; gap: 12px; padding-block: 8px; overflow-wrap: anywhere; }
+.handle-preview b { display: grid; place-items: center; flex: none; width: 44px; height: 44px; background: #111; color: #fff; border-radius: 50%; }
+.account-flow.page-shell:is(main) { max-width: 32rem; }
+.account-flow.recovery-flow .font-mono { font: 600 .9375rem/1.4 system-ui,sans-serif; letter-spacing: normal; text-transform: none; color: #353537; }
+.account-flow.recovery-flow .bg-black { background: #111; color: white; }
+.account-flow.recovery-flow .border { border-color: #888; }

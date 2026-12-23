@@ -5,35 +5,34 @@ import { createContext, useCallback, useContext, useEffect, useState } from "rea
 type Theme = "night" | "day";
 
 const ThemeContext = createContext<{ theme: Theme; toggle: () => void; setTheme: (t: Theme) => void }>({
-  theme: "night",
+  theme: "day",
   toggle: () => {},
   setTheme: () => {}
 });
 
-const STORAGE_KEY = "bvrb3r-theme";
+// Older builds persisted night on every visit, including users who never chose a theme.
+const STORAGE_KEY = "home-appearance-v1";
 
 /**
- * Wrap the app (inside AppProviders) with <ThemeProvider>. Night is the default.
+ * Wrap the app (inside AppProviders) with <ThemeProvider>. Home is the default.
  * Applies `data-theme="day"` to <html> when in day mode — the exact hook theme.css uses.
  */
 export function ThemeProvider({ children }: { children: React.ReactNode }) {
-  const [theme, setThemeState] = useState<Theme>("night");
+  const [theme, setThemeState] = useState<Theme>("day");
 
+  const [ready, setReady] = useState(false);
   useEffect(() => {
-    const stored = (typeof window !== "undefined" && window.localStorage.getItem(STORAGE_KEY)) as Theme | null;
-    if (stored === "day" || stored === "night") setThemeState(stored);
+    try {
+      setThemeState(window.localStorage.getItem(STORAGE_KEY) === "night" ? "night" : "day");
+    } catch { /* Private browsing may restrict storage. */ }
+    setReady(true);
   }, []);
 
   useEffect(() => {
-    const root = document.documentElement;
-    if (theme === "day") root.setAttribute("data-theme", "day");
-    else root.removeAttribute("data-theme");
-    try {
-      window.localStorage.setItem(STORAGE_KEY, theme);
-    } catch {
-      /* ignore */
-    }
-  }, [theme]);
+    if (!ready) return;
+    document.documentElement.dataset.theme = theme;
+    try { window.localStorage.setItem(STORAGE_KEY, theme); } catch { /* Optional preference. */ }
+  }, [theme, ready]);
 
   const setTheme = useCallback((t: Theme) => setThemeState(t), []);
   const toggle = useCallback(() => setThemeState((t) => (t === "day" ? "night" : "day")), []);
@@ -51,4 +50,4 @@ export function useTheme() {
  *
  *   <script dangerouslySetInnerHTML={{ __html: NO_FLASH_SCRIPT }} />
  */
-export const NO_FLASH_SCRIPT = `(function(){try{var t=localStorage.getItem('${STORAGE_KEY}');if(t==='day'){document.documentElement.setAttribute('data-theme','day');}}catch(e){}})();`;
+export const NO_FLASH_SCRIPT = `(function(){try{if(localStorage.getItem('${STORAGE_KEY}')==='night')document.documentElement.dataset.theme='night'}catch(e){}})();`;

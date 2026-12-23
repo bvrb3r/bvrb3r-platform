@@ -138,7 +138,7 @@
   height: 15px;
 }
 .shell :is(textarea, input, select) {
-  border: 1px solid var(--line);
+  border: 1px solid var(--social-control);
   padding: 12px;
   border-radius: 14px;
   background: var(--paper);
@@ -219,12 +219,11 @@
   background: var(--paper);
   padding: 10px;
 }
-@media (prefers-color-scheme: dark) {
-  .shell {
-    --paper: #101010;
-    --ink: #fafafa;
-    --line: #333;
-  }
+:global(html[data-theme="night"]) .shell {
+  --paper: #101010;
+  --ink: #fafafa;
+  --line: #414141;
+  color-scheme: dark;
 }
 .shell header a {
   position: relative;
@@ -348,7 +347,8 @@
 .shell .tag {
   display: inline;
   min-height: auto;
-  color: #2874e8;
+  color: inherit;
+  text-decoration: underline;
 }
 .shell .stats {
   display: grid;
@@ -379,7 +379,7 @@
   top: 12px;
 }
 .shell :is(button, a, summary, input, textarea, select):focus-visible {
-  outline: 3px solid #2678dd;
+  outline: 3px solid var(--ink);
   outline-offset: 2px;
   box-shadow: 0 0 0 2px white;
 }
@@ -402,3 +402,10 @@
 .commentForm > div { grid-column: 1 / -1; }
 .commentForm > input { min-width: 0; width: 100%; }
 .commentForm > button { min-width: 44px; white-space: nowrap; }
+
+.shell :is(input,textarea)::placeholder { color: color-mix(in srgb, var(--ink) 72%, var(--paper)); opacity: 1; }
+.shell .welcome { margin: 12px 0; padding: 16px; border: 1px solid var(--line); background: var(--paper); }
+.welcome h2 { flex: 1; min-width: 0; padding: 0; }
+.shell .welcome .row > a { width: auto; border: 0; padding: 10px 14px; border-radius: 12px; }
+.shell .welcome .row > a:first-child { background: var(--ink); color: var(--paper); }
+.shell .welcome .row > a:last-child { text-decoration: underline; }

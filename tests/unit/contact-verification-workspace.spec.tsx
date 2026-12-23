@@ -1,5 +1,6 @@
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
+import { rememberStep, readStep, clearStep, passwordHint } from "@/components/auth/signup-progress-state";
 import { ContactVerificationWorkspace } from "@/components/auth/contact-verification-workspace";
 
 const { send, verify, update, openHome } = vi.hoisted(() => ({
@@ -62,5 +63,46 @@ describe("sequential contact verification", () => {
     await screen.findByRole("alert");
     expect(send).not.toHaveBeenCalled();
     expect(openHome).not.toHaveBeenCalled();
+  });
+});
+
+describe("signup continuity", () => {
+  beforeEach(() => {
+    vi.resetAllMocks();
+    clearStep("sms");
+    clearStep("inbox");
+    clearStep("welcome");
+  });
+
+  it("only restores a code entry for the matching account and never requests another text", async () => {
+    rememberStep("sms", "test-a");
+    const previous = render(<ContactVerificationWorkspace initial={initial} accountId="test-b" />);
+    expect(screen.queryByLabelText("Verification code")).toBeNull();
+    previous.unmount();
+    render(<ContactVerificationWorkspace initial={initial} accountId="test-a" />);
+    const input = await screen.findByLabelText("Verification code");
+    expect((input as HTMLInputElement).value).toBe("");
+    expect(send).not.toHaveBeenCalled();
+    expect(openHome).not.toHaveBeenCalled();
+  });
+
+  it("expires stale inbox hints and lets users discard the pending step", () => {
+    rememberStep("inbox", initial.email);
+    expect(readStep("inbox")?.value).toBe(initial.email);
+    clearStep("inbox");
+    expect(readStep("inbox")).toBeNull();
+    const clock = vi.spyOn(Date, "now");
+    try {
+      clock.mockReturnValue(100);
+      rememberStep("inbox", initial.email);
+      clock.mockReturnValue(1800101);
+      expect(readStep("inbox")).toBeNull();
+    } finally { clock.mockRestore(); }
+  });
+
+  it("explains the minimum password length as the user types", () => {
+    expect(passwordHint(0)).toContain("8 characters");
+    expect(passwordHint(7)).toContain("1 more character");
+    expect(passwordHint(8)).toContain("Minimum length met");
   });
 });
