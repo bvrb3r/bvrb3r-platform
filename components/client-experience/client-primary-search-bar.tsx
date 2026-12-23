@@ -40,6 +40,7 @@ export function ClientPrimarySearchBar({
           className={cn("flex-1", compact ? "min-h-12" : "min-h-14")}
         />
         <button
+          data-ui-action="primary"
           type="submit"
           disabled={isSubmitting}
           aria-busy={isSubmitting}

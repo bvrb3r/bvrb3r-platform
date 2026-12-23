@@ -8,6 +8,8 @@ export function FilterChip({
 }: ButtonHTMLAttributes<HTMLButtonElement> & { active?: boolean }) {
   return (
     <button
+      data-ui-filter={active ? "active" : "idle"}
+      aria-pressed={active}
       className={cn(
         "inline-flex h-9 items-center justify-center rounded-full border px-4 text-sm font-bold transition duration-200 active:scale-[0.98]",
         active

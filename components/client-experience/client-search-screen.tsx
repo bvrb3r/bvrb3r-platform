@@ -491,7 +491,7 @@ export function ClientSearchScreen({
             subtitle={isGuest ? "Discover barbers and shops. Compare their work. Book what fits." : "Search live barbers and shops."}
           />
           {isGuest ? (
-            <Link href="/signup?lane=client" className="inline-flex min-h-11 items-center justify-center rounded-full bg-[#c4f24e] px-5 text-[11px] font-extrabold uppercase tracking-[0.18em] text-black transition hover:bg-[#d4f97a]">
+            <Link data-ui-action="primary" href="/signup?lane=client" className="inline-flex min-h-11 items-center justify-center rounded-full bg-[#c4f24e] px-5 text-[11px] font-extrabold uppercase tracking-[0.18em] text-black transition hover:bg-[#d4f97a]">
               Join BVRB3R
             </Link>
           ) : null}
@@ -581,7 +581,7 @@ export function ClientSearchScreen({
           </div>
           <button
             type="button"
-            className="mt-4 inline-flex min-h-11 shrink-0 items-center justify-center rounded-full border border-[#C4F24E]/30 bg-[#C4F24E]/8 px-5 text-[11px] font-semibold uppercase tracking-[0.18em] text-[#e4f9b8] disabled:cursor-wait disabled:opacity-55 sm:mt-0"
+            data-ui-action="secondary" className="mt-4 inline-flex min-h-11 shrink-0 items-center justify-center rounded-full border border-[#C4F24E]/30 bg-[#C4F24E]/8 px-5 text-[11px] font-semibold uppercase tracking-[0.18em] text-[#e4f9b8] disabled:cursor-wait disabled:opacity-55 sm:mt-0"
             disabled={locatingMap}
             onClick={openNearbyMap}
           >

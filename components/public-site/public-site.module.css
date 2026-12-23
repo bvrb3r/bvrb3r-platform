@@ -1371,3 +1371,49 @@
     min-height: 131svh;
   }
 }
+
+:global(html[data-theme="day"]) .marketingPage {
+  --site-bg: #fff;
+  --site-panel: #f6f6f7;
+  --site-line: #ddd;
+  --site-text: #111;
+  --site-muted: #505054;
+  --site-green: #111;
+  --site-green-soft: #222;
+  --site-warm: #333;
+  background: #fff;
+  color: #111;
+}
+:global(html[data-theme="day"]) .marketingPage :is(.publicNav,.mobileMenuPanel,.publicFooter,.problemCard,.cultureCard,.marketingCta) {
+  color: #111;
+  background: white;
+  border-color: #ddd;
+  box-shadow: none;
+}
+:global(html[data-theme="day"]) .marketingPage :is(.guestLink,.secondaryPill,.barberLink,.navLink,.activeNavLink,.mobileMenuPanel a,.mobileMenu summary,.publicFooter a,.publicFooter p,.kicker,.proofList span,.marketingHero p,.faqList p,.marketingCta p,.problemCard p,.stepList p) {
+  color: #333;
+  font-family: system-ui,sans-serif;
+  font-size: .9rem;
+  text-transform: none;
+  letter-spacing: normal;
+}
+:global(html[data-theme="day"]) .marketingPage :is(.barberLink,.secondaryPill,.largeSecondary,.mobileMenu summary) {
+  background: white;
+  color: #111;
+  border: 1px solid #888;
+}
+:global(html[data-theme="day"]) .marketingPage :is(.primaryPill,.mobileMenuPanel .mobilePrimary,.largePrimary) {
+  color: white;
+  background: #111;
+  font-size: .9375rem;
+  font-weight: 600;
+  letter-spacing: normal;
+  text-transform: none;
+  box-shadow: none;
+}
+:global(html[data-theme="day"]) .marketingPage .ambientOrb { display: none; }
+:global(html[data-theme="day"]) .marketingPage :is(h1,h2,h3) {
+  font-family: system-ui,sans-serif;
+  color: #111;
+  font-weight: 700;
+}
