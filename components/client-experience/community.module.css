@@ -479,6 +479,7 @@
 .shell .profileIdentity h1 { padding: 0; }
 .shell .profileIdentity details[open] { position: static; }
 .shell .composer { display: grid; gap: 14px; margin-block: 16px; }
+.shell .composerFields { display: grid; gap: 14px; min-width: 0; border: 0; padding: 0; margin: 0; }
 .shell .composeHeader { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
 .composeHeader > div { flex: 1; min-width: 100px; }
 .composeHeader small { display: block; font-size: 12px; }

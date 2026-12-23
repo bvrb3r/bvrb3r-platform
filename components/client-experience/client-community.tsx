@@ -760,20 +760,22 @@ export function ClientCommunity({
                 <h1>Create</h1>
                 {available&&owner&&<section>
                   <p>One draft saved on this device</p>
-                  <button onClick={()=>{
+                  <button disabled={busy||preparing} onClick={()=>{
+                    if (publishing.current) return;
                     restore(available);write(available.caption);format(available.story?"story":"post");
                     publishToken.current=available.token;offer(undefined);retryUpload(false);
                   }}>Restore saved draft</button>
-                  <button onClick={async()=>{
+                  <button disabled={busy||preparing} onClick={async()=>{
+                    if (publishing.current) return;
                     try{await forgetDraft(owner);offer(undefined);}catch{warn("Could not remove this draft.");}
                   }}>Discard saved draft</button>
                 </section>}
-                <form onChange={()=>{publishToken.current="";retryUpload(false);}}
+                <form onChange={()=>{if(!publishing.current){publishToken.current="";retryUpload(false);}}}
                   className={styles.composer}
                   onSubmit={async (e) => {
                     e.preventDefault();
+                    if (publishing.current || busy || reconcileRequired) return;
                     const f = new FormData(e.currentTarget);
-                    if (publishing.current) return;
                     publishing.current=true;
                     prepare(true);
                     try {
@@ -793,11 +795,12 @@ export function ClientCommunity({
                     } finally { publishing.current=false; prepare(false); }
                   }}
                 >
+                  <fieldset className={styles.composerFields} disabled={busy||preparing}>
                   <div className={styles.composeHeader}>
                     <Portrait src={person?.avatar} name={name} size={42} />
                     <div><strong>{name}</strong><small>{data?.locked ? "Approved followers" : "Your account’s audience"}</small></div>
                     {view === "story" ? <strong>Story · 24 hours</strong> : (
-                      <select value={compose} aria-label="Publish as" onChange={(e) => format(e.target.value)}>
+                      <select value={compose} aria-label="Publish as" onChange={(e) => { if (!publishing.current) format(e.target.value); }}>
                         <option value="post">Post</option>
                         <option value="story">Story · 24 hours</option>
                       </select>
@@ -807,14 +810,14 @@ export function ClientCommunity({
                     name="body"
                     required
                     value={caption}
-                    onChange={(e) => write(e.target.value)}
+                    onChange={(e) => { if (!publishing.current) write(e.target.value); }}
                     maxLength={2200}
                     placeholder="Share something with the culture…"
                     aria-label="Caption"
                   />
-                  <MediaPreview key={restored?.token??"fresh"} draft={restored} onEdit={()=>{publishToken.current="";}} story={view==="story"||compose==="story"} />
-                  <button className={styles.cta} disabled={busy || preparing || !data}>
-                    {busy||preparing ? "Publishing…" : failedUpload?"Retry publish":"Publish"}
+                  <MediaPreview key={restored?.token??"fresh"} draft={restored} onEdit={()=>{if(!publishing.current)publishToken.current="";}} story={view==="story"||compose==="story"} />
+                  <button className={styles.cta} disabled={busy || preparing || !data || reconcileRequired}>
+                    {busy||preparing ? "Publishing…" : reconcileRequired ? "Verify before retry" : failedUpload?"Retry publish":"Publish"}
                   </button>
                   {view === "create" && compose === "post" && (
                     <button
@@ -846,7 +849,8 @@ export function ClientCommunity({
                     }}>Save media draft on device</button>
                     <small>Local drafts remain on this browser after sign-out. Expired drafts are removed the next time you open Create.</small>
                   </>}
-                  {failedUpload&&<p role="status">Check your connection and retry without changing your post. A repeat request won’t publish it twice.</p>}
+                  </fieldset>
+                  {failedUpload&&!reconcileRequired&&<p role="status">Check your connection and retry without changing your post. A repeat request won’t publish it twice.</p>}
 
                 </form>
               </>

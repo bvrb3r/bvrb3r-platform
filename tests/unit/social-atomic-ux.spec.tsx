@@ -5,6 +5,8 @@ import type { Community, Entry, Person } from "@/lib/community/model";
 
 // Synthetic fixtures; this suite never requires credentials or remote services.
 vi.mock("@/components/client-experience/social-signals", () => ({ subscribeToSignals: () => () => {} }));
+const drafts = vi.hoisted(() => ({readDraft: vi.fn(), forgetDraft: vi.fn(), rememberDraft: vi.fn()}));
+vi.mock("@/components/client-experience/upload-draft", () => drafts);
 
 const badges = { barber: false, shop: false };
 const person: Person = {
@@ -26,7 +28,7 @@ function mount(view: string, initial: Community = data) {
   return render(<ClientCommunity viewerId="synthetic-viewer" name="Sample Member" view={view} initial={initial} />);
 }
 
-afterEach(() => vi.unstubAllGlobals());
+afterEach(() => { vi.unstubAllGlobals(); drafts.readDraft.mockReset(); drafts.forgetDraft.mockReset(); drafts.rememberDraft.mockReset(); });
 
 describe("Atomic social UX: acknowledgement and reconciliation", () => {
   it.each(["unreadable JSON", "incomplete snapshot", "503 service unavailable", "408 request timeout"])("requires verification after a mutation with %s", async kind => {
@@ -103,6 +105,105 @@ describe("Atomic social UX: acknowledgement and reconciliation", () => {
     expect(screen.getByRole("button", { name: "Send" })).toBeEnabled();
     expect(input).not.toHaveAttribute("readonly");
     expect(input).toHaveValue("Keep this draft");
+  });
+
+  it("locks composer text, media, type, and saved-draft controls during publication and preserves the retry token", async () => {
+    const response = deferred<unknown>();
+    const retry = deferred<unknown>();
+    const send = vi.fn().mockImplementationOnce(() => response.promise).mockImplementationOnce(() => retry.promise);
+    vi.stubGlobal("fetch", send);
+    const owner = {...person, id: "synthetic-viewer", mine: true};
+    drafts.readDraft.mockResolvedValue({owner:owner.id, token:"saved-draft-token", files:[], caption:"Saved caption", story:false, descriptions:[], square:false, mono:false, expires:Date.now()+60000});
+    mount("create", {...data, person:owner, draft:"Original caption"});
+    const caption = screen.getByRole("textbox", {name:"Caption"});
+    const restore = await screen.findByRole("button", {name:"Restore saved draft"});
+    const discard = screen.getByRole("button", {name:"Discard saved draft"});
+    fireEvent.click(screen.getByRole("button", {name:"Publish"}));
+    expect(await screen.findByRole("button", {name:"Publishing…"})).toBeDisabled();
+    expect(caption).toBeDisabled();
+    expect(screen.getByLabelText("Publish as")).toBeDisabled();
+    expect(screen.getByLabelText("Add photos or video")).toBeDisabled();
+    expect(restore).toBeDisabled();
+    expect(discard).toBeDisabled();
+    fireEvent.submit(caption.closest("form")!);
+    await waitFor(() => expect(send).toHaveBeenCalledTimes(1));
+    const submitted = send.mock.calls[0][1].body as FormData;
+    expect(submitted.get("content")).toBe("Original caption");
+    const token = submitted.get("token");
+    expect(token).toMatch(/^[a-f0-9-]{36}$/i);
+    await act(async () => response.resolve({ok:false,status:400}));
+    expect(caption).toBeEnabled();
+    expect(caption).toHaveValue("Original caption");
+    expect(restore).toBeEnabled();
+    expect(discard).toBeEnabled();
+    expect(drafts.forgetDraft).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByRole("button", {name:"Retry publish"}));
+    await waitFor(() => expect(send).toHaveBeenCalledTimes(2));
+    expect((send.mock.calls[1][1].body as FormData).get("token")).toBe(token);
+    await act(async () => retry.resolve({ok:false,status:400}));
+  });
+
+  it("requires verification instead of offering an ambiguous publication retry", async () => {
+    const send = vi.fn().mockResolvedValue({ok:false,status:503});
+    vi.stubGlobal("fetch",send);
+    mount("create",{...data,draft:"Potentially published text"});
+    const caption=screen.getByRole("textbox",{name:"Caption"});
+    fireEvent.click(screen.getByRole("button",{name:"Publish"}));
+    expect(await screen.findByRole("button",{name:"Verify before retry"})).toBeDisabled();
+    expect(screen.getByRole("button",{name:"Refresh to verify"})).toBeVisible();
+    expect(screen.queryByText(/Check your connection and retry without changing/)).toBeNull();
+    expect(caption).toHaveValue("Potentially published text");
+    fireEvent.submit(caption.closest("form")!);
+    expect(send).toHaveBeenCalledTimes(1);
+  });
+
+  it.each(["quote", "edit"])("prevents interruption of a pending %s and retains its rejected draft", async mode => {
+    const response = deferred<unknown>();
+    const send = vi.fn(() => response.promise);
+    vi.stubGlobal("fetch", send);
+    mount("home", {...data, posts:[{...post, mine:mode==="edit"}]});
+    if (mode === "edit") {
+      fireEvent.click(screen.getByLabelText("Post options for Sample Member"));
+      fireEvent.click(screen.getByRole("button", {name:"Edit post"}));
+    } else fireEvent.click(screen.getByRole("button", {name:"Quote"}));
+    const input = screen.getByRole("textbox", {name:"Post text"});
+    fireEvent.change(input,{target:{value:"A preserved post draft"}});
+    fireEvent.click(screen.getByRole("button",{name:mode==="edit"?"Save changes":"Repost"}));
+    expect(input).toHaveAttribute("readonly");
+    expect(screen.getByRole("button",{name:"Cancel"})).toBeDisabled();
+    expect(screen.getByRole("button",{name:"Quote"})).toBeDisabled();
+    expect(screen.getByRole("button",{name:"Saving…"})).toBeDisabled();
+    fireEvent.submit(input.closest("form")!);
+    await waitFor(()=>expect(send).toHaveBeenCalledTimes(1));
+    await act(async()=>response.resolve({ok:false,status:400}));
+    expect(input).not.toHaveAttribute("readonly");
+    expect(input).toHaveValue("A preserved post draft");
+    expect(screen.getByRole("button",{name:"Cancel"})).toBeEnabled();
+  });
+
+  it("holds a reply parent and draft stable during a pending thread submission", async () => {
+    const response = deferred<unknown>();
+    const send = vi.fn<(url: string, options: RequestInit) => Promise<unknown>>(()=>response.promise);
+    vi.stubGlobal("fetch",send);
+    const threaded = {...post,replies:[{id:"one",name:"One",body:"First reply",mine:true},{id:"two",name:"Two",body:"Second reply",mine:true}]};
+    mount("home",{...data,posts:[threaded]});
+    const first = screen.getByRole("button",{name:"Reply to @One"});
+    const second = screen.getByRole("button",{name:"Reply to @Two"});
+    fireEvent.click(first);
+    const input = screen.getByRole("textbox",{name:/Comment on Reviewer/});
+    fireEvent.change(input,{target:{value:"Reply draft"}});
+    fireEvent.click(screen.getByRole("button",{name:"Post"}));
+    expect(input).toHaveAttribute("readonly");
+    expect(first).toBeDisabled();
+    expect(second).toBeDisabled();
+    expect(screen.getByRole("button",{name:"Cancel reply"})).toBeDisabled();
+    await waitFor(()=>expect(send).toHaveBeenCalledTimes(1));
+    expect((send.mock.calls[0][1] as RequestInit).body).toBeDefined();
+    expect(((send.mock.calls[0][1] as RequestInit).body as FormData).get("target")).toBe("one");
+    await act(async()=>response.resolve({ok:false,status:400}));
+    expect(input).toHaveValue("Reply draft");
+    expect(screen.getByText("Replying to @One")).toBeVisible();
+    expect(second).toBeEnabled();
   });
 
   it("announces unread totals and preserves accessible shortcuts when the count reaches zero", async () => {

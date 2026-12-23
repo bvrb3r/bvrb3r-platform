@@ -96,7 +96,7 @@ export function SocialPost({
             </>
           )}
           {!p.story && p.mine && <button disabled={busy} onClick={()=>act("archive",p.id)}>Archive</button>}
-          {!p.story && p.mine && <button onClick={() => edit("edit" + p.id)}>Edit post</button>}
+          {!p.story && p.mine && <button disabled={busy||quotePending} onClick={() => { if (!quoteLock.current) edit("edit" + p.id); }}>Edit post</button>}
           {!p.mine && <button onClick={() => act("dismiss", p.id)}>Not interested</button>}
         </details>
       </div>
@@ -156,6 +156,7 @@ export function SocialPost({
           <textarea
             ref={quoteInput}
             name="body"
+            readOnly={quotePending}
             aria-label="Post text"
             required={editor.startsWith("edit")}
             maxLength={2200}
@@ -165,7 +166,7 @@ export function SocialPost({
           <button disabled={quotePending} className={styles.cta} aria-busy={quotePending}>
             {quotePending ? "Saving…" : editor.startsWith("edit") ? "Save changes" : "Repost"}
           </button>
-          <button type="button" onClick={() => edit("")}>
+          <button type="button" disabled={quotePending} onClick={() => { if (!quoteLock.current) edit(""); }}>
             Cancel
           </button>
         </form>
@@ -198,7 +199,7 @@ export function SocialPost({
         >
           <Send />
         </button>
-        {!p.story && !p.quote && <button onClick={() => edit("quote" + p.id)}>Quote</button>}
+        {!p.story && !p.quote && <button disabled={busy||quotePending} onClick={() => { if (!quoteLock.current) edit("quote" + p.id); }}>Quote</button>}
         <button
           aria-label={"Save post by " + author}
           aria-pressed={p.saved}
@@ -237,7 +238,8 @@ export function SocialPost({
         <p className={styles.reply} key={r.id ?? i} style={r.parent?{marginLeft:20,borderLeft:"2px solid currentColor",paddingLeft:10}:undefined}>
           {r.parent && <small>↳ </small>}
           <strong>{r.name}</strong> {r.body}{" "}
-          {!r.parent && r.id && <button aria-label={"Reply to @"+r.name} onClick={()=>{
+          {!r.parent && r.id && <button disabled={commentPending} aria-label={"Reply to @"+r.name} onClick={()=>{
+            if (commentLock.current) return;
             setParent(r.id!);
             document.getElementById("reply-"+p.id)?.focus();
           }}>Reply</button>}
@@ -264,7 +266,7 @@ export function SocialPost({
         }}
       >
         {parent && <div><small>{replying ? "Replying to @"+replying.name : "Comment unavailable"}</small>
-          <button type="button" onClick={()=>setParent(null)}>Cancel reply</button></div>}
+          <button type="button" disabled={commentPending} onClick={()=>{if(!commentLock.current)setParent(null)}}>Cancel reply</button></div>}
         <input
           id={"reply-" + p.id}
           name="body"
