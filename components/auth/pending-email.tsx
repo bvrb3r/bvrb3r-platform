@@ -19,6 +19,32 @@ export function PendingEmail({email, onBack}:{email:string; onBack:()=>void}) {
     return () => window.clearTimeout(timer);
   }, [wait]);
 
+  useEffect(() => {
+    let active = true;
+    const client = createSupabaseBrowserClient();
+    async function resume() {
+      if (!client || document.hidden) return;
+      const {data} = await client.auth.getUser();
+      if (active && data.user?.email_confirmed_at &&
+          data.user.email?.toLowerCase() === email.toLowerCase()) {
+        window.location.replace("/verify-contact");
+      }
+    }
+    const check = () => { void resume().catch(() => undefined); };
+    const listener = client?.auth.onAuthStateChange(event => {
+      if (event === "SIGNED_IN") window.setTimeout(check, 0);
+    });
+    window.addEventListener("focus", check);
+    document.addEventListener("visibilitychange", check);
+    check();
+    return () => {
+      active = false;
+      listener?.data.subscription.unsubscribe();
+      window.removeEventListener("focus", check);
+      document.removeEventListener("visibilitychange", check);
+    };
+  }, [email]);
+
   async function resend() {
     if (sending.current || wait) return;
     sending.current = true;
@@ -44,15 +70,13 @@ export function PendingEmail({email, onBack}:{email:string; onBack:()=>void}) {
 
   return <main className="page-shell min-h-[100dvh] grid place-items-center py-6">
     <Card className="w-full max-w-lg rounded-[34px] p-6 sm:p-8">
-      <p className="text-sm text-[#c4f24e]">BVRB3R · Signup in progress</p>
+      <p className="text-sm text-[#c4f24e]">2 of 3 · Email</p>
       <h1 tabIndex={-1} ref={heading} className="mt-4 text-3xl font-semibold">Confirm your email</h1>
       <p className="mt-4">Look for a confirmation link at <strong className="break-all">{email}</strong>.</p>
-      <ol className="my-6 list-decimal space-y-3 pl-5 text-white/80">
-        <li>Open the newest link in the browser you used to sign up. Check spam if it hasn’t arrived.</li>
-        <li>Verify your phone by text when prompted.</li>
-        <li>Confirm you’re 18 or older to open your feed.</li>
-      </ol>
-      <Link href="/login" className="block rounded-full bg-[#c4f24e] px-4 py-3 text-center font-semibold text-black">Already confirmed? Log in</Link>
+      <p className="my-5 text-sm leading-6 text-white/75">
+        Open the newest link in this browser. Check spam if you don’t see it.
+      </p>
+      <Link href="/login" className="block rounded-full bg-[#c4f24e] px-4 py-3 text-center font-semibold text-black">Confirmed in another browser? Log in</Link>
       <Button type="button" className="mt-3 w-full" variant="secondary" disabled={busy || wait>0} onClick={resend}>
         {busy ? "Requesting…" : wait ? "Resend email in "+wait+"s" : "Resend confirmation email"}
       </Button>

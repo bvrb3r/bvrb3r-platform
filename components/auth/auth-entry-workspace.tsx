@@ -106,7 +106,26 @@ export function AuthEntryWorkspace({
   const [submitting, setSubmitting] = useState(false);
   const username = useUsername();
   const [pendingEmail, setPendingEmail] = useState("");
-  const [adult, setAdult] = useState(false);
+  const [birthday, setBirthday] = useState("");
+
+  async function requestAgeReceipt(method: "email" | "google" | "apple"): Promise<string | null> {
+    if (!birthday) {
+      setErrorMessage("Enter your date of birth to join.");
+      return null;
+    }
+    const response = await fetch("/api/auth/signup-age", {
+      method: "POST",
+      headers: {"Content-Type":"application/json"},
+      body: JSON.stringify({born: birthday, method})
+    });
+    if (!response.ok) {
+      setErrorMessage(response.status === 422
+        ? "You must be 18 or older to join BVRB3R. Check your birth date."
+        : "We couldn’t check your date of birth. Please try again.");
+      return null;
+    }
+    return (await response.json()).receipt;
+  }
   const [showPassword, setShowPassword] = useState(false);
   const inFlight = useRef(false);
   const isPending = submitting || navigating;
@@ -159,10 +178,6 @@ export function AuthEntryWorkspace({
   }
 
   async function handleOAuth(provider: "google" | "apple") {
-    if (mode === "signup" && !adult) {
-      setErrorMessage("Confirm that you are at least 18 to join BVRB3R.");
-      return;
-    }
     setErrorMessage(null);
     if (!supabase) {
       setErrorMessage("Supabase auth is not configured in this runtime. Use local demo mode below.");
@@ -171,6 +186,7 @@ export function AuthEntryWorkspace({
 
     if (mode === "signup") {
       try {
+        if (!(await requestAgeReceipt(provider))) return;
         await persistSignupRoleIntent("client");
       } catch (error) {
         setErrorMessage(error instanceof Error ? error.message : "Unable to start signup.");
@@ -209,10 +225,6 @@ export function AuthEntryWorkspace({
   }
 
   async function authenticate(form: HTMLFormElement) {
-    if (mode === "signup" && !adult) {
-      setErrorMessage("Confirm that you are at least 18 to join BVRB3R.");
-      return;
-    }
     setErrorMessage(null);
     const formData = new FormData(form);
     const email = String(formData.get("email") ?? "").trim();
@@ -250,6 +262,8 @@ export function AuthEntryWorkspace({
 
     if (mode === "signup") {
       if (!(await username.verify())) return;
+      const receipt = await requestAgeReceipt("email");
+      if (!receipt) return;
       const { data, error } = await supabase.auth.signUp({
         email,
         password,
@@ -258,6 +272,7 @@ export function AuthEntryWorkspace({
           data: {
             full_name: fullName,
             signup_username: username.handle,
+            signup_age_receipt: receipt,
             phone,
             [SIGNUP_ROLE_INTENT_METADATA_KEY]: selectedRole,
             primary_onboarding_role: selectedRole,
@@ -281,7 +296,7 @@ export function AuthEntryWorkspace({
       }
 
       setPendingEmail(email);
-      setAdult(false);
+      setBirthday("");
       setShowPassword(false);
       username.change("");
       form.reset();
@@ -315,7 +330,7 @@ export function AuthEntryWorkspace({
         className={`mx-auto grid w-full gap-4 ${isProductionAuth ? "max-w-lg" : "lg:grid-cols-[1fr_0.9fr]"}`}
       >
         <Card className="rounded-[34px] p-6 sm:p-8 lg:p-10">
-          <Badge>{mode === "login" ? "Log in" : "Create account"}</Badge>
+          <Badge>{mode === "login" ? "Log in" : "1 of 3 · Create account"}</Badge>
           <h1 className="mt-5 text-balance text-4xl font-semibold sm:text-5xl" data-display="true">
             {title}
           </h1>
@@ -329,9 +344,11 @@ export function AuthEntryWorkspace({
                     Full name
                     <Input name="fullName" required placeholder="Full name" autoComplete="name" />
                   </label>
-                  <label className="flex items-center gap-2 text-sm">
-                    <input type="checkbox" required checked={adult} onChange={e => setAdult(e.target.checked)} />
-                    I’m 18 or older. BVRB3R is for adults only.
+                  <label className="grid gap-1 text-sm">
+                    Date of birth
+                    <Input type="date" required autoComplete="bday" min="1900-01-01"
+                      value={birthday} onChange={e=>setBirthday(e.target.value)} />
+                    <span className="text-xs text-white/70">18+ only. Your birthday stays off your profile. We save only the result.</span>
                   </label>
                   {supabase && <UsernameField state={username} busy={isPending} />}
                   <label className="grid gap-1 text-sm">
@@ -393,7 +410,7 @@ export function AuthEntryWorkspace({
                 </Link>
               ) : null}
               <Button type="submit" className="h-12 w-full" disabled={isPending}>
-                {isPending ? "Please wait…" : mode === "login" ? "Log in" : "Create account"}
+                {isPending ? "Please wait…" : mode === "login" ? "Log in" : "Continue to email"}
               </Button>
             </form>
             {isProductionAuth &&

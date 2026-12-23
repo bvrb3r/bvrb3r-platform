@@ -1,13 +1,22 @@
+import { cookies } from "next/headers";
+import { z } from "zod";
 import { getAuthorizedUser } from "@/lib/auth/guards";
 import { AgeCheck } from "@/components/client-experience/age-check";
-import { community, ageStatus } from "@/lib/community/server";
+import { community, ageStatus, isolatedDatabase } from "@/lib/community/server";
 import { scopeFor, socialView } from "@/lib/community/model";
 import { ClientCommunity } from "@/components/client-experience/client-community";
 
 type Params = { view?: string; id?: string; q?: string; page?: string };
 export default async function ClientDashboardPage({ searchParams }: { searchParams: Promise<Params> }) {
   const user = await getAuthorizedUser(["client_user", "barber_user", "shop_owner_user"]);
-  const status = await ageStatus(user.id).catch(() => "unavailable");
+  let status = await ageStatus(user.id).catch(() => "unavailable");
+  if (status === "required") {
+    const receipt = z.string().uuid().safeParse((await cookies()).get("signup-age")?.value);
+    const result = await isolatedDatabase().rpc("finish_signup_age", {
+      actor_id: user.id, oauth_receipt: receipt.success ? receipt.data : null
+    });
+    status = result.error || !result.data ? "unavailable" : result.data;
+  }
   if (status !== "eligible") return <AgeCheck initial={status} />;
   const params = await searchParams;
   const view = socialView(params.view);

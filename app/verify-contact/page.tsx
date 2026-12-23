@@ -39,5 +39,5 @@ export default async function VerifyContactPage() {
     }
   }
 
-  return <ContactVerificationWorkspace />;
+  return <ContactVerificationWorkspace initial={contactState} />;
 }

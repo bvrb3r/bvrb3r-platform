@@ -32,11 +32,11 @@ export async function POST(request: NextRequest) {
       }, { status: 400, headers: AUTH_NO_STORE_HEADERS });
     }
 
-    logAuthRoute(context, "request_body_normalized", {
-      codeLength: parsed.data.code.length,
-      phone: parsed.data.phone
-    });
+
     const authUser = await getAuthenticatedAuthUserForRoute(context);
+    if (!authUser.email_confirmed_at) {
+      return NextResponse.json({error:"Confirm your email first."}, {status:403,headers:AUTH_NO_STORE_HEADERS});
+    }
     const payload = await verifyPhoneVerificationChallenge(authUser, parsed.data.code, {
       phone: parsed.data.phone
     });
