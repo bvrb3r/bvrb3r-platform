@@ -1,4 +1,5 @@
 "use client";
+import { SocialLink } from "./social-link";
 import { useState, useEffect } from "react";
 import styles from "./community.module.css";
 
@@ -6,13 +7,13 @@ export function SavedLibrary({names,term,act,busy}:{
   names:string[];term:string;busy:boolean;act:(op:string,target?:string,value?:string)=>Promise<boolean>
 }){
   const all="?view=saved";
-  const href=(q:string)=>all+"&q="+encodeURIComponent(q);
+  const href=(q:string): `?${string}`=>`${all}&q=${encodeURIComponent(q)}`;
   return <>
     <h1>Saved posts</h1>
     <p>Only you can see your collections. Give a saved post a collection name to organize it.</p>
     <div className={styles.row}>
-      <a href={all} aria-current={!term?"page":undefined}>All saved</a>
-      {names.map(n=><a key={n} href={href(n)} aria-current={n===term?"page":undefined}>{n}</a>)}
+      <SocialLink href={all} aria-current={!term?"page":undefined}>All saved</SocialLink>
+      {names.map(n=><SocialLink key={n} href={href(n)} aria-current={n===term?"page":undefined}>{n}</SocialLink>)}
     </div>
     {term && names.includes(term) && <details style={{marginLeft:0}}>
       <summary>Manage {term}</summary>
@@ -53,7 +54,7 @@ export function SearchTools({viewer,term,filter,onFilter}:{
     {!term && viewer && recent.length>0 && <section aria-label="Recent searches">
       <h2>Recent searches in this tab</h2>
       <div className={styles.row}>
-        {recent.map(v=><a key={v} href={"?view=discover&q="+encodeURIComponent(v)}>{v}</a>)}
+        {recent.map(v=><SocialLink key={v} href={`?view=discover&q=${encodeURIComponent(v)}`}>{v}</SocialLink>)}
         <button onClick={()=>{try{sessionStorage.removeItem(key)}finally{setRecent([])}}}>Clear history</button>
       </div>
     </section>}

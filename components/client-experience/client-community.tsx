@@ -18,6 +18,7 @@ import { SavedLibrary, SearchTools } from "./social-library";
 import { HomeSuggestions } from "./home-suggestions";
 import { Connections, Suggestions } from "./social-connections";
 import { SocialPost } from "./social-post";
+import { SocialAction } from "./social-action";
 import { SocialLink } from "./social-link";
 import Form from "next/form";
 import { useEffect, useRef, useState } from "react";
@@ -88,6 +89,10 @@ export function ClientCommunity({
   const publishToken = useRef("");
   const revision = useRef(0);
   const sending = useRef(false);
+  const needsReconciliation = useRef(false);
+  const [reconcileRequired, setReconcileRequired] = useState(false);
+  const messageLock = useRef(false);
+  const [messagePending, setMessagePending] = useState(false);
   const reactions = useRef(createReactionQueue());
   // Pending intent is rendered separately from canonical server truth. Each
   // response can reconcile its own operation without erasing a later tap.
@@ -150,6 +155,7 @@ export function ClientCommunity({
     const controller = new AbortController();
     const body = new FormData();
     body.set("op", "read");
+    if (viewerId) body.set("viewer", viewerId);
     body.set("view", view);
     body.set("q", term);
     body.set("page", String(page + extra.length + 1));
@@ -175,7 +181,7 @@ export function ClientCommunity({
         if (!controller.signal.aborted) pending(false);
       });
     return () => controller.abort();
-  }, [view, more, term, page, extra.length, loading, busy, failed]);
+  }, [viewerId, view, more, term, page, extra.length, loading, busy, failed]);
   const alerts =
     data?.events.filter((e) => !data.readThrough || Date.parse(e.created) > Date.parse(data.readThrough))
       .length ?? 0;
@@ -214,6 +220,7 @@ export function ClientCommunity({
       running = true;
       const current = ++revision.current;
       const f = new FormData();
+      if (viewerId) f.set("viewer", viewerId);
       f.set("op", view === "chat" && subject ? "seen" : "read");
       f.set("q", term);
       f.set("view", view);
@@ -253,7 +260,7 @@ export function ClientCommunity({
       window.removeEventListener("online", refresh);
       document.removeEventListener("visibilitychange", refresh);
     };
-  }, [denied, initial, busy, page, view, subject, term]);
+  }, [viewerId, denied, initial, busy, page, view, subject, term]);
   const initials = name
     .split(" ")
     .map((n) => n[0])
@@ -261,6 +268,10 @@ export function ClientCommunity({
     .slice(0, 2);
   async function act(op: string, target?: string, content = "", form = new FormData()) {
     if (denied || !data) return false;
+    if (needsReconciliation.current) {
+      warn("Could not confirm the previous change. Refresh to verify before retrying.");
+      return false;
+    }
     if (target && ["like", "unlike", "save", "unsave"].includes(op)) {
       const key = (op.endsWith("like") ? "like:" : "save:") + target;
       const id = ++intentId.current;
@@ -296,10 +307,16 @@ export function ClientCommunity({
     form.set("page", String(page + index + 1));
     if (subject) form.set("id", subject);
     form.set("op", op);
+    if (viewerId) form.set("viewer", viewerId);
     if (target) form.set("target", target);
     form.set("content", content);
+    // A stalled connection must not hold the entire mutation queue indefinitely.
+    const controller = new AbortController();
+    const deadline = setTimeout(() => controller.abort(), 20000);
+    let receivedResponse = false;
     try {
-      const r = await fetch("/api/community", { method: "POST", body: form });
+      const r = await fetch("/api/community", { method: "POST", body: form, signal: controller.signal });
+      receivedResponse = true;
       if (r.status === 401 || r.status === 403) {
         clearPrivateView();
         return false;
@@ -319,9 +336,18 @@ export function ClientCommunity({
       else append((prev) => prev.map((batch, i) => (i === index ? result.posts : batch)));
       return true;
     } catch {
-      warn("Could not save. Check your connection and try again.");
+      if (!receivedResponse || controller.signal.aborted) {
+        // A lost response is not evidence the database rolled back. Cancel queued
+        // writes instead of replaying or racing an operation of unknown outcome.
+        needsReconciliation.current = true;
+        reactions.current.close();
+        setIntents({});
+        setReconcileRequired(true);
+        warn("Could not confirm the previous change. Refresh to verify before retrying.");
+      } else warn("Could not save. Check your connection and try again.");
       return false;
     } finally {
+      clearTimeout(deadline);
       sending.current = false;
       lock(false);
     }
@@ -343,14 +369,9 @@ export function ClientCommunity({
       "business",
     ]),
   );
-  const topicLink = (tag: string) => "?view=topic&q=" + encodeURIComponent(tag.toLowerCase());
-  const pageUrl = (n: number) =>
-    "?view=" +
-    encodeURIComponent(view) +
-    "&page=" +
-    n +
-    (subject ? "&id=" + subject : "") +
-    (term ? "&q=" + encodeURIComponent(term) : "");
+  const topicLink = (tag: string): `?${string}` => `?view=topic&q=${encodeURIComponent(tag.toLowerCase())}`;
+  const pageUrl = (n: number): `?${string}` =>
+    `?view=${encodeURIComponent(view)}&page=${n}${subject ? "&id=" + encodeURIComponent(subject) : ""}${term ? "&q=" + encodeURIComponent(term) : ""}`;
   const badges = data?.badges;
   const shortcuts = (
     <>
@@ -399,7 +420,7 @@ export function ClientCommunity({
           <>
             {error && (
               <div role="status">
-                {error} <button onClick={() => warn("")}>Dismiss</button>
+                {error} {reconcileRequired ? <button onClick={() => location.reload()}>Refresh to verify</button> : <button onClick={() => warn("")}>Dismiss</button>}
               </div>
             )}
 
@@ -414,7 +435,7 @@ export function ClientCommunity({
                   <SocialLink href="/dashboard/client?view=create">Share your first post</SocialLink>
                   <SocialLink href="/dashboard/client?view=discover">Find creators</SocialLink>
                 </div>
-                <HomeSuggestions busy={busy} act={act} onDenied={clearPrivateView} />
+                <HomeSuggestions viewerId={viewerId} busy={busy} act={act} onDenied={clearPrivateView} />
               </section>
             )}
             {feedView && (
@@ -491,7 +512,7 @@ export function ClientCommunity({
                   >
                     {topics.includes(term) ? "Joined" : "Join"}
                   </button>
-                  <SocialLink href={"?view=create&q=" + encodeURIComponent(term)} className={styles.cta}>Create a post</SocialLink>
+                  <SocialLink href={`?view=create&q=${encodeURIComponent(term)}`} className={styles.cta}>Create a post</SocialLink>
                 </div>
               </>
             )}
@@ -527,31 +548,31 @@ export function ClientCommunity({
                     {person.badges.shop && <ProfessionalMark kind="shop" />}
                     {person.city}
                     {!person.mine && (
-                      <button onClick={() => act(person.following ? "unfollow" : "follow", person.id)}>
+                      <SocialAction disabled={busy} action={() => act(person.following ? "unfollow" : "follow", person.id)} pendingLabel={person.following ? "Unfollowing…" : "Following…"}>
                         {person.following ? "Unfollow" : person.followsYou ? "Follow back" : "Follow"}
-                      </button>
+                      </SocialAction>
                     )}
                     {person.invite==="allowed" && <button disabled={busy} onClick={()=>act("ask_chat",person.id)}>Request to message</button>}
                     {person.invite==="pending" && <button disabled={busy} onClick={()=>act("withdraw_chat",person.id)}>Withdraw message request</button>}
-                    {person.chat && <SocialLink href={"?view=chat&id=" + person.id}>Message →</SocialLink>}
+                    {person.chat && <SocialLink href={`?view=chat&id=${person.id}`}>Message →</SocialLink>}
                   </div>
                   <p>{person.bio}</p>
                   {person.barberId && (
-                    <a
+                    <SocialLink
                       className={styles.line}
-                      href={"/booking/new?barberId=" + encodeURIComponent(person.barberId)}
+                      href={`/booking/new?barberId=${encodeURIComponent(person.barberId)}`}
                     >
                       Book with {person.name} →
-                    </a>
+                    </SocialLink>
                   )}
                   {person.shops.map((s, i) => (
-                    <a
+                    <SocialLink
                       key={i}
                       className={styles.line}
-                      href={"/dashboard/client/search?type=shops&q=" + encodeURIComponent(s.name)}
+                      href={`/dashboard/client/search?type=shops&q=${encodeURIComponent(s.name)}`}
                     >
                       {s.name} · {s.city} →
-                    </a>
+                    </SocialLink>
                   ))}
                   {!person.mine&&<Report kind="member" id={person.id} act={act}/>}
                   {!person.mine && <button onClick={() => act("block", person.id)}>Block member</button>}
@@ -567,7 +588,7 @@ export function ClientCommunity({
                   <h2>Message requests</h2>
                   <p>Accepting follows this person back and lets you message each other.</p>
                   {data.invites.map(c=><article key={c.id}>
-                    <SocialLink href={"?view=member&id="+c.id}>@{c.name}</SocialLink>
+                    <SocialLink href={`?view=member&id=${c.id}`}>@{c.name}</SocialLink>
                     <div className={styles.row}>
                       <button disabled={busy} onClick={()=>act("accept_chat",c.id)}>Follow back and accept</button>
                       <Report kind="invite" id={c.id} act={act}/>
@@ -583,7 +604,7 @@ export function ClientCommunity({
                     : "You can message people who follow you back."}
                 </p>
                 {data?.contacts?.map((c) => (
-                  <SocialLink key={c.id} className={styles.line} href={"?view=chat&id=" + c.id}>
+                  <SocialLink key={c.id} className={styles.line} href={`?view=chat&id=${c.id}`}>
                     {c.name} {c.unread ? c.unread + " new" : "→"}
                   </SocialLink>
                 ))}
@@ -617,7 +638,7 @@ export function ClientCommunity({
                             {m.mine && m.seen ? " · Seen" : ""}
                           </small>
                           {!m.mine&&<Report kind="message" id={m.id} act={act}/>}
-                          {m.shared ? (m.link ? <SocialLink className={styles.line} href={"?view=post&id="+m.link}>View shared post →</SocialLink> : <p>Shared post unavailable</p>) : <p>{m.body}</p>}
+                          {m.shared ? (m.link ? <SocialLink className={styles.line} href={`?view=post&id=${m.link}`}>View shared post →</SocialLink> : <p>Shared post unavailable</p>) : <p>{m.body}</p>}
                         </article>
                       ))}
                     </div>
@@ -625,8 +646,12 @@ export function ClientCommunity({
                       onSubmit={async (e) => {
                         e.preventDefault();
                         const f = e.currentTarget;
-                        if (await act("message", person.id, String(new FormData(f).get("text"))))
-                          f.reset();
+                        if (messageLock.current) return;
+                        messageLock.current = true;
+                        setMessagePending(true);
+                        try {
+                          if (await act("message", person.id, String(new FormData(f).get("text")))) f.reset();
+                        } finally { messageLock.current = false; setMessagePending(false); }
                       }}
                     >
                       <input
@@ -636,7 +661,7 @@ export function ClientCommunity({
                         aria-label="Message"
                         placeholder="Message…"
                       />
-                      <button disabled={busy}>Send</button>
+                      <button disabled={busy || messagePending} aria-busy={messagePending || undefined}>{messagePending ? "Sending…" : "Send"}</button>
                     </form>
                     <button onClick={() => act("block", person.id)}>Block member</button>
                   </>
@@ -690,20 +715,20 @@ export function ClientCommunity({
                 <div className={styles.row}>
                   <SocialLink href="/dashboard/client?view=clips">Clips</SocialLink>
                   <SocialLink href="/dashboard/client?view=groups">Communities</SocialLink>
-                  <a href="/booking/new">Book a cut</a>
+                  <SocialLink href="/booking/new">Book a cut</SocialLink>
                   <SocialLink href="/dashboard/client/store">Shop products</SocialLink>
                 </div>
-                <a
+                <SocialLink
                   className={styles.line}
-                  href={"/dashboard/client/search?q=" + encodeURIComponent(query)}
+                  href={`/dashboard/client/search?q=${encodeURIComponent(query)}`}
                 >
                   Find barbers and shops →
-                </a>
+                </SocialLink>
                 <SearchTools key={person?.id??""} viewer={person?.id??""} term={term} filter={filter} onFilter={onFilter}/>
                 {filter==="People" && !data?.people?.length && <p>No matching people yet.</p>}
                 {!term && <Suggestions people={data?.suggested} busy={busy} act={act} />}
                 {filter!=="Posts" && data?.people?.map((c) => (
-                  <SocialLink className={styles.line} key={c.id} href={"?view=member&id=" + c.id}>
+                  <SocialLink className={styles.line} key={c.id} href={`?view=member&id=${c.id}`}>
                     @{c.name} →
                   </SocialLink>
                 ))}
@@ -961,10 +986,10 @@ export function ClientCommunity({
             {(view === "notifications" || view === "activity") && (
               <>
                 <h1>{view === "activity" ? "Activity" : "Notifications"}</h1>
-                {alerts > 0 && <button onClick={() => act("clear_alerts")}>Mark all as read</button>}
+                {alerts > 0 && <SocialAction disabled={busy} action={() => act("clear_alerts")} pendingLabel="Marking as read…">Mark all as read</SocialAction>}
                 {!data?.events.length && <p>No new likes, replies or mentions.</p>}
                 {data?.events.map((e, i) => (
-                  <SocialLink className={styles.line} key={i} href={"?view=post&id=" + e.id}>
+                  <SocialLink className={styles.line} key={i} href={`?view=post&id=${e.id}`}>
                     {e.name} {e.kind === "mention" ? "mentioned you in" : e.kind === "like" ? "liked" : "replied to"} “{e.preview}”
                   </SocialLink>
                 ))}
@@ -989,7 +1014,7 @@ export function ClientCommunity({
                 )}
               </>
             )}
-            {view === "home" && !welcome && !feed.length && <HomeSuggestions busy={busy} act={act} onDenied={clearPrivateView} />}
+            {view === "home" && !welcome && !feed.length && <HomeSuggestions viewerId={viewerId} busy={busy} act={act} onDenied={clearPrivateView} />}
             {view === "saved" && <SavedLibrary names={data?.collections??[]} term={term} act={act} busy={busy}/>}
             {view === "archive" && <h1>Archived posts</h1>}
             {[

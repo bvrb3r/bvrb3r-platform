@@ -1,4 +1,5 @@
 "use client";
+import { SocialLink } from "./social-link";
 import {useState} from "react";
 import type {Community} from "@/lib/community/model";
 import styles from "./community.module.css";
@@ -6,7 +7,7 @@ import styles from "./community.module.css";
 export function CreatorInsights({insights}:{insights:Community["insights"]}){
   const [days,choose]=useState<7|30>(7);
   const report=insights?.[days];
-  if(!report)return <p role="status">Period comparisons unavailable. <a href="?view=studio">Retry</a></p>;
+  if(!report)return <p role="status">Period comparisons unavailable. <SocialLink href="?view=studio">Retry</SocialLink></p>;
   return <section>
     <h2>Post performance</h2>
     <div className={styles.row}>{([7,30] as const).map(n=>
@@ -21,7 +22,7 @@ export function CreatorInsights({insights}:{insights:Community["insights"]}){
     </div>
     <h3>Top posts by likes, saves and comments</h3>
     {report.top.length?report.top.map(post=>
-      <a className={styles.line} key={post.id} href={"?view=post&id="+post.id}>{post.caption} · {post.interactions} interactions</a>
-    ):<a href="?view=create">Share your first post for this period →</a>}
+      <SocialLink className={styles.line} key={post.id} href={`?view=post&id=${post.id}`}>{post.caption} · {post.interactions} interactions</SocialLink>
+    ):<SocialLink href="?view=create">Share your first post for this period →</SocialLink>}
   </section>;
 }

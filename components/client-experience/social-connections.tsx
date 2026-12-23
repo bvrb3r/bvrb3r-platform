@@ -1,3 +1,5 @@
+import { SocialAction } from "./social-action";
+import { SocialLink } from "./social-link";
 import type {Community,Contact} from "@/lib/community/model";
 import {Portrait} from "./portrait";
 import styles from "./community.module.css";
@@ -11,31 +13,31 @@ export function Suggestions({people,busy,act}:{
   return <section aria-label="Suggested creators">
     <h2>People to follow</h2>
     {people.map(person=><div key={person.id} className={styles.suggestion}>
-      <a href={"?view=member&id="+person.id}>
-        <Portrait src={person.avatar}/><span>@{person.name}
+      <SocialLink href={`?view=member&id=${person.id}`}>
+        <Portrait src={person.avatar} name={person.name}/><span>@{person.name}
         <small>{person.matches?"Posts about your interests":"Recently posted"}</small></span>
-      </a>
-      <button disabled={busy} aria-label={"Follow @"+person.name} onClick={()=>act("follow",person.id)}>Follow</button>
-      <button disabled={busy} aria-label={"Hide suggestion @"+person.name} onClick={()=>act("hide_person",person.id)}>×</button>
+      </SocialLink>
+      <SocialAction disabled={busy} aria-label={"Follow @"+person.name} action={()=>act("follow",person.id)} pendingLabel="Following…">Follow</SocialAction>
+      <SocialAction disabled={busy} aria-label={"Hide suggestion @"+person.name} action={()=>act("hide_person",person.id)} pendingLabel="…">×</SocialAction>
     </div>)}
   </section>;
 }
 
 export function Connections({people,view,page}:{people?:Contact[]|null;view:string;page:number}) {
   const incoming=view==="followers";
-  const href="?view="+view+"&page=";
+  const href = (pageNo: number): `?${string}` => `?view=${encodeURIComponent(view)}&page=${pageNo}`;
   return <>
     <h1>{incoming?"Followers":"Following"}</h1>
     <div className={styles.row}>
-      <a href="?view=followers" aria-current={incoming?"page":undefined}>Followers</a>
-      <a href="?view=connections" aria-current={!incoming?"page":undefined}>Following</a>
+      <SocialLink href="?view=followers" aria-current={incoming?"page":undefined}>Followers</SocialLink>
+      <SocialLink href="?view=connections" aria-current={!incoming?"page":undefined}>Following</SocialLink>
     </div>
-    {people?.slice(0,50).map(c=><a key={c.id} className={styles.line} href={"?view=member&id="+c.id}>
+    {people?.slice(0,50).map(c=><SocialLink key={c.id} className={styles.line} href={`?view=member&id=${c.id}`}>
       @{c.name || "Member"} →
-    </a>)}
+    </SocialLink>)}
     {!people?.length && <p>{page?"No more people.":incoming?"No followers yet.":"You aren’t following anyone yet."}</p>}
-    {page>0 && <a href={href+(page-1)}>← Previous people</a>}
-    {(people?.length??0)>50 && <a href={href+(page+1)}>More people →</a>}
-    <a className={styles.line} href="?view=discover">Discover people →</a>
+    {page>0 && <SocialLink href={href(page-1)}>← Previous people</SocialLink>}
+    {(people?.length??0)>50 && <SocialLink href={href(page+1)}>More people →</SocialLink>}
+    <SocialLink className={styles.line} href="?view=discover">Discover people →</SocialLink>
   </>;
 }

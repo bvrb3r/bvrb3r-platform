@@ -6,7 +6,8 @@ import { Suggestions } from "./social-connections";
 
 type People = NonNullable<Community["suggested"]>;
 
-export function HomeSuggestions({ busy, act, onDenied }: {
+export function HomeSuggestions({ viewerId, busy, act, onDenied }: {
+  viewerId?: string;
   busy: boolean;
   act: (op: string, target: string) => Promise<boolean>;
   onDenied: () => void;
@@ -20,6 +21,7 @@ export function HomeSuggestions({ busy, act, onDenied }: {
     const controller = new AbortController();
     const body = new FormData();
     body.set("op", "read");
+    if (viewerId) body.set("viewer", viewerId);
     body.set("view", "discover");
     void fetch("/api/community", {method:"POST", body, signal:controller.signal})
       .then(async response => {
@@ -35,7 +37,7 @@ export function HomeSuggestions({ busy, act, onDenied }: {
       })
       .catch(() => { /* Optional suggestions must never block Home. */ });
     return () => controller.abort();
-  }, []);
+  }, [viewerId]);
 
   return <Suggestions people={people} busy={busy} act={async (op, target) => {
     const done = await act(op, target);

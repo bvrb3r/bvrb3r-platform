@@ -622,7 +622,7 @@ describe("client profile screen", () => {
     const settingsValues = JSON.parse(String(settingsRequest?.body)).values as Record<string, unknown>;
     expect(settingsValues).not.toHaveProperty("quiet_hours_start");
     expect(settingsValues).not.toHaveProperty("quiet_hours_end");
-    expect(screen.queryByRole("dialog", { name: "Notifications & Alerts" })).not.toBeInTheDocument();
+    await waitFor(() => expect(screen.queryByRole("dialog", { name: "Notifications & Alerts" })).not.toBeInTheDocument());
     await waitFor(() => expect(document.body.style.overflow).toBe(""));
 
     fireEvent.click(screen.getByRole("link", { name: /Preferences App experience, display, default behavior, and saved area/ }));

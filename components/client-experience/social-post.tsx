@@ -5,6 +5,7 @@ import { useEffect, useRef, useState } from "react";
 import Image from "next/image";
 import { Bookmark, Heart, MessageCircle, Send } from "lucide-react";
 import { Portrait } from "./portrait";
+import { SocialAction } from "./social-action";
 import { SocialLink } from "./social-link";
 import type { Entry, Contact } from "@/lib/community/model";
 import { ProfessionalMark } from "./professional-mark";
@@ -20,7 +21,7 @@ type SocialPostProps = {
   edit: (id: string) => void;
   warn: (message: string) => void;
   act: (operation: string, target?: string, content?: string) => Promise<boolean>;
-  topicLink: (tag: string) => string;
+  topicLink: (tag: string) => `?${string}`;
   root: string;
 };
 
@@ -52,7 +53,7 @@ export function SocialPost({
   const [sharing, setSharing] = useState(false);
   const [sent, setSent] = useState("");
   const replying = p.replies.find(r=>r.id===parent);
-  const profile = p.mine ? "?view=profile" : "?view=member&id=" + p.author;
+  const profile: `?${string}` = p.mine ? "?view=profile" : `?view=member&id=${encodeURIComponent(p.author)}`;
   const author = p.mine ? name : p.name;
   if (p.archived) return (
     <article>
@@ -79,9 +80,9 @@ export function SocialPost({
           </SocialLink>
         )}
         {!p.mine && (
-          <button aria-pressed={p.following} aria-label={(p.following ? "Following " : "Follow ") + author} disabled={busy} onClick={() => act(p.following ? "unfollow" : "follow", p.author)}>
+          <SocialAction aria-pressed={p.following} aria-label={(p.following ? "Following " : "Follow ") + author} disabled={busy} action={() => act(p.following ? "unfollow" : "follow", p.author)} pendingLabel={p.following ? "Unfollowing…" : "Following…"}>
             {p.following ? "Following" : "Follow"}
-          </button>
+          </SocialAction>
         )}
         <details>
           <summary aria-label={"Post options for " + author}>•••</summary>
@@ -130,7 +131,7 @@ export function SocialPost({
         {p.edited && <small> · Edited</small>}
       </p>
       {p.quote && (
-        <SocialLink className={styles.quote} href={"?view=post&id=" + p.quote.id}>
+        <SocialLink className={styles.quote} href={`?view=post&id=${encodeURIComponent(p.quote.id)}`}>
           <strong>{p.quote.name}</strong>
           <p>{p.quote.body}</p>
         </SocialLink>

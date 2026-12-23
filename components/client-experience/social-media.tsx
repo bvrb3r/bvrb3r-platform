@@ -1,4 +1,5 @@
 "use client";
+import { SocialLink } from "./social-link";
 import {useEffect,useRef,useState} from "react";
 import type {Entry} from "@/lib/community/model";
 import {Heart,Bookmark,MessageCircle,X,Volume2,VolumeX,ChevronRight,ChevronLeft} from "lucide-react";
@@ -44,11 +45,11 @@ function Clip({post,act}:{post:Entry;act:Action}){
     <div className={styles.tools}>
       <button disabled={!ready||failed} aria-label={muted?"Enable sound":"Mute"} onClick={()=>mute(!muted)}>{muted?<VolumeX/>:<Volume2/>}</button>
       <button aria-label="Like clip" aria-pressed={post.liked} onClick={()=>act(post.liked?"unlike":"like",post.id)}><Heart fill={post.liked?"red":"none"}/>{post.likes}</button>
-      <a aria-label="Clip comments" href={"?view=post&id="+post.id}><MessageCircle/>{post.replies.length}</a>
+      <SocialLink aria-label="Clip comments" href={`?view=post&id=${post.id}`}><MessageCircle/>{post.replies.length}</SocialLink>
       <button aria-label="Save clip" aria-pressed={post.saved} onClick={()=>act(post.saved?"unsave":"save",post.id)}><Bookmark fill={post.saved?"white":"none"}/></button>
       <button aria-label="Hide clip" onClick={()=>act("dismiss",post.id)}><X/></button>
     </div>
-    <div className={styles.caption}><a href={post.mine?"?view=profile":"?view=member&id="+post.author}>{post.name}</a><p>{post.body}</p></div>
+    <div className={styles.caption}><SocialLink href={post.mine?"?view=profile":`?view=member&id=${encodeURIComponent(post.author)}`}>{post.name}</SocialLink><p>{post.body}</p></div>
   </section>
 }
 
@@ -56,7 +57,7 @@ export function Clips({posts,act}:{posts:Entry[];act:Action}){
   const videos=posts.filter(p=>p.video&&p.media&&!p.story);
   return videos.length?<div className={styles.reel} aria-label="Clips" tabIndex={0}>
     {videos.map(p=><Clip key={p.id} post={p} act={act}/>)}
-  </div>:<section><h2>No clips yet</h2><a href="?view=create">Share a video →</a></section>;
+  </div>:<section><h2>No clips yet</h2><SocialLink href="?view=create">Share a video →</SocialLink></section>;
 }
 
 export function StoryViewer({items,id,show}:{items:Entry[];id:string;show:(id:string)=>void}){
@@ -82,7 +83,7 @@ export function StoryViewer({items,id,show}:{items:Entry[];id:string;show:(id:st
     <div className={styles.row}>
       <button aria-label="Previous story" disabled={index===0} onClick={()=>show(items[index-1].id)}><ChevronLeft/></button>
       {!post.video&&<button onClick={()=>pause(!paused)}>{paused?"Resume":"Pause"}</button>}
-      <a href={"?view=post&id="+post.id}>Replies</a>
+      <SocialLink href={`?view=post&id=${post.id}`}>Replies</SocialLink>
       <button aria-label="Next story" onClick={()=>show(items[index+1]?.id??"")}><ChevronRight/></button>
     </div>
   </dialog>

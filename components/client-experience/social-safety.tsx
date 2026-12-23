@@ -1,4 +1,5 @@
 "use client";
+import { SocialLink } from "./social-link";
 import {useState} from "react";
 import type {Community} from "@/lib/community/model";
 
@@ -50,6 +51,6 @@ export function SafetyCenter({data,act}:{data:Community;act:Action}){
       }catch{warn("Download failed. Check your session and try again.");}
     }}>Download my social text</button>
     {error&&<p role="alert">{error}</p>}
-    <a href="/dashboard/account/privacy">Full export, deactivation or deletion →</a>
+    <SocialLink href="/dashboard/account/privacy">Full export, deactivation or deletion →</SocialLink>
   </section>;
 }

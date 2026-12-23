@@ -71,6 +71,17 @@ describe("Social foundation: immediate feedback and reconciliation",()=>{
     expect(input).toHaveValue("Keep this text");
     expect(screen.getByRole("button",{name:"Post"})).toBeEnabled();
   });
+  it("does not replay or dispatch more queued mutations when the response is lost",async()=>{
+    const send=vi.fn().mockRejectedValue(new TypeError("Connection lost"));
+    vi.stubGlobal("fetch",send);
+    mount();
+    fireEvent.click(like());
+    await screen.findByRole("button", {name:"Refresh to verify"});
+    expect(like()).toHaveAttribute("aria-pressed","false");
+    fireEvent.click(screen.getByRole("button",{name:/Save post by Zara/}));
+    expect(send).toHaveBeenCalledTimes(1);
+    expect(screen.getByText(/Could not confirm the previous change/)).toBeVisible();
+  });
   it("opens the quote composer without a network request",()=>{
     const send=vi.fn();vi.stubGlobal("fetch",send);mount();
     fireEvent.click(screen.getByText("Quote"));

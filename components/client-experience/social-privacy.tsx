@@ -1,4 +1,5 @@
 "use client";
+import { SocialLink } from "./social-link";
 import {useState} from "react";
 import type {Community} from "@/lib/community/model";
 
@@ -34,6 +35,6 @@ export function SocialPrivacy({data,busy,act}:Props){
         <button disabled={busy} onClick={()=>act("deny_follow",c.id)}>Decline</button></>:
         <button disabled={busy} onClick={()=>act("withdraw_follow",c.id)}>Withdraw</button>}
     </article>)}
-    <a href="?view=followers">Manage followers →</a>
+    <SocialLink href="?view=followers">Manage followers →</SocialLink>
   </section>;
 }

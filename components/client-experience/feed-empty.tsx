@@ -1,3 +1,4 @@
+import { SocialLink } from "./social-link";
 const emptyFeeds: Record<string, [string, string, string]> = {
   home: ["Find your community", "Choose your interests", "groups"],
   following: ["No posts from people you follow yet", "Find people", "discover"],
@@ -17,15 +18,15 @@ export function FeedEmpty({ view, term }: { view: string; term: string }) {
   return (
     <section aria-label="Feed suggestions">
       <h2>{title}</h2>
-      <a href={"?view=" + destination}>{action} →</a>
+      <SocialLink href={`?view=${destination}`}>{action} →</SocialLink>
       {view === "home" && (
         <>
-          <a href="?view=discover">Discover people and topics →</a>
-          <a href="?view=create">Create a post →</a>
+          <SocialLink href="?view=discover">Discover people and topics →</SocialLink>
+          <SocialLink href="?view=create">Create a post →</SocialLink>
         </>
       )}
-      {view === "following" && <a href="?view=groups">Explore communities →</a>}
-      {view === "discover" && term && <a href="?view=discover">Clear search →</a>}
+      {view === "following" && <SocialLink href="?view=groups">Explore communities →</SocialLink>}
+      {view === "discover" && term && <SocialLink href="?view=discover">Clear search →</SocialLink>}
     </section>
   );
 }

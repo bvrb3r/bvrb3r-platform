@@ -16,6 +16,10 @@ export async function POST(req:Request){
   try{
     if(await ageStatus(user.id)!=="eligible") return new Response(null,{status:403});
     const form=await req.formData();
+    // A queued request must not silently execute for a different signed-in account.
+    // Older clients omit this hint; the authenticated server session still authorizes every operation.
+    const viewer=form.get("viewer");
+    if(viewer!==null && viewer!==user.id) return new Response(null,{status:403});
     const {op,target,content}=schema.parse({op:form.get("op"),target:form.get("target"),content:form.get("content")??""});
     if(op==="apply"&&!/^(barber|shop):.{3,500}$/.test(content)) return new Response(null,{status:400});
     const files=form.getAll("media").filter((f):f is File=>f instanceof File && f.size>0);

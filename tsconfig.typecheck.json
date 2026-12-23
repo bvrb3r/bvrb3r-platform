@@ -1,5 +1,6 @@
 {
   "extends": "./tsconfig.json",
+  "files": [".next/types/link.d.ts"],
   "include": ["next-env.d.ts", "**/*.ts", "**/*.tsx"],
   "exclude": [".tools", "node_modules", ".next", "android", "ios", "dist"]
 }
