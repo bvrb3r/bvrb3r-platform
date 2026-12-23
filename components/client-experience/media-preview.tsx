@@ -1,6 +1,8 @@
 "use client";
 import type { UploadDraft } from "./upload-draft";
 import Image from "next/image";
+import { ImagePlus } from "lucide-react";
+import styles from "./community.module.css";
 import {useEffect,useRef,useState} from "react";
 
 export async function prepareAttachments(form:FormData,story:boolean){
@@ -60,8 +62,8 @@ export function MediaPreview({story=false,draft,onEdit}:{story?:boolean;draft?:U
     preview([]);warn(reason);
   }
   return <>
-    <label>{story?"One photo":"Up to four photos"} or one MP4 · 4 MB after processing
-      <input disabled={!ready} multiple={!story} ref={input} name="media" type="file" accept="image/jpeg,image/png,image/webp,video/mp4"
+    <label className={styles.mediaPicker}><ImagePlus size={24} aria-hidden="true" /><span><strong>Add photos or video</strong><small>{story?"One photo":"Up to four photos"} or one MP4 · 4 MB after processing</small></span>
+      <input aria-label="Add photos or video" disabled={!ready} multiple={!story} ref={input} name="media" type="file" accept="image/jpeg,image/png,image/webp,video/mp4"
         onChange={e=>{
           crop(false);tone(false);
           const files=Array.from(e.target.files??[]);

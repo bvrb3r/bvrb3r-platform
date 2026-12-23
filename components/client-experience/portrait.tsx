@@ -1,13 +1,15 @@
 "use client";
 import Image from "next/image";
 import {useState} from "react";
+import styles from "./community.module.css";
 
-export function Portrait({src,size=38}:{src?:string;size?:number}) {
+export function Portrait({src,size=38,name="Member"}:{src?:string;size?:number;name?:string}) {
   const [broken,setBroken] = useState("");
-  if (!src || broken===src) return null;
-  return <Image alt="" src={src} width={size} height={size} unoptimized={!src.startsWith("/qa-portraits/")}
+  const initials=name.trim().split(/\s+/).slice(0,2).map(part=>part[0]?.toUpperCase()).join("")||"?";
+  if (!src || broken===src) return <span role="img" aria-label={name+" profile placeholder"} className={styles.portraitFallback} style={{width:size,height:size,fontSize:Math.round(size*.34)}}>{initials}</span>;
+  return <Image alt={name+" profile photo"} src={src} width={size} height={size} unoptimized={!src.startsWith("/qa-portraits/")}
     onError={()=>setBroken(src)}
-    style={{display:"inline-block",verticalAlign:"middle",width:size,height:size,margin:"0 8px 0 0",borderRadius:"50%",objectFit:"cover"}} />;
+    className={styles.portrait} style={{width:size,height:size}} />;
 }
 
 export function PhotoEditor({hasPhoto}:{hasPhoto:boolean}) {

@@ -18,7 +18,8 @@ import { SavedLibrary, SearchTools } from "./social-library";
 import { HomeSuggestions } from "./home-suggestions";
 import { Connections, Suggestions } from "./social-connections";
 import { SocialPost } from "./social-post";
-import Link from "next/link";
+import { SocialLink } from "./social-link";
+import Form from "next/form";
 import { useEffect, useRef, useState } from "react";
 import { Clapperboard, Heart, Home, MessageCircle, Plus, Search, UserRound } from "lucide-react";
 import type { Community, Entry } from "@/lib/community/model";
@@ -88,10 +89,15 @@ export function ClientCommunity({
   const revision = useRef(0);
   const sending = useRef(false);
   const reactions = useRef(createReactionQueue());
+  // Pending intent is rendered separately from canonical server truth. Each
+  // response can reconcile its own operation without erasing a later tap.
+  const intentId = useRef(0);
+  const [intents, setIntents] = useState<Record<string, { id: number; value: boolean }>>({});
   const [denied, deny] = useState(false);
   function clearPrivateView() {
     ++revision.current;
     reactions.current.close();
+    setIntents({});
     deny(true);
     set(null);
     append([]);
@@ -108,7 +114,16 @@ export function ClientCommunity({
   const tail = extra.at(-1) ?? data?.posts ?? [];
   const items = Array.from(
     new Map([...(data?.posts ?? []), ...extra.flat()].map((p) => [p.id, p])).values(),
-  );
+  ).map(p => {
+    const like = intents["like:" + p.id]?.value;
+    const save = intents["save:" + p.id]?.value;
+    return {
+      ...p,
+      liked: like ?? p.liked,
+      likes: Math.max(0, p.likes + (like === undefined || like === p.liked ? 0 : like ? 1 : -1)),
+      saved: save ?? p.saved,
+    };
+  });
   const feedView = ["trending", "home", "nearby", "following"].includes(view);
   const activeTab = feedView || ["topic","clips"].includes(view) ? "home"
     : ["settings","access","edit","studio","archive","saved","followers","connections"].includes(view) ? "profile"
@@ -191,7 +206,7 @@ export function ClientCommunity({
     let running = false;
     let queued = false;
     const refresh = async () => {
-      if (document.hidden || controller.signal.aborted) return;
+      if (document.hidden || controller.signal.aborted || sending.current || reactions.current.hasPending()) return;
       if (running) {
         queued = true;
         return;
@@ -247,22 +262,29 @@ export function ClientCommunity({
   async function act(op: string, target?: string, content = "", form = new FormData()) {
     if (denied || !data) return false;
     if (target && ["like", "unlike", "save", "unsave"].includes(op)) {
-      if (!sending.current || reactions.current.hasPending()) {
-        if (!reactions.current.hasPending()) warn("");
-        return reactions.current.enqueue(op, target, () => sendAction(op, target, content, form));
-      }
+      const key = (op.endsWith("like") ? "like:" : "save:") + target;
+      const id = ++intentId.current;
+      setIntents(previous => ({ ...previous, [key]: { id, value: op === "like" || op === "save" } }));
+      ++revision.current;
+      warn("");
+      const ok = await reactions.current.enqueueLatest(key, () => sendAction(op, target, content, form));
+      setIntents(previous => {
+        if (previous[key]?.id !== id) return previous;
+        const next = { ...previous };
+        delete next[key];
+        return next;
+      });
+      return ok;
     }
-    if (sending.current || reactions.current.hasPending()) {
-      warn("Please wait for the current action to finish and try again.");
-      return false;
-    }
-    return sendAction(op, target, content, form);
+    // Queue independent actions behind writes already in flight. Distinct
+    // comments are not automatically replayed on network failure.
+    return reactions.current.enqueue(op, target ?? "", () => sendAction(op, target, content, form));
   }
   async function sendAction(op: string, target: string | undefined, content: string, form: FormData) {
     sending.current = true;
     ++revision.current;
     lock(true);
-    if (!reactions.current.hasPending()) warn("");
+    warn("");
     const index =
       target && !data?.posts.some((p) => p.id === target)
         ? extra.findIndex((batch) =>
@@ -284,6 +306,7 @@ export function ClientCommunity({
       }
       if (!r.ok) throw Error();
       const result: Community = await r.json();
+      if (!Array.isArray(result.posts)) throw Error();
       if (["block", "mute", "unfollow", "follow", "reset_feed", "report"].includes(op)) {
         append([]);
         if (index >= 0) {
@@ -332,14 +355,14 @@ export function ClientCommunity({
   const shortcuts = (
     <>
       {badges?.barber && (
-        <a href="/dashboard/barber" aria-label="Professional Dashboard">
+        <SocialLink href="/dashboard/barber" aria-label="Professional Dashboard">
           <ProfessionalMark kind="barber" />
-        </a>
+        </SocialLink>
       )}
       {badges?.shop && (
-        <a href="/dashboard/owner" aria-label="Business Dashboard">
+        <SocialLink href="/dashboard/owner" aria-label="Business Dashboard">
           <ProfessionalMark kind="shop" />
-        </a>
+        </SocialLink>
       )}
     </>
   );
@@ -349,18 +372,18 @@ export function ClientCommunity({
         Skip to content
       </a>
       <header>
-        <Link prefetch={false} className={styles.logo} href={root}>
+        <SocialLink className={styles.logo} href={root}>
           BVRB3R
-        </Link>
+        </SocialLink>
         {shortcuts}
-        <Link prefetch={false} aria-label="Notifications" href="/dashboard/client?view=notifications">
+        <SocialLink aria-label="Notifications" href="/dashboard/client?view=notifications">
           <Heart />
           {alerts > 0 && <small>{alerts}</small>}
-        </Link>
-        <Link prefetch={false} aria-label="Messages" href="/dashboard/client?view=inbox">
+        </SocialLink>
+        <SocialLink aria-label="Messages" href="/dashboard/client?view=inbox">
           <MessageCircle />
           {!!data?.unread && <small>{data.unread}</small>}
-        </Link>
+        </SocialLink>
       </header>
       <main id="social-content" tabIndex={-1} aria-busy={busy || loading}>
         {!data ? (
@@ -388,8 +411,8 @@ export function ClientCommunity({
                 </div>
                 <p>Your feed is ready. What’s one style you’d try next?</p>
                 <div className={`${styles.row} ${styles.welcomeActions}`}>
-                  <Link prefetch={false} href="/dashboard/client?view=create">Share your first post</Link>
-                  <Link prefetch={false} href="/dashboard/client?view=discover">Find creators</Link>
+                  <SocialLink href="/dashboard/client?view=create">Share your first post</SocialLink>
+                  <SocialLink href="/dashboard/client?view=discover">Find creators</SocialLink>
                 </div>
                 <HomeSuggestions busy={busy} act={act} onDenied={clearPrivateView} />
               </section>
@@ -397,9 +420,9 @@ export function ClientCommunity({
             {feedView && (
               <>
                 <div className={styles.stories}>
-                  <Link prefetch={false} href="/dashboard/client?view=story">
+                  <SocialLink href="/dashboard/client?view=story">
                     <b>{initials} +</b>Your story
-                  </Link>
+                  </SocialLink>
                   {items
                     .filter((p) => p.story)
                     .map((p) => (
@@ -417,12 +440,12 @@ export function ClientCommunity({
                     ["Nearby", "nearby"],
                     ["Trending", "trending"],
                   ].map(([label, key]) => (
-                    <Link prefetch={false} key={key} aria-current={view === key ? "page" : undefined} href={{pathname:root,query:{view:key}}}>
+                    <SocialLink key={key} aria-current={view === key ? "page" : undefined} href={{pathname:root,query:{view:key}}}>
                       {label}
-                    </Link>
+                    </SocialLink>
                   ))}
-                  <Link prefetch={false} href="/dashboard/client?view=clips"><Clapperboard size={16} /> Clips</Link>
-                  <Link prefetch={false} href="/dashboard/client?view=topic&q=barberculture">Culture</Link>
+                  <SocialLink href="/dashboard/client?view=clips"><Clapperboard size={16} /> Clips</SocialLink>
+                  <SocialLink href="/dashboard/client?view=topic&q=barberculture">Culture</SocialLink>
                 </div>
               </>
             )}
@@ -433,7 +456,7 @@ export function ClientCommunity({
                 <p>Follow public topics to shape your feed. Tap a topic to join the conversation.</p>
                 {suggestions.map((tag) => (
                   <div key={tag} className={styles.row}>
-                    <a href={topicLink(tag)}>#{tag}</a>
+                    <SocialLink href={topicLink(tag)}>#{tag}</SocialLink>
                     <button
                       className={styles.topic}
                       aria-pressed={topics.includes(tag)}
@@ -452,9 +475,9 @@ export function ClientCommunity({
                     <h1>Culture</h1>
                     <p>Share a cut, a story or a question. Add #barberculture so people can find your post here.</p>
                     <div className={styles.row}>
-                      <Link prefetch={false} href="/dashboard/client?view=studio">Creator Studio</Link>
-                      <Link prefetch={false} href="/dashboard/client?view=create">Create or open a draft</Link>
-                      <Link href="/dashboard/client/culture">Explore featured posts</Link>
+                      <SocialLink href="/dashboard/client?view=studio">Creator Studio</SocialLink>
+                      <SocialLink href="/dashboard/client?view=create">Create or open a draft</SocialLink>
+                      <SocialLink href="/dashboard/client/culture">Explore featured posts</SocialLink>
                     </div>
                   </>
                 ) : <h1>#{term}</h1>}
@@ -468,7 +491,7 @@ export function ClientCommunity({
                   >
                     {topics.includes(term) ? "Joined" : "Join"}
                   </button>
-                  <a href={"?view=create&q=" + encodeURIComponent(term)} className={styles.cta}>Create a post</a>
+                  <SocialLink href={"?view=create&q=" + encodeURIComponent(term)} className={styles.cta}>Create a post</SocialLink>
                 </div>
               </>
             )}
@@ -487,9 +510,9 @@ export function ClientCommunity({
                     </div>
                   ))}
                 </div>
-                <Link prefetch={false} className={styles.line} href="/dashboard/client?view=create">
+                <SocialLink className={styles.line} href="/dashboard/client?view=create">
                   Create or resume draft →
-                </Link>
+                </SocialLink>
               </>
             )}
             {view === "member" &&
@@ -497,7 +520,7 @@ export function ClientCommunity({
                 <p>Profile unavailable.</p>
               ) : (
                 <>
-                  <Portrait src={person.avatar} size={88} />
+                  <Portrait src={person.avatar} name={person.name} size={88} />
                   <h1>{data?.username ? `@${data.username}` : person.name}</h1>
                   <div className={styles.row}>
                     {person.badges.barber && <ProfessionalMark kind="barber" />}
@@ -510,7 +533,7 @@ export function ClientCommunity({
                     )}
                     {person.invite==="allowed" && <button disabled={busy} onClick={()=>act("ask_chat",person.id)}>Request to message</button>}
                     {person.invite==="pending" && <button disabled={busy} onClick={()=>act("withdraw_chat",person.id)}>Withdraw message request</button>}
-                    {person.chat && <a href={"?view=chat&id=" + person.id}>Message →</a>}
+                    {person.chat && <SocialLink href={"?view=chat&id=" + person.id}>Message →</SocialLink>}
                   </div>
                   <p>{person.bio}</p>
                   {person.barberId && (
@@ -537,14 +560,14 @@ export function ClientCommunity({
             {view === "inbox" && (
               <>
                 <h1>Messages</h1>
-                <Link className={styles.line} href="/dashboard/client/messages">
+                <SocialLink className={styles.line} href="/dashboard/client/messages">
                   Bookings, shops and support →
-                </Link>
+                </SocialLink>
                 {!!data?.invites?.length && <section aria-label="Message requests">
                   <h2>Message requests</h2>
                   <p>Accepting follows this person back and lets you message each other.</p>
                   {data.invites.map(c=><article key={c.id}>
-                    <a href={"?view=member&id="+c.id}>@{c.name}</a>
+                    <SocialLink href={"?view=member&id="+c.id}>@{c.name}</SocialLink>
                     <div className={styles.row}>
                       <button disabled={busy} onClick={()=>act("accept_chat",c.id)}>Follow back and accept</button>
                       <Report kind="invite" id={c.id} act={act}/>
@@ -560,16 +583,16 @@ export function ClientCommunity({
                     : "You can message people who follow you back."}
                 </p>
                 {data?.contacts?.map((c) => (
-                  <a key={c.id} className={styles.line} href={"?view=chat&id=" + c.id}>
+                  <SocialLink key={c.id} className={styles.line} href={"?view=chat&id=" + c.id}>
                     {c.name} {c.unread ? c.unread + " new" : "→"}
-                  </a>
+                  </SocialLink>
                 ))}
-                <Link prefetch={false} className={styles.line} href="/dashboard/client?view=followers">
+                <SocialLink className={styles.line} href="/dashboard/client?view=followers">
                   View followers →
-                </Link>
-                <Link prefetch={false} className={styles.line} href="/dashboard/client?view=settings">
+                </SocialLink>
+                <SocialLink className={styles.line} href="/dashboard/client?view=settings">
                   Message preferences →
-                </Link>
+                </SocialLink>
               </>
             )}
             {(view === "followers" || view === "connections") && (
@@ -581,7 +604,7 @@ export function ClientCommunity({
             )}
             {view === "chat" && (
               <>
-                <Link prefetch={false} href="/dashboard/client?view=inbox">← Messages</Link>
+                <SocialLink href="/dashboard/client?view=inbox">← Messages</SocialLink>
                 {person?.chat ? (
                   <>
                     <h1>{person.name}</h1>
@@ -594,7 +617,7 @@ export function ClientCommunity({
                             {m.mine && m.seen ? " · Seen" : ""}
                           </small>
                           {!m.mine&&<Report kind="message" id={m.id} act={act}/>}
-                          {m.shared ? (m.link ? <a className={styles.line} href={"?view=post&id="+m.link}>View shared post →</a> : <p>Shared post unavailable</p>) : <p>{m.body}</p>}
+                          {m.shared ? (m.link ? <SocialLink className={styles.line} href={"?view=post&id="+m.link}>View shared post →</SocialLink> : <p>Shared post unavailable</p>) : <p>{m.body}</p>}
                         </article>
                       ))}
                     </div>
@@ -651,7 +674,7 @@ export function ClientCommunity({
             {view === "discover" && (
               <>
                 <h1>Discover</h1>
-                <form method="get">
+                <Form action={root} className={styles.searchForm}>
                   <input type="hidden" name="view" value="discover" />
                   <input
                     name="q"
@@ -662,13 +685,13 @@ export function ClientCommunity({
                     value={query}
                     onChange={(e) => search(e.target.value)}
                   />
-                  <button>Search</button>
-                </form>
+                  <button className={styles.searchButton} aria-label="Search"><Search size={20} aria-hidden="true" /><span>Search</span></button>
+                </Form>
                 <div className={styles.row}>
-                  <Link prefetch={false} href="/dashboard/client?view=clips">Clips</Link>
-                  <Link prefetch={false} href="/dashboard/client?view=groups">Communities</Link>
+                  <SocialLink href="/dashboard/client?view=clips">Clips</SocialLink>
+                  <SocialLink href="/dashboard/client?view=groups">Communities</SocialLink>
                   <a href="/booking/new">Book a cut</a>
-                  <a href="/dashboard/client/store">Shop products</a>
+                  <SocialLink href="/dashboard/client/store">Shop products</SocialLink>
                 </div>
                 <a
                   className={styles.line}
@@ -680,15 +703,15 @@ export function ClientCommunity({
                 {filter==="People" && !data?.people?.length && <p>No matching people yet.</p>}
                 {!term && <Suggestions people={data?.suggested} busy={busy} act={act} />}
                 {filter!=="Posts" && data?.people?.map((c) => (
-                  <a className={styles.line} key={c.id} href={"?view=member&id=" + c.id}>
+                  <SocialLink className={styles.line} key={c.id} href={"?view=member&id=" + c.id}>
                     @{c.name} →
-                  </a>
+                  </SocialLink>
                 ))}
                 <div className={styles.row}>
                   {suggestions.slice(0, 6).map((tag) => (
-                    <a className={styles.topic} key={tag} href={topicLink(tag)}>
+                    <SocialLink className={styles.topic} key={tag} href={topicLink(tag)}>
                       #{tag}
-                    </a>
+                    </SocialLink>
                   ))}
                 </div>
               </>
@@ -707,7 +730,7 @@ export function ClientCommunity({
                   }}>Discard saved draft</button>
                 </section>}
                 <form onChange={()=>{publishToken.current="";retryUpload(false);}}
-                  className={styles.stack}
+                  className={styles.composer}
                   onSubmit={async (e) => {
                     e.preventDefault();
                     const f = new FormData(e.currentTarget);
@@ -731,23 +754,29 @@ export function ClientCommunity({
                     } finally { publishing.current=false; prepare(false); }
                   }}
                 >
-                  {view === "story" ? (
-                    <strong>Story · 24 hours</strong>
-                  ) : (
-                    <select value={compose} aria-label="Publish as" onChange={(e) => format(e.target.value)}>
-                      <option value="post">Post</option>
-                      <option value="story">Story · 24 hours</option>
-                    </select>
-                  )}
+                  <div className={styles.composeHeader}>
+                    <Portrait src={person?.avatar} name={name} size={42} />
+                    <div><strong>{name}</strong><small>{data?.locked ? "Approved followers" : "Your account’s audience"}</small></div>
+                    {view === "story" ? <strong>Story · 24 hours</strong> : (
+                      <select value={compose} aria-label="Publish as" onChange={(e) => format(e.target.value)}>
+                        <option value="post">Post</option>
+                        <option value="story">Story · 24 hours</option>
+                      </select>
+                    )}
+                  </div>
                   <textarea
                     name="body"
                     required
                     value={caption}
                     onChange={(e) => write(e.target.value)}
                     maxLength={2200}
-                    placeholder="What’s happening?"
+                    placeholder="Share something with the culture…"
                     aria-label="Caption"
                   />
+                  <MediaPreview key={restored?.token??"fresh"} draft={restored} onEdit={()=>{publishToken.current="";}} story={view==="story"||compose==="story"} />
+                  <button className={styles.cta} disabled={busy || preparing || !data}>
+                    {busy||preparing ? "Publishing…" : failedUpload?"Retry publish":"Publish"}
+                  </button>
                   {view === "create" && compose === "post" && (
                     <button
                       type="button"
@@ -760,7 +789,7 @@ export function ClientCommunity({
                       Save text draft
                     </button>
                   )}
-                  <MediaPreview key={restored?.token??"fresh"} draft={restored} onEdit={()=>{publishToken.current="";}} story={view==="story"||compose==="story"} />
+
                   {view==="create"&&owner&&<>
                     <button type="button" disabled={busy||preparing} onClick={async e=>{
                       const form=e.currentTarget.form;
@@ -779,61 +808,59 @@ export function ClientCommunity({
                     <small>Local drafts remain on this browser after sign-out. Expired drafts are removed the next time you open Create.</small>
                   </>}
                   {failedUpload&&<p role="status">Check your connection and retry without changing your post. A repeat request won’t publish it twice.</p>}
-                  <p>{data?.locked?"Visible to approved followers.":"Subject to your account privacy settings."}</p>
-                  <button className={styles.cta} disabled={busy || preparing || !data}>
-                    {busy||preparing ? "Publishing…" : failedUpload?"Retry publish":"Publish"}
-                  </button>
+
                 </form>
               </>
             )}
             {view === "profile" && (
               <>
-                <Portrait src={person?.avatar} size={88} />
-                <h1>{name}</h1>
-                <PhotoEditor hasPhoto={!!person?.avatar} />
+                <div className={styles.profileIdentity}>
+                  <Portrait src={person?.avatar} name={name} size={88} />
+                  <div><h1>{name}</h1><PhotoEditor hasPhoto={!!person?.avatar} /></div>
+                </div>
                 <small>User Account</small>
                 {data?.username !== undefined && <ChooseUsername key={data.username} current={data.username} />}
                 <p>{person?.bio}</p>
                 <div className={styles.row}>
-                  <Link prefetch={false} href="/dashboard/client?view=edit">Edit bio</Link>
-                  <Link prefetch={false} href="/dashboard/client?view=followers">Followers</Link>
-                  <Link prefetch={false} href="/dashboard/client?view=connections">Following</Link>
+                  <SocialLink href="/dashboard/client?view=edit">Edit bio</SocialLink>
+                  <SocialLink href="/dashboard/client?view=followers">Followers</SocialLink>
+                  <SocialLink href="/dashboard/client?view=connections">Following</SocialLink>
                 </div>
                 <div className={styles.row}>
                   {shortcuts}
-                  <Link prefetch={false} href="/dashboard/client?view=settings">Settings →</Link>
+                  <SocialLink href="/dashboard/client?view=settings">Settings →</SocialLink>
                 </div>
-                <Link prefetch={false} className={styles.line} href="/dashboard/client?view=studio">
+                <SocialLink className={styles.line} href="/dashboard/client?view=studio">
                   Creator Studio →
-                </Link>
-                <Link prefetch={false} className={styles.line} href="/dashboard/client?view=groups">
+                </SocialLink>
+                <SocialLink className={styles.line} href="/dashboard/client?view=groups">
                   Communities →
-                </Link>
-                <Link prefetch={false} className={styles.line} href="/dashboard/client?view=activity">
+                </SocialLink>
+                <SocialLink className={styles.line} href="/dashboard/client?view=activity">
                   Activity →
-                </Link>
-                <Link prefetch={false} className={styles.line} href="/dashboard/client?view=saved">
+                </SocialLink>
+                <SocialLink className={styles.line} href="/dashboard/client?view=saved">
                   Saved posts →
-                </Link>
-                <Link className={styles.line} href="/dashboard/client/profile">
+                </SocialLink>
+                <SocialLink className={styles.line} href="/dashboard/client/profile">
                   Account details →
-                </Link>
-                <Link prefetch={false} className={styles.line} href="/dashboard/client?view=archive">Archived posts →</Link>
+                </SocialLink>
+                <SocialLink className={styles.line} href="/dashboard/client?view=archive">Archived posts →</SocialLink>
                 <h2>My posts</h2>
               </>
             )}
             {view === "settings" && (
               <>
                 <h1>Settings</h1>
-                <Link prefetch={false} className={styles.line} href="/dashboard/client?view=profile">Back to profile</Link>
+                <SocialLink className={styles.line} href="/dashboard/client?view=profile">Back to profile</SocialLink>
                 {data&&<SafetyCenter act={act} data={data}/>} 
                 {data&&<SocialPrivacy act={act} data={data} busy={busy}/>} 
-                <Link prefetch={false} className={styles.line} href="/dashboard/client?view=access">
+                <SocialLink className={styles.line} href="/dashboard/client?view=access">
                   Professional Access →
-                </Link>
-                <Link className={styles.line} href="/dashboard/account/privacy">
+                </SocialLink>
+                <SocialLink className={styles.line} href="/dashboard/account/privacy">
                   Privacy, data and account deletion →
-                </Link>
+                </SocialLink>
                 <button
                   className={styles.line}
                   onClick={() =>
@@ -937,26 +964,26 @@ export function ClientCommunity({
                 {alerts > 0 && <button onClick={() => act("clear_alerts")}>Mark all as read</button>}
                 {!data?.events.length && <p>No new likes, replies or mentions.</p>}
                 {data?.events.map((e, i) => (
-                  <a className={styles.line} key={i} href={"?view=post&id=" + e.id}>
+                  <SocialLink className={styles.line} key={i} href={"?view=post&id=" + e.id}>
                     {e.name} {e.kind === "mention" ? "mentioned you in" : e.kind === "like" ? "liked" : "replied to"} “{e.preview}”
-                  </a>
+                  </SocialLink>
                 ))}
                 {view === "activity" && (
                   <>
-                    <Link prefetch={false} className={styles.line} href="/dashboard/client?view=followers">Followers →</Link>
-                    <Link prefetch={false} className={styles.line} href="/dashboard/client?view=settings">Follow requests · {data?.followQueue?.filter(c=>c.incoming).length??0}</Link>
-                    <Link prefetch={false} className={styles.line} href="/dashboard/client?view=saved">Saved posts →</Link>
+                    <SocialLink className={styles.line} href="/dashboard/client?view=followers">Followers →</SocialLink>
+                    <SocialLink className={styles.line} href="/dashboard/client?view=settings">Follow requests · {data?.followQueue?.filter(c=>c.incoming).length??0}</SocialLink>
+                    <SocialLink className={styles.line} href="/dashboard/client?view=saved">Saved posts →</SocialLink>
                     <details>
                       <summary>Bookings and account activity</summary>
-                      <a className={styles.line} href="/dashboard/client/store">
+                      <SocialLink className={styles.line} href="/dashboard/client/store">
                         Orders →
-                      </a>
-                      <Link className={styles.line} href="/dashboard/client/activity">
+                      </SocialLink>
+                      <SocialLink className={styles.line} href="/dashboard/client/activity">
                         My appointments →
-                      </Link>
-                      <Link prefetch={false} className={styles.line} href="/dashboard/client?view=access">
+                      </SocialLink>
+                      <SocialLink className={styles.line} href="/dashboard/client?view=access">
                         Application status →
-                      </Link>
+                      </SocialLink>
                     </details>
                   </>
                 )}
@@ -1003,7 +1030,7 @@ export function ClientCommunity({
               (feedView ||
                 ["topic", "discover", "clips", "member", "profile", "chat", "saved", "archive"].includes(view)) && (
                 <div className={styles.row}>
-                  {page > 0 && <a href={pageUrl(page - 1)}>← Newer</a>}
+                  {page > 0 && <SocialLink href={pageUrl(page - 1)}>← Newer</SocialLink>}
                   {failed && <span role="alert">Could not load more posts.</span>}
                   {more && (
                     <button ref={sentinel} disabled={busy || loading} onClick={() => pending(true)}>
@@ -1012,7 +1039,7 @@ export function ClientCommunity({
                   )}
                   {!feedView &&
                     (view === "chat" ? data.messages?.length === 50 : items.length === 30) && (
-                      <a href={pageUrl(page + 1)}>Older →</a>
+                      <SocialLink href={pageUrl(page + 1)}>Older →</SocialLink>
                     )}
                 </div>
               )}
@@ -1021,15 +1048,14 @@ export function ClientCommunity({
       </main>
       <nav aria-label="Social navigation">
         {tabs.map(([label, key, Icon]) => (
-          <Link
-            prefetch={false}
+          <SocialLink
             key={key}
             href={key === "home" ? root : {pathname:root,query:{view:key}}}
             aria-current={activeTab === key ? "page" : undefined}
           >
             <Icon size={23} />
             {label}
-          </Link>
+          </SocialLink>
         ))}
       </nav>
     </div>

@@ -17,8 +17,8 @@ describe("Social first", () => {
   it("keeps Activity under Profile and calls the base identity User Account", () => {
     page("profile");
     expect(screen.getByText("User Account")).toBeVisible();
-    expect(screen.getByText("Activity →")).toHaveAttribute("href", "?view=activity");
-    expect(screen.getByText("Creator Studio →")).toHaveAttribute("href", "?view=studio");
+    expect(screen.getByRole("link", {name:"Activity →"})).toHaveAttribute("href", "/dashboard/client?view=activity");
+    expect(screen.getByRole("link", {name:"Creator Studio →"})).toHaveAttribute("href", "/dashboard/client?view=studio");
     expect(screen.queryByText(/client account/i)).toBeNull();
   });
   it("preserves the search or topic across pages", () => {

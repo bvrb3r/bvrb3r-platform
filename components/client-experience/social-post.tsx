@@ -1,10 +1,11 @@
 "use client";
 
 import { Report } from "./social-safety";
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import Image from "next/image";
 import { Bookmark, Heart, MessageCircle, Send } from "lucide-react";
 import { Portrait } from "./portrait";
+import { SocialLink } from "./social-link";
 import type { Entry, Contact } from "@/lib/community/model";
 import { ProfessionalMark } from "./professional-mark";
 import styles from "./community.module.css";
@@ -39,6 +40,14 @@ export function SocialPost({
   const [slide, setSlide] = useState(0);
   const photos = p.media ? [p.media, ...(p.photos ?? [])] : [];
   const current = slide < photos.length ? slide : 0;
+  const [commentPending, setCommentPending] = useState(false);
+  const [quotePending, setQuotePending] = useState(false);
+  const commentLock = useRef(false);
+  const quoteLock = useRef(false);
+  const quoteInput = useRef<HTMLTextAreaElement>(null);
+  useEffect(() => {
+    if (editor === "edit" + p.id || editor === "quote" + p.id) quoteInput.current?.focus();
+  }, [editor, p.id]);
   const [parent, setParent] = useState<string | null>(null);
   const [sharing, setSharing] = useState(false);
   const [sent, setSent] = useState("");
@@ -55,19 +64,19 @@ export function SocialPost({
   return (
     <article id={"post-" + p.id} aria-label={"Post by " + author}>
       <div className={styles.row}>
-        <a href={profile}>
-          <Portrait src={p.avatar} />
+        <SocialLink href={profile}>
+          <Portrait src={p.avatar} name={author} />
           <strong>{p.mine ? name : p.name}</strong>
-        </a>
+        </SocialLink>
         {p.badges.barber && (
-          <a aria-label="Barber profile" href={profile}>
+          <SocialLink aria-label="Barber profile" href={profile}>
             <ProfessionalMark kind="barber" />
-          </a>
+          </SocialLink>
         )}
         {p.badges.shop && (
-          <a aria-label="Shop profile" href={profile}>
+          <SocialLink aria-label="Shop profile" href={profile}>
             <ProfessionalMark kind="shop" />
-          </a>
+          </SocialLink>
         )}
         {!p.mine && (
           <button aria-pressed={p.following} aria-label={(p.following ? "Following " : "Follow ") + author} disabled={busy} onClick={() => act(p.following ? "unfollow" : "follow", p.author)}>
@@ -111,9 +120,9 @@ export function SocialPost({
       <p>
         {p.body.split(/(#[a-zA-Z0-9_]{2,32}\b)/g).map((part, i) =>
           i % 2 ? (
-            <a key={i} className={styles.tag} href={topicLink(part.slice(1))}>
+            <SocialLink key={i} className={styles.tag} href={topicLink(part.slice(1))}>
               {part}
-            </a>
+            </SocialLink>
           ) : (
             part
           ),
@@ -121,24 +130,30 @@ export function SocialPost({
         {p.edited && <small> · Edited</small>}
       </p>
       {p.quote && (
-        <a className={styles.quote} href={"?view=post&id=" + p.quote.id}>
+        <SocialLink className={styles.quote} href={"?view=post&id=" + p.quote.id}>
           <strong>{p.quote.name}</strong>
           <p>{p.quote.body}</p>
-        </a>
+        </SocialLink>
       )}
       {(editor === "edit" + p.id || editor === "quote" + p.id) && (
         <form
           className={styles.stack}
           onSubmit={async (e) => {
             e.preventDefault();
+            if (quoteLock.current) return;
+            quoteLock.current = true;
+            setQuotePending(true);
             const op = editor.startsWith("edit") ? "edit" : "quote";
-            if (await act(op, p.id, String(new FormData(e.currentTarget).get("body")))) {
-              edit("");
-              if (op === "quote") warn("Shared to your profile.");
-            }
+            try {
+              if (await act(op, p.id, String(new FormData(e.currentTarget).get("body")))) {
+                edit("");
+                if (op === "quote") warn("Shared to your profile.");
+              }
+            } finally { quoteLock.current = false; setQuotePending(false); }
           }}
         >
           <textarea
+            ref={quoteInput}
             name="body"
             aria-label="Post text"
             required={editor.startsWith("edit")}
@@ -146,15 +161,15 @@ export function SocialPost({
             defaultValue={editor.startsWith("edit") ? p.body : ""}
             placeholder="Add your take or repost as is"
           />
-          <button disabled={busy} className={styles.cta}>
-            {editor.startsWith("edit") ? "Save changes" : "Repost"}
+          <button disabled={quotePending} className={styles.cta} aria-busy={quotePending}>
+            {quotePending ? "Saving…" : editor.startsWith("edit") ? "Save changes" : "Repost"}
           </button>
           <button type="button" onClick={() => edit("")}>
             Cancel
           </button>
         </form>
       )}
-      <div className={styles.row}>
+      <div className={styles.postActions}>
         <button
           aria-label={"Like post by " + author + ", " + p.likes + (p.likes === 1 ? " like" : " likes")}
           aria-pressed={p.liked}
@@ -218,7 +233,7 @@ export function SocialPost({
         </div>
       )}
       {p.replies.map((r, i) => (
-        <p key={r.id ?? i} style={r.parent?{marginLeft:20,borderLeft:"2px solid currentColor",paddingLeft:10}:undefined}>
+        <p className={styles.reply} key={r.id ?? i} style={r.parent?{marginLeft:20,borderLeft:"2px solid currentColor",paddingLeft:10}:undefined}>
           {r.parent && <small>↳ </small>}
           <strong>{r.name}</strong> {r.body}{" "}
           {!r.parent && r.id && <button aria-label={"Reply to @"+r.name} onClick={()=>{
@@ -236,10 +251,15 @@ export function SocialPost({
           const body = String(new FormData(f).get("body") ?? "").trim();
           if (!body) { warn("Write a comment first."); return; }
           if(parent && !replying){warn("Comment unavailable. Cancel the reply to post a new comment.");return;}
-          if (await act(parent?"thread":"reply", parent??p.id, body)) {
-            f.reset();
-            setParent(null);
-          }
+          if (commentLock.current) return;
+          commentLock.current = true;
+          setCommentPending(true);
+          try {
+            if (await act(parent?"thread":"reply", parent??p.id, body)) {
+              f.reset();
+              setParent(null);
+            }
+          } finally { commentLock.current = false; setCommentPending(false); }
         }}
       >
         {parent && <div><small>{replying ? "Replying to @"+replying.name : "Comment unavailable"}</small>
@@ -247,12 +267,13 @@ export function SocialPost({
         <input
           id={"reply-" + p.id}
           name="body"
+          readOnly={commentPending}
           aria-label={"Comment on " + author + "’s post"}
           required
           maxLength={500}
           placeholder="Add a comment…"
         />
-        <button disabled={busy}>Post</button>
+        <button disabled={commentPending} aria-busy={commentPending}>{commentPending ? "Posting…" : "Post"}</button>
       </form>
     </article>
   );

@@ -443,3 +443,56 @@
   .shell .suggestion button:first-of-type { grid-column: 1 / -1; grid-row: 2; }
   .shell .suggestion button:last-child { grid-column: 2; grid-row: 1; }
 }
+
+/* Feedback stays local and never claims a network write succeeded. */
+.linkBody { display: contents; }
+.shell :is(button, a, summary) { touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
+.shell :is(button, a, summary):active:not(:disabled),
+.shell a:has(.linkBody[data-pending]) {
+  background: color-mix(in srgb, var(--ink) 9%, var(--paper));
+  border-radius: 8px;
+}
+.shell nav a:has(.linkBody[data-pending]) { font-weight: 800; }
+.shell nav a:has(.linkBody[data-pending]) svg { stroke-width: 3; }
+.shell button[aria-busy="true"] { cursor: progress; }
+.shell .searchForm { display: grid; grid-template-columns: minmax(0,1fr) auto; align-items: center; gap: 8px; }
+.shell .searchButton { min-width: 44px; flex-shrink: 0; white-space: nowrap; overflow-wrap: normal; padding-inline: 8px; }
+.searchButton svg { flex-shrink: 0; }
+@media (max-width: 360px) {
+  .searchButton span { display: none; }
+}
+.shell .portrait,
+.shell .portraitFallback {
+  display: inline-flex;
+  margin: 0 8px 0 0;
+  border-radius: 50%;
+  flex-shrink: 0;
+  max-width: 100%;
+  vertical-align: middle;
+  object-fit: cover;
+  align-items: center;
+  justify-content: center;
+}
+.shell .portraitFallback { background: var(--ink); color: var(--paper); font-weight: 750; }
+.shell .profileIdentity { display: flex; align-items: center; gap: 12px; padding-top: 24px; }
+.shell .profileIdentity > div { min-width: 0; }
+.shell .profileIdentity h1 { padding: 0; }
+.shell .profileIdentity details[open] { position: static; }
+.shell .composer { display: grid; gap: 14px; margin-block: 16px; }
+.shell .composeHeader { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.composeHeader > div { flex: 1; min-width: 100px; }
+.composeHeader small { display: block; font-size: 12px; }
+.shell .composeHeader select { width: auto; max-width: 100%; padding: 8px 12px; }
+.shell .composer textarea { min-height: 150px; border-color: var(--line); font-size: 18px; }
+.shell .composer .cta { min-height: 48px; }
+.shell .mediaPicker { display: flex; align-items: center; gap: 12px; border: 1px dashed var(--social-control, #888); border-radius: 14px; padding: 14px; min-height: 66px; position: relative; cursor: pointer; }
+.mediaPicker svg { flex-shrink: 0; }
+.mediaPicker small { display: block; font-size: 12px; }
+.shell .mediaPicker input { position: absolute; inset: 0; height: 100%; opacity: 0; cursor: pointer; padding: 0; }
+.mediaPicker:focus-within { outline: 2px solid var(--ink); outline-offset: 2px; }
+.postActions { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.shell .postActions button { min-width: 44px; padding-inline: 4px; white-space: nowrap; }
+.shell .postActions button svg { flex-shrink: 0; }
+.shell .reply button { padding-inline: 8px; }
+.shell .reply strong { margin-right: 4px; }
+.shell .linkBody { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); padding: 0; white-space: nowrap; }
