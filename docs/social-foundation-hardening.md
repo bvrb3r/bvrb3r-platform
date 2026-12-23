@@ -14,7 +14,9 @@ Evidence:
 - Six targeted Vitest suites: 42/42 passing; includes 200 rapid intents collapsed to one waiting write, failure rollback, alternating intents, comment duplicate suppression and retry, quote focus, and four permission combinations.
 - Seven existing staging fixture accounts × eight surfaces × five runs = 280 validated database read payloads, including 35 correct self-profile checks (four batches concurrently plus initial batch). Direct SQL checks do not certify HTTP latency, actual UI sessions, or concurrent writes.
 - Live old staging build observed in authorized browser; one Discover click-to-visible-heading sample about 1.95s including automation overhead. This is baseline only, not p95.
-- Initial local optimized compile completed; full build stopped during type/lint due to default Node heap exhaustion. Retrying with expanded heap. Full hosted exact-SHA build + certification remain required.
+- Initial local optimized compile completed; full build stopped during type/lint due to default Node heap exhaustion. A retry with expanded heap compiled successfully again but the worker was killed during type/lint. Full hosted exact-SHA build + certification remain required.
+- Seven existing QA identities passed rollback-only post, repeated idempotent likes/saves, unlikes/unsaves, reply, quote, removal and deletion. Independent follow-up found zero residual test posts. Database operations are not real browser sessions.
+- Broader 41-suite run initially 274/288 passing. Baseline replay reproduced all 14 failures in three suites: missing ageStatus mock, stale first-handshake realtime expectation, and stale Featured Culture heading expectation. The follow-up updates only those tests and adds a negative age eligibility check; all three repaired suites pass 35/35. These new checks are now mandatory in the deployment gate.
 
 ## Independent review lenses (AI assessment, not interviewed humans)
 Professional: promising simple social shell and bounded role access; fail release certification until exact preview passes device/accessibility matrix, persistence/error recovery, auth/privacy/negative tests, measured latency and repeatable CI.
@@ -28,3 +30,5 @@ Everyday: familiar navigation and clear account identity; waiting, wrapped label
 5. Sustained isolated load: start at current 6/12/24/32 concurrent requests, widen only after passing. Read p95 <=1s, max <=2s (existing gate); add write p95, error rate, queue and saturation measurements and a monitored soak. No production traffic.
 6. Human reviews: recruit professional UX/engineering/accessibility reviewers and everyday/hobbyist testers for unmoderated tasks. Require every critical task to pass, no severe usability problems, documented fixes and retest, explicit sign-off. Do not claim universal satisfaction.
 7. Separate owner release authorization for trusted invite-only beta; staging remains private until signed off. Production schema/env and migration plan must be certified separately, because community server explicitly requires isolated staging. No Square or operational changes. Keep rollback/canary and monitoring gate.
+
+- Full follow-up client/social regression sweep: 41/41 suites and 289/289 tests passed.

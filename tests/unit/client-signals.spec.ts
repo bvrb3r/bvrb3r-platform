@@ -21,6 +21,10 @@ it("coalesces private changes, catches up on rejoin and unsubscribes",async()=>{
  expect(refresh).toHaveBeenCalledTimes(1);
  subscribe.mock.calls[0][0]("SUBSCRIBED");
  vi.advanceTimersByTime(200);
+ // A fast first handshake already has authorized server data; reconnect must refresh.
+ expect(refresh).toHaveBeenCalledTimes(1);
+ subscribe.mock.calls[0][0]("SUBSCRIBED");
+ vi.advanceTimersByTime(200);
  expect(refresh).toHaveBeenCalledTimes(2);
  on.mock.calls[0][2]();
  stop();
