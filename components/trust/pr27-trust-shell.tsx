@@ -54,7 +54,7 @@ export function Pr27TrustShell({
   const activeTone = tones[tone];
 
   return (
-    <main className="min-h-screen overflow-x-hidden bg-[#060708] text-[#F5F1E8]">
+    <main data-trust-surface={tone} className="min-h-screen overflow-x-hidden bg-[#060708] text-[#F5F1E8]">
       <div className="pointer-events-none fixed inset-0 bg-[radial-gradient(circle_at_50%_-10%,rgba(196,242,78,0.09),transparent_34%),radial-gradient(circle_at_100%_50%,rgba(201,168,124,0.06),transparent_32%)]" />
       <header className="relative z-10 flex flex-wrap items-center gap-4 border-b border-white/10 px-5 py-4 sm:px-8">
         <Link href="/" className="font-display text-sm font-black tracking-[0.28em] text-white">
@@ -81,7 +81,7 @@ export function Pr27TrustShell({
               style={{
                 borderColor: selected ? activeTone.border : "rgba(245,241,232,0.12)",
                 background: selected ? activeTone.soft : "rgba(245,241,232,0.025)",
-                color: selected ? activeTone.color : "rgba(245,241,232,0.46)"
+                color: "var(--trust-ink, " + (selected ? activeTone.color : "rgba(245,241,232,0.46)") + ")"
               }}
             >
               {item.label}
@@ -94,7 +94,7 @@ export function Pr27TrustShell({
         className="relative z-10 mx-auto my-7 w-[calc(100%-2.5rem)] max-w-5xl rounded-[30px] border px-5 py-10 sm:my-9 sm:px-8 sm:py-14"
         style={{
           borderColor: activeTone.border,
-          background: "linear-gradient(180deg,rgba(18,19,18,0.90),rgba(8,9,9,0.96))"
+          background: "var(--trust-panel, linear-gradient(180deg,rgba(18,19,18,0.90),rgba(8,9,9,0.96)))"
         }}
       >
         <div className="mx-auto max-w-3xl text-center">
@@ -103,7 +103,7 @@ export function Pr27TrustShell({
             style={{
               borderColor: activeTone.border,
               background: activeTone.soft,
-              color: activeTone.color
+              color: "var(--trust-ink, " + activeTone.color + ")"
             }}
           >
             {icon}
@@ -148,6 +148,7 @@ export function Pr27PrimaryButton({
 }) {
   return (
     <button
+      data-ui-action={tone === "red" ? "danger" : "primary"}
       type={type}
       onClick={onClick}
       disabled={disabled}
@@ -174,6 +175,7 @@ export function Pr27SecondaryButton({
 }) {
   return (
     <button
+      data-ui-action="secondary"
       type="button"
       onClick={onClick}
       disabled={disabled}

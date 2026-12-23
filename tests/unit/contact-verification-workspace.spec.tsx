@@ -86,6 +86,22 @@ describe("signup continuity", () => {
     expect(openHome).not.toHaveBeenCalled();
   });
 
+  it("sets the welcome marker only after a verified response and clears the pending steps", async () => {
+    rememberStep("sms", "test-a");
+    rememberStep("inbox", initial.email);
+    verify.mockResolvedValue({phoneVerified:true, canContinue:true});
+    render(<ContactVerificationWorkspace initial={initial} accountId="test-a" />);
+    const input = await screen.findByLabelText("Verification code");
+    expect(readStep("welcome")).toBeNull();
+    fireEvent.change(input, {target:{value:"222222"}});
+    fireEvent.click(screen.getByRole("button", {name:/verify and open home/i}));
+    await waitFor(() => expect(openHome).toHaveBeenCalledTimes(1));
+    expect(readStep("welcome")?.value).toBe("test-a");
+    expect(readStep("sms")).toBeNull();
+    expect(readStep("inbox")).toBeNull();
+    expect(send).not.toHaveBeenCalled();
+  });
+
   it("expires stale inbox hints and lets users discard the pending step", () => {
     rememberStep("inbox", initial.email);
     expect(readStep("inbox")?.value).toBe(initial.email);

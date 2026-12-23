@@ -63,7 +63,7 @@ const COPY: Record<PrivacyState, {
     tone: "green",
     eyebrow: "Your data, your call",
     headline: "Privacy & account",
-    subline: "Export everything, pause your profile, or leave entirely — each path is one honest screen away."
+    subline: "Download your data, take a break or delete your account."
   },
   export: {
     icon: "↓",
@@ -375,7 +375,7 @@ export function AccountPrivacyWorkspace({ initial }: { initial: PrivacySnapshot 
         {state === "home" ? (
           <section className="mt-7 border-t border-white/10 pt-6 text-left" aria-labelledby="blocked-accounts-heading">
             <h3 id="blocked-accounts-heading" className="text-sm font-black uppercase tracking-[0.14em] text-white">Blocked accounts</h3>
-            <p className="mt-2 text-xs leading-5 text-white/48">Blocking is symmetric across public discovery and messaging. Unblock here at any time.</p>
+            <p className="mt-2 text-xs leading-5 text-white/48">Blocked accounts can’t message you. You can unblock them here.</p>
             {blockedAccounts.length ? (
               <ul className="mt-4 grid gap-2">
                 {blockedAccounts.map((account) => (
