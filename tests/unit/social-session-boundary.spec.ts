@@ -8,9 +8,9 @@ import { POST } from "@/app/api/community/route";
 const actor = "a1d23000-0000-4000-8000-000000000001";
 const other = "a1d23000-0000-4000-8000-000000000002";
 const origin = "https://staging.example.test";
-function request(viewer?: string, requestOrigin = origin, operation = "like") {
+function request(viewer?: string, requestOrigin = origin, operation = "like", view = "home") {
   const body = new URLSearchParams();
-  body.set("op", operation); body.set("target", other); body.set("view", "home");
+  body.set("op", operation); body.set("target", other); body.set("view", view);
   if (viewer !== undefined) body.set("viewer", viewer);
   return new Request(origin + "/api/community", { method: "POST", headers: { origin: requestOrigin, "content-type": "application/x-www-form-urlencoded" }, body: body.toString() });
 }
@@ -35,6 +35,12 @@ describe("social session boundary", () => {
     expect(result.status).toBe(200);
     expect(result.headers.get("cache-control")).toBe("private, no-store");
     expect(auth.community.mock.calls[0].slice(0, 3)).toEqual([actor, "like", other]);
+  });
+  it("keeps the authorized home RPC scope while forwarding the actual screen for response projection", async () => {
+    const result = await POST(request(actor, origin, "read", "notifications"));
+    expect(result.status).toBe(200);
+    expect(auth.community.mock.calls[0][5]).toEqual(expect.objectContaining({ surface: "home" }));
+    expect(auth.community.mock.calls[0][9]).toBe("notifications");
   });
   it("rejects foreign origins without querying social data", async () => {
     expect((await POST(request(actor, "https://foreign.example.test"))).status).toBe(403);

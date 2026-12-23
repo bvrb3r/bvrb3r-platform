@@ -1,4 +1,4 @@
-import {scopeFor} from "@/lib/community/model";
+import {scopeFor,socialView} from "@/lib/community/model";
 import {getCurrentUserFromServer} from "@/lib/auth/session";
 import {isRoleAllowed} from "@/lib/auth/roles";
 import {community,ageStatus} from "@/lib/community/server";
@@ -26,11 +26,12 @@ export async function POST(req:Request){
     const files=form.getAll("media").filter((f):f is File=>f instanceof File && f.size>0);
     const token=z.string().uuid().nullable().parse(form.get("token"));
     const descriptions=z.array(z.string().trim().max(240)).max(4).parse(form.getAll("description"));
-    const scope=scopeFor(String(form.get("view")),String(form.get("id")),String(form.get("page")),String(form.get("q")??""));
+    const view=socialView(form.get("view"));
+    const scope=scopeFor(view,String(form.get("id")),String(form.get("page")),String(form.get("q")??""));
     // The RPC or a later response-enrichment step can fail after a write commits.
     // An unconfirmed operation must not be advertised as a safe validation retry.
     operationStarted=true;
-    return Response.json(await community(user.id,op,target,content,files,scope,{square:form.get("crop")==="square",mono:form.get("color")==="mono"},token??undefined,descriptions),{headers:{"Cache-Control":"private, no-store"}});
+    return Response.json(await community(user.id,op,target,content,files,scope,{square:form.get("crop")==="square",mono:form.get("color")==="mono"},token??undefined,descriptions,view),{headers:{"Cache-Control":"private, no-store"}});
   } catch {
     return Response.json({error:operationStarted?"Could not confirm the operation. Refresh to verify before retrying.":"Could not save. Check the details or reload and retry."},{status:operationStarted?503:400,headers:{"Cache-Control":"private, no-store"}});
   }

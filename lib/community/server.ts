@@ -18,7 +18,7 @@ export async function ageStatus(actor:string,date?:string):Promise<string>{
   return data;
 }
 
-export async function community(actor:string, op="read", target:string|null=null, content="", attachments?:File|File[],scope:Scope=scopeFor("home"),options?:PhotoOptions,token?:string,descriptions:string[]=[]):Promise<Community> {
+export async function community(actor:string, op="read", target:string|null=null, content="", attachments?:File|File[],scope:Scope=scopeFor("home"),options?:PhotoOptions,token?:string,descriptions:string[]=[],responseView?:string):Promise<Community> {
   const db=isolatedDatabase();
   const bucket=db.storage.from("client-community");
   const files=attachments ? [attachments].flat() : [];
@@ -50,10 +50,18 @@ export async function community(actor:string, op="read", target:string|null=null
     : await request();
   if(error||!data||data.duplicate){
     if(keys.length && (data?.duplicate || error?.code==="P0001"))await bucket.remove(keys);
-    if(data?.duplicate)return community(actor,"read",null,"",undefined,scope);
+    if(data?.duplicate)return community(actor,"read",null,"",undefined,scope,undefined,undefined,[],responseView);
     throw Error("Community query failed");
   }
   const result = data as Community;
+  // These three screens share the home RPC's notification and contact fields,
+  // but never render the returned feed or suggestions. Avoid signing unused
+  // private media and looking up feed authors. Keep the authorized RPC and
+  // response shape intact and preserve the default for other callers and writes.
+  if ((op === "read" || op === "clear_alerts") && scope.surface === "home"
+    && (responseView === "activity" || responseView === "notifications" || responseView === "inbox")) {
+    return { ...result, posts: [], suggested: undefined };
+  }
   // Only sign paths from the current authorized response. Never share URLs across viewers.
   const media = result.posts.filter(post => post.media);
   const keysToSign = [...new Set(media.flatMap(post => [post.media!, ...(post.photos ?? [])]))];

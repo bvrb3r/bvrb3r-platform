@@ -54,3 +54,15 @@ it("does not load social data if the age gate is unavailable",async()=>{
  expect(gate.props.initial).toBe("unavailable");
  expect(read).not.toHaveBeenCalled();
 });
+
+
+it.each(["activity", "notifications", "inbox"])("forwards %s without changing the canonical read scope", async view => {
+ authorize.mockResolvedValue({role:"client_user",id:"test",name:"Test",locationIds:[]});
+ age.mockResolvedValue("eligible");
+ read.mockResolvedValue({badges:{barber:false,shop:false},posts:[],events:[],hidden:[],requests:{}});
+ read.mockClear();
+ const result=await Home({searchParams:Promise.resolve({view})});
+ expect(result.props.view).toBe(view);
+ expect(read.mock.calls[0][5]).toEqual(expect.objectContaining({surface:"home"}));
+ expect(read.mock.calls[0][9]).toBe(view);
+});

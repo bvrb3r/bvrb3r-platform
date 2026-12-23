@@ -24,7 +24,7 @@ export default async function ClientDashboardPage({ searchParams }: { searchPara
   const page = typeof params.page === "string" ? params.page : undefined;
   const q = params.q;
   const scope = scopeFor(view, id, page, typeof q === "string" ? q : "");
-  const initial = await community(user.id, "read", null, "", undefined, scope).catch(() => null);
+  const initial = await community(user.id, "read", null, "", undefined, scope, undefined, undefined, [], view).catch(() => null);
   return (
     <ClientCommunity
       key={[user.id, view, id, page, scope.term].join("/")}
