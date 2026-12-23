@@ -14,6 +14,7 @@ import { Clips, StoryViewer } from "./social-media";
 import { ProfessionalMark } from "./professional-mark";
 import { Portrait, PhotoEditor } from "./portrait";
 import { SavedLibrary, SearchTools } from "./social-library";
+import { HomeSuggestions } from "./home-suggestions";
 import { Connections, Suggestions } from "./social-connections";
 import { SocialPost } from "./social-post";
 import Link from "next/link";
@@ -373,7 +374,7 @@ export function ClientCommunity({
                   <a href="?view=create">Share your first post</a>
                   <a href="?view=discover">Find creators</a>
                 </div>
-                {!!feed.length && <Suggestions people={data.suggested?.slice(0,2)} busy={busy} act={act} />}
+                <HomeSuggestions busy={busy} act={act} onDenied={clearPrivateView} />
               </section>
             )}
             {feedView && (
@@ -930,7 +931,7 @@ export function ClientCommunity({
                 )}
               </>
             )}
-            {view === "home" && !feed.length && <Suggestions people={data?.suggested} busy={busy} act={act} />}
+            {view === "home" && !welcome && !feed.length && <HomeSuggestions busy={busy} act={act} onDenied={clearPrivateView} />}
             {view === "saved" && <SavedLibrary names={data?.collections??[]} term={term} act={act} busy={busy}/>}
             {view === "archive" && <h1>Archived posts</h1>}
             {[
