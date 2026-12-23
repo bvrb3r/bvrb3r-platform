@@ -42,7 +42,7 @@ describe("sequential contact verification", () => {
     fireEvent.click(request);
     const input = await screen.findByLabelText("Verification code");
     expect(screen.getByText("Step 3 of 3 · Phone")).toBeTruthy();
-    expect(document.activeElement).toBe(input);
+    await waitFor(() => expect(document.activeElement).toBe(input));
     expect(input.getAttribute("autocomplete")).toBe("one-time-code");
     expect(send).toHaveBeenCalledTimes(1);
     expect(send).toHaveBeenCalledWith({ phone: initial.phone });

@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState, type FormEvent } from "react";
+import { useCallback, useEffect, useRef, useState, type FormEvent } from "react";
 import { SignupProgress } from "./signup-progress";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
@@ -35,10 +35,10 @@ export function ContactVerificationWorkspace({initial}: {initial: Details}) {
   const [error, setError] = useState("");
   const [leaving, setLeaving] = useState(false);
   const locked = useRef(false);
-  const codeInput = useRef<HTMLInputElement>(null);
-  useEffect(() => {
-    if (entering && !editing && !needsName) codeInput.current?.focus();
-  }, [entering, editing, needsName]);
+  // Focus on mount, without moving the cursor on subsequent timer updates.
+  const focusCode = useCallback((field: HTMLInputElement | null) => {
+    field?.focus();
+  }, []);
   const busy = send.isPending || verify.isPending || update.isPending || leaving;
 
   useEffect(() => {
@@ -133,7 +133,7 @@ export function ContactVerificationWorkspace({initial}: {initial: Details}) {
       </form>
       {entering && !needsName && !editing && <form onSubmit={checkCode} className="mt-5 grid gap-4">
         <label className="grid gap-2">Verification code
-          <Input ref={codeInput} required inputMode="numeric" autoComplete="one-time-code" minLength={4} maxLength={8}
+          <Input ref={focusCode} required inputMode="numeric" autoComplete="one-time-code" minLength={4} maxLength={8}
             placeholder="Enter code" value={code} onChange={e=>setCode(e.target.value.trim())} />
         </label>
         <Button type="submit" className="h-12 w-full" disabled={busy || code.length<4}>
