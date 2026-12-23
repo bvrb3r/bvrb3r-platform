@@ -12,7 +12,7 @@ const commands = [
   {
     label: "identity, booking, money, owner, kiosk, legal, public conversion, and Architect regression tests",
     command:
-      "npx vitest run tests/unit/home-suggestions.spec.tsx tests/unit/contact-verification-workspace.spec.tsx tests/unit/internal-operator-access.spec.ts tests/unit/shop-operator-access.spec.ts tests/unit/kiosk-mode-screen.spec.tsx tests/unit/kiosk-service-eligibility.spec.ts tests/unit/fintech-domain.spec.ts tests/unit/money-routing-lifecycle.spec.ts tests/unit/money-routing-service-contract.spec.ts tests/unit/core-booking-loop-regression.spec.ts tests/unit/money-readiness-proof.spec.ts tests/unit/marketplace-discover-route.spec.ts tests/unit/public-conversion-routes.spec.ts tests/unit/post-auth-return.spec.ts tests/unit/architect-mission-control-foundation.spec.ts tests/unit/architect-mission-control.spec.tsx tests/unit/architect-incident-detection.spec.ts tests/unit/legal-data-rights-certification.spec.ts",
+      "npx vitest run tests/unit/social-account-flow.spec.tsx tests/unit/home-suggestions.spec.tsx tests/unit/contact-verification-workspace.spec.tsx tests/unit/internal-operator-access.spec.ts tests/unit/shop-operator-access.spec.ts tests/unit/kiosk-mode-screen.spec.tsx tests/unit/kiosk-service-eligibility.spec.ts tests/unit/fintech-domain.spec.ts tests/unit/money-routing-lifecycle.spec.ts tests/unit/money-routing-service-contract.spec.ts tests/unit/core-booking-loop-regression.spec.ts tests/unit/money-readiness-proof.spec.ts tests/unit/marketplace-discover-route.spec.ts tests/unit/public-conversion-routes.spec.ts tests/unit/post-auth-return.spec.ts tests/unit/architect-mission-control-foundation.spec.ts tests/unit/architect-mission-control.spec.tsx tests/unit/architect-incident-detection.spec.ts tests/unit/legal-data-rights-certification.spec.ts",
     env: {
       NODE_ENV: "test",
       VITEST: "true"
@@ -26,6 +26,10 @@ const commands = [
   { label: "legal, privacy, consent, deletion, and export certification", command: "npm run verify:legal-data-rights" },
   { label: "aggregate-only production money proof", command: "npm run verify:money" }
 ];
+
+if (process.env.VERCEL_ENV === "preview" && process.env.VERCEL_GIT_COMMIT_REF === "staging/client-first-20261221") {
+  commands.push({label:"staging social read checks",command:"node scripts/qa-social-reads.mjs"});
+}
 
 function currentCommit() {
   if (process.env.VERCEL_GIT_COMMIT_SHA) return process.env.VERCEL_GIT_COMMIT_SHA;

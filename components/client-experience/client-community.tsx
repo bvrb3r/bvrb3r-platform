@@ -405,7 +405,7 @@ export function ClientCommunity({
                     </a>
                   ))}
                   <a href="?view=clips"><Clapperboard size={16} /> Clips</a>
-                  <Link href="/dashboard/client/culture">Culture</Link>
+                  <a href={topicLink("barberculture")}>Culture</a>
                 </div>
               </>
             )}
@@ -430,16 +430,28 @@ export function ClientCommunity({
             )}
             {view === "topic" && (
               <>
-                <h1>#{term}</h1>
+                {term === "barberculture" ? (
+                  <>
+                    <h1>Culture</h1>
+                    <p>Share a cut, a story or a question. Add #barberculture so people can find your post here.</p>
+                    <div className={styles.row}>
+                      <a href="?view=studio">Creator Studio</a>
+                      <a href="?view=create">Open drafts</a>
+                      <Link href="/dashboard/client/culture">Explore featured posts</Link>
+                    </div>
+                  </>
+                ) : <h1>#{term}</h1>}
                 <div className={styles.row}>
                   <button
                     className={styles.topic}
+                    disabled={busy}
+                    aria-label={topics.includes(term) ? "Leave #" + term : "Join #" + term}
                     aria-pressed={topics.includes(term)}
                     onClick={() => act(topics.includes(term) ? "leave" : "join", undefined, term)}
                   >
                     {topics.includes(term) ? "Joined" : "Join"}
                   </button>
-                  <a href={"?view=create&q=" + encodeURIComponent(term)}>Post here →</a>
+                  <a href={"?view=create&q=" + encodeURIComponent(term)} className={styles.cta}>Create a post</a>
                 </div>
               </>
             )}

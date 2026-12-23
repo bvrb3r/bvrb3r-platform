@@ -409,3 +409,12 @@
 .shell .welcome .row > a { width: auto; border: 0; padding: 10px 14px; border-radius: 12px; }
 .shell .welcome .row > a:first-child { background: var(--ink); color: var(--paper); }
 .shell .welcome .row > a:last-child { text-decoration: underline; }
+
+.shell a.cta { min-height: 48px; padding: 10px 16px; }
+.shell .row > a:not(.cta):focus-visible { text-decoration: underline; }
+@media (max-width: 420px) {
+  .shell main { padding-inline: 12px; }
+  .shell nav { gap: 0; }
+  .shell nav a { min-width: 0; flex: 1; }
+  .shell .row { row-gap: 4px; }
+}

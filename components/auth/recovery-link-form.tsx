@@ -28,7 +28,11 @@ export function RecoveryLinkForm() {
     <main className="account-flow page-shell mx-auto grid min-h-dvh max-w-md content-center gap-5 px-6">
       <h1 className="text-4xl font-semibold tracking-tight">Reset your password</h1>
       <p>Enter your account email. Open the reset link in this browser.</p>
-      {state === "sent" ? <p role="status">{PASSWORD_RESET_GENERIC_SUCCESS}</p> : (
+      {state === "sent" ? <div className="grid gap-3">
+          <p role="status">{PASSWORD_RESET_GENERIC_SUCCESS}</p>
+          <p>Check your spam folder too. Use the newest link.</p>
+          <button type="button" className="min-h-12 underline" onClick={() => setState("idle")}>Try another email</button>
+        </div> : (
         <form className="grid gap-4" onSubmit={request} aria-busy={state === "sending"}>
           <label className="grid gap-2">Email
             <Input required type="email" name="email" autoComplete="email" />
@@ -42,7 +46,7 @@ export function RecoveryLinkForm() {
           </Button>
         </form>
       )}
-      <Link href="/login" className="py-3 text-[#c4f24e]">Back to login</Link>
+      <Link href="/login" className="py-3 text-[#c4f24e]">Back to log in</Link>
     </main>
   );
 }

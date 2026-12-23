@@ -97,15 +97,15 @@ const COPY: Record<PrivacyState, {
     icon: "!",
     tone: "red",
     eyebrow: `Last check`,
-    headline: "This is the real one",
-    subline: "Type-to-confirm plus a code sent to your verified email. A 7-day cool-off follows — restore during it to cancel deletion."
+    headline: "Confirm account deletion",
+    subline: "We’ll email you a code. Enter it and the phrase below to schedule deletion. You’ll have 7 days to change your mind."
   },
   graceperiod: {
     icon: "~",
     tone: "gold",
     eyebrow: "Deletion scheduled",
     headline: "7 days to change your mind",
-    subline: "Your account is dark now. Restore during the grace window; after it closes, eligible personal and social data is permanently erased."
+    subline: "Your account is hidden. Restore it before the deadline to stop deletion. After that, eligible data is permanently erased."
   },
   restored: {
     icon: "✓",
@@ -292,7 +292,7 @@ export function AccountPrivacyWorkspace({ initial }: { initial: PrivacySnapshot 
           <label className="grid gap-2 text-xs text-white/60">
             Type DELETE MY BVRB3R ACCOUNT
             <input
-              value={typedConfirmation}
+              required spellCheck={false} value={typedConfirmation}
               onChange={(event) => setTypedConfirmation(event.target.value)}
               className="min-h-12 rounded-[14px] border border-white/12 bg-black/40 px-4 text-sm text-white outline-none focus:border-[#FF9B9B]/60"
               autoComplete="off"
@@ -301,14 +301,14 @@ export function AccountPrivacyWorkspace({ initial }: { initial: PrivacySnapshot 
           <label className="grid gap-2 text-xs text-white/60">
             Verification code sent to <span className="font-mono text-[#C9A87C]">{challengeDestination}</span>
             <input
-              value={submittedChallenge}
+              required value={submittedChallenge}
               onChange={(event) => setSubmittedChallenge(event.target.value)}
               className="min-h-12 rounded-[14px] border border-white/12 bg-black/40 px-4 font-mono text-sm uppercase text-white outline-none focus:border-[#FF9B9B]/60"
-              autoComplete="off"
+              autoComplete="one-time-code"
             />
             {demoChallenge ? <span className="font-mono text-[10px] text-white/35">Demo-only code: {demoChallenge}</span> : null}
           </label>
-          <Pr27PrimaryButton tone="red" type="submit" disabled={busy}>
+          <Pr27PrimaryButton tone="red" type="submit" disabled={busy || typedConfirmation !== "DELETE MY BVRB3R ACCOUNT" || !submittedChallenge.trim()}>
             {busy ? "Scheduling…" : "Schedule deletion"}
           </Pr27PrimaryButton>
         </form>
@@ -370,7 +370,22 @@ export function AccountPrivacyWorkspace({ initial }: { initial: PrivacySnapshot 
           {state === "deleted" ? <Fact>Account closed</Fact> : null}
         </div>
 
-        <div className="text-center">{actions()}</div>
+        <div className="text-center">
+          {actions()}
+          {(state === "confirm" || state === "export") && (
+            <button type="button" className="mt-3 min-h-12 px-4 underline" disabled={busy}
+              onClick={() => {
+                setMessage(null);
+                setTypedConfirmation("");
+                setSubmittedChallenge("");
+                setDemoChallenge(null);
+                setChallengeSent(false);
+                setState("home");
+              }}>
+              {state === "confirm" ? "Keep my account" : "Back to privacy"}
+            </button>
+          )}
+        </div>
 
         {state === "home" ? (
           <section className="mt-7 border-t border-white/10 pt-6 text-left" aria-labelledby="blocked-accounts-heading">
@@ -415,7 +430,7 @@ export function AccountPrivacyWorkspace({ initial }: { initial: PrivacySnapshot 
         ) : null}
         {state === "deleted" ? (
           <p className="mt-5 text-center text-xs leading-5 text-white/42">
-            A brand-new account later starts truly fresh — nothing links back.
+            You can sign up again with a new account.
           </p>
         ) : null}
         {message ? (

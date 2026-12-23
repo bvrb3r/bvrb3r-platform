@@ -5,7 +5,6 @@ import Link from "next/link";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { PageHeader, StatusBadge } from "@/design/components";
 import { CulturePostCard } from "@/components/culture/culture-post-card";
-import { FeatureGateTease } from "@/components/ui/feature-gate-tease";
 import { GlobalSafetyState } from "@/components/ui/global-safety-state";
 import type { CultureFeedItem, CultureFeedModule, CultureFeedResponse } from "@/lib/culture/service";
 import type { ClientPaywallSummary } from "@/lib/entitlements/client-paywall";
@@ -421,7 +420,7 @@ export function ClientCultureScreen({
         <PageHeader
           className="mb-6"
           label="The Feed"
-          title="Culture."
+          title="Featured Culture"
           action={
             <div className="flex flex-wrap items-center gap-2">
               {pendingTopItems.length ? (
@@ -441,13 +440,11 @@ export function ClientCultureScreen({
         <CultureStoryRail items={visibleFeedItems} />
 
         <div className="mb-4">
-          <FeatureGateTease
-            gateKey="culture.creator_tools"
-            label="Creator tools"
-            eyebrow="Culture studio"
-            detail="Draft sequencing, deeper post tools, and creator performance will open here."
-            scale="row"
-          />
+          <div className="flex flex-wrap gap-3" role="group" aria-label="Culture actions">
+            <Link className="inline-flex min-h-12 items-center rounded-full bg-black px-5 font-semibold text-white" href="/dashboard/client?view=topic&q=barberculture">Community posts</Link>
+            <Link className="inline-flex min-h-12 items-center px-3 underline" href="/dashboard/client?view=create&q=barberculture">Create a post</Link>
+            <Link className="inline-flex min-h-12 items-center px-3 underline" href="/dashboard/client?view=studio">Creator Studio</Link>
+          </div>
         </div>
 
         {refreshError ? (
@@ -482,8 +479,8 @@ export function ClientCultureScreen({
             <GlobalSafetyState
               state="empty_culture"
               detail={emptyFeedCopy(surface)}
-              actionLabel="Discover barbers"
-              actionHref="/discover"
+              actionLabel="Browse community posts"
+              actionHref="/dashboard/client?view=topic&q=barberculture"
             />
           )}
 
