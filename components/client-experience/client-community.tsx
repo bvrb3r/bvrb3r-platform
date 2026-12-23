@@ -20,20 +20,14 @@ import { Connections, Suggestions } from "./social-connections";
 import { SocialPost } from "./social-post";
 import { SocialAction } from "./social-action";
 import { SocialLink } from "./social-link";
+import { SocialNavigation } from "./social-navigation";
 import Form from "next/form";
 import { useEffect, useRef, useState } from "react";
-import { Clapperboard, Heart, Home, MessageCircle, Plus, Search, UserRound } from "lucide-react";
+import { Clapperboard, Heart, MessageCircle, Search } from "lucide-react";
 import type { Community, Entry } from "@/lib/community/model";
 import styles from "./community.module.css";
 
 const root = "/dashboard/client";
-const tabs = [
-  ["Home", "home", Home],
-  ["Discover", "discover", Search],
-  ["Create", "create", Plus],
-  ["Activity", "activity", Heart],
-  ["Profile", "profile", UserRound],
-] as const;
 export function ClientCommunity({
   viewerId,
   name,
@@ -1071,18 +1065,7 @@ export function ClientCommunity({
           </>
         )}
       </main>
-      <nav aria-label="Social navigation">
-        {tabs.map(([label, key, Icon]) => (
-          <SocialLink
-            key={key}
-            href={key === "home" ? root : {pathname:root,query:{view:key}}}
-            aria-current={activeTab === key ? "page" : undefined}
-          >
-            <Icon size={23} />
-            {label}
-          </SocialLink>
-        ))}
-      </nav>
+      <SocialNavigation active={activeTab} />
     </div>
   );
 }

@@ -1,5 +1,6 @@
 import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
+import LoadingSocialPage from "@/app/(platform)/dashboard/client/loading";
 import { ClientCommunity } from "@/components/client-experience/client-community";
 import type { Community, Entry } from "@/lib/community/model";
 import { createReactionQueue } from "@/components/client-experience/reaction-queue";
@@ -25,6 +26,14 @@ function like(){return screen.getByRole("button",{name:/Like post by Zara/});}
 
 afterEach(()=>vi.unstubAllGlobals());
 describe("Social foundation: immediate feedback and reconciliation",()=>{
+  it("retains all five navigation destinations and both header shortcuts during route loading",()=>{
+    render(<LoadingSocialPage/>);
+    expect(screen.getByRole("navigation",{name:"Social navigation"})).toBeVisible();
+    for (const label of ["Home", "Discover", "Create", "Activity", "Profile", "Notifications", "Messages"])
+      expect(screen.getByRole("link",{name:label})).toBeVisible();
+    expect(screen.getByRole("status")).toHaveTextContent("Loading…");
+    expect(screen.queryByRole("link",{current:"page"})).toBeNull();
+  });
   it("reflects intent before a network promise settles and restores truth on failure",async()=>{
     const request=deferred<unknown>();
     vi.stubGlobal("fetch",vi.fn(()=>request.promise));
