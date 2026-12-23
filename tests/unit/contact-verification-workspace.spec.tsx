@@ -1,175 +1,62 @@
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
-
-const {
-  routerReplaceMock,
-  createSupabaseBrowserClientMock,
-  useContactVerificationStatusMock,
-  useOnboardingMeMock,
-  useUpdateContactVerificationMutationMock,
-  useSendPhoneVerificationMutationMock,
-  useVerifyPhoneVerificationMutationMock
-} = vi.hoisted(() => ({
-  routerReplaceMock: vi.fn(),
-  createSupabaseBrowserClientMock: vi.fn(),
-  useContactVerificationStatusMock: vi.fn(),
-  useOnboardingMeMock: vi.fn(),
-  useUpdateContactVerificationMutationMock: vi.fn(),
-  useSendPhoneVerificationMutationMock: vi.fn(),
-  useVerifyPhoneVerificationMutationMock: vi.fn()
-}));
-
-vi.mock("next/navigation", () => ({
-  useRouter: () => ({
-    replace: routerReplaceMock
-  })
-}));
-
-vi.mock("@/lib/supabase/browser", () => ({
-  createSupabaseBrowserClient: createSupabaseBrowserClientMock
-}));
-
-vi.mock("@/lib/onboarding/client", () => ({
-  useContactVerificationStatus: useContactVerificationStatusMock,
-  useOnboardingMe: useOnboardingMeMock,
-  useUpdateContactVerificationMutation: useUpdateContactVerificationMutationMock,
-  useSendPhoneVerificationMutation: useSendPhoneVerificationMutationMock,
-  useVerifyPhoneVerificationMutation: useVerifyPhoneVerificationMutationMock
-}));
-
 import { ContactVerificationWorkspace } from "@/components/auth/contact-verification-workspace";
 
-describe("contact verification workspace", () => {
-  const statusRefetchMock = vi.fn();
-  const onboardingRefetchMock = vi.fn();
-  const updateMutateAsyncMock = vi.fn();
-  const sendMutateAsyncMock = vi.fn();
-  const verifyMutateAsyncMock = vi.fn();
+const { send, verify, update, openHome } = vi.hoisted(() => ({
+  send: vi.fn(), verify: vi.fn(), update: vi.fn(), openHome: vi.fn()
+}));
+vi.mock("@/components/auth/open-after-verification", () => ({ openAfterVerification: openHome }));
+vi.mock("@/lib/supabase/browser", () => ({ createSupabaseBrowserClient: () => null }));
+vi.mock("@/lib/onboarding/client", () => ({
+  useUpdateContactVerificationMutation: () => ({ mutateAsync: update, isPending: false }),
+  useSendPhoneVerificationMutation: () => ({ mutateAsync: send, isPending: false }),
+  useVerifyPhoneVerificationMutation: () => ({ mutateAsync: verify, isPending: false })
+}));
 
-  beforeEach(() => {
-    routerReplaceMock.mockReset();
-    createSupabaseBrowserClientMock.mockReset();
-    useContactVerificationStatusMock.mockReset();
-    useOnboardingMeMock.mockReset();
-    useUpdateContactVerificationMutationMock.mockReset();
-    useSendPhoneVerificationMutationMock.mockReset();
-    useVerifyPhoneVerificationMutationMock.mockReset();
-    statusRefetchMock.mockReset();
-    onboardingRefetchMock.mockReset();
-    updateMutateAsyncMock.mockReset();
-    sendMutateAsyncMock.mockReset();
-    verifyMutateAsyncMock.mockReset();
+const initial = {
+  fullName: "Maya Lane", email: "maya@example.invalid", phone: "+18135550122",
+  emailVerified: true, phoneVerified: false
+};
+describe("sequential contact verification", () => {
+  beforeEach(() => { vi.resetAllMocks(); });
 
-    createSupabaseBrowserClientMock.mockReturnValue({
-      auth: {
-        resend: vi.fn()
-      }
-    });
-
-    useContactVerificationStatusMock.mockReturnValue({
-      data: {
-        fullName: "Owner Lane",
-        firstName: "Owner",
-        lastName: "Lane",
-        email: "owner@bvrb3r.app",
-        phone: "+18135550100",
-        emailVerified: true,
-        phoneVerified: false,
-        canContinue: false,
-        requiresRoleSelection: false,
-        onboardingState: "awaiting_contact_verification",
-        missingFields: [],
-        nextPath: "/verify-contact"
-      },
-      refetch: statusRefetchMock
-    });
-
-    useOnboardingMeMock.mockReturnValue({
-      refetch: onboardingRefetchMock
-    });
-
-    useUpdateContactVerificationMutationMock.mockReturnValue({
-      mutateAsync: updateMutateAsyncMock,
-      isPending: false
-    });
-
-    useSendPhoneVerificationMutationMock.mockReturnValue({
-      mutateAsync: sendMutateAsyncMock,
-      isPending: false
-    });
-
-    useVerifyPhoneVerificationMutationMock.mockReturnValue({
-      mutateAsync: verifyMutateAsyncMock,
-      isPending: false
-    });
+  it("keeps phone controls hidden until email confirmation", () => {
+    render(<ContactVerificationWorkspace initial={{ ...initial, emailVerified: false }} />);
+    expect(screen.getByRole("heading").textContent).toBe("Confirm your email");
+    expect(screen.queryByRole("button", { name: /send code/i })).toBeNull();
+    expect(screen.queryByText(/0122/)).toBeNull();
+    expect(send).not.toHaveBeenCalled();
   });
 
-  it("continues immediately to the canonical next step after successful phone verification", async () => {
-    verifyMutateAsyncMock.mockResolvedValue({
-      fullName: "Owner Lane",
-      firstName: "Owner",
-      lastName: "Lane",
-      email: "owner@bvrb3r.app",
-      phone: "+18135550100",
-      emailVerified: true,
-      phoneVerified: true,
-      canContinue: true,
-      requiresRoleSelection: true,
-      onboardingState: "awaiting_role_selection",
-      missingFields: [],
-      nextPath: "/role-select"
-    });
-    statusRefetchMock.mockResolvedValue({
-      data: {
-        canContinue: true,
-        nextPath: "/role-select"
-      }
-    });
-    onboardingRefetchMock.mockResolvedValue({
-      data: {
-        nextPath: "/role-select"
-      }
-    });
-
-    render(<ContactVerificationWorkspace />);
-
-    fireEvent.change(screen.getByPlaceholderText(/enter verification code/i), {
-      target: { value: "123456" }
-    });
-    fireEvent.click(screen.getByRole("button", { name: /verify phone/i }));
-
-    await waitFor(() => {
-      expect(verifyMutateAsyncMock).toHaveBeenCalledWith({
-        code: "123456",
-        phone: "+18135550100"
-      });
-      expect(routerReplaceMock).toHaveBeenCalledWith("/role-select");
-    });
+  it("sends once, supports SMS autofill and advances immediately on success", async () => {
+    send.mockResolvedValue({ phone: initial.phone });
+    verify.mockResolvedValue({ phoneVerified: true, canContinue: true });
+    render(<ContactVerificationWorkspace initial={initial} />);
+    expect(screen.getByRole("heading").textContent).toBe("Verify your phone");
+    expect(screen.queryByText(initial.email)).toBeNull();
+    expect(send).not.toHaveBeenCalled();
+    const request = screen.getByRole("button", { name: "Send code" });
+    fireEvent.click(request);
+    fireEvent.click(request);
+    const input = await screen.findByLabelText("Verification code");
+    expect(input.getAttribute("autocomplete")).toBe("one-time-code");
+    expect(send).toHaveBeenCalledTimes(1);
+    expect(send).toHaveBeenCalledWith({ phone: initial.phone });
+    fireEvent.change(input, { target: { value: "123456" } });
+    fireEvent.click(screen.getByRole("button", { name: /verify and open home/i }));
+    await waitFor(() => expect(openHome).toHaveBeenCalledTimes(1));
+    expect(verify).toHaveBeenCalledWith({ code: "123456", phone: initial.phone });
+    expect(update).not.toHaveBeenCalled();
   });
 
-  it("auto-forwards users when canonical contact state already has a next step", async () => {
-    useContactVerificationStatusMock.mockReturnValue({
-      data: {
-        fullName: "Maya Lane",
-        firstName: "Maya",
-        lastName: "Lane",
-        email: "maya@bvrb3r.app",
-        phone: "+18135550122",
-        emailVerified: true,
-        phoneVerified: true,
-        canContinue: true,
-        requiresRoleSelection: false,
-        onboardingState: "active",
-        missingFields: [],
-        nextPath: "/dashboard/owner"
-      },
-      refetch: statusRefetchMock
-    });
-
-    render(<ContactVerificationWorkspace />);
-
-    await waitFor(() => {
-      expect(routerReplaceMock).toHaveBeenCalledWith("/dashboard/owner");
-    });
+  it("accepts an existing code after reload and stays on phone after rejection", async () => {
+    verify.mockResolvedValue({ phoneVerified: false, canContinue: false });
+    render(<ContactVerificationWorkspace initial={initial} />);
+    fireEvent.click(screen.getByRole("button", { name: /already have a code/i }));
+    fireEvent.change(screen.getByLabelText("Verification code"), { target: { value: "111111" } });
+    fireEvent.click(screen.getByRole("button", { name: /verify and open home/i }));
+    await screen.findByRole("alert");
+    expect(send).not.toHaveBeenCalled();
+    expect(openHome).not.toHaveBeenCalled();
   });
 });

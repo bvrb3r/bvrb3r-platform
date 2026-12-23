@@ -10,6 +10,7 @@ import {
   useUpdateContactVerificationMutation,
   useVerifyPhoneVerificationMutation
 } from "@/lib/onboarding/client";
+import { openAfterVerification } from "./open-after-verification";
 import { PendingEmail } from "./pending-email";
 
 type Details = {
@@ -49,7 +50,7 @@ export function ContactVerificationWorkspace({initial}: {initial: Details}) {
   function finish() {
     setLeaving(true);
     // Read the verified server session afresh. Active social users land on Home.
-    window.location.replace("/post-auth");
+    openAfterVerification();
   }
 
   async function requestCode(event: FormEvent<HTMLFormElement>) {
