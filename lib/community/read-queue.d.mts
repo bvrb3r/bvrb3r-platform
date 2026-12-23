@@ -1,0 +1,3 @@
+type ReadQueue = <T>(work: () => PromiseLike<T>) => Promise<T>;
+export function createReadQueue(limit?: number, capacity?: number, maxWait?: number): ReadQueue;
+export const runFeedRead: ReadQueue;

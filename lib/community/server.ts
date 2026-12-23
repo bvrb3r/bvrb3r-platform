@@ -1,4 +1,5 @@
 import "server-only";
+import {runFeedRead} from "./read-queue.mjs";
 import { createSupabaseAdminClient } from "@/lib/supabase/admin";
 import { isDemoMode } from "@/lib/config/runtime";
 import { scopeFor,type Scope,type Community } from "./model";
@@ -42,7 +43,11 @@ export async function community(actor:string, op="read", target:string|null=null
     throw error;
   }
   const media_key=publishing?JSON.stringify({keys,descriptions,token:token??crypto.randomUUID()}):null;
-  const {data,error}=await db.rpc("user_social_v3",{...scope,a:actor,op,target_id:target,content,media_key});
+  // Apply backpressure only to reads. A write must never be replayed or timed out here.
+  const request = () => db.rpc("user_social_v3",{...scope,a:actor,op,target_id:target,content,media_key});
+  const {data,error} = op === "read"
+    ? await runFeedRead(() => request().abortSignal(AbortSignal.timeout(8000)))
+    : await request();
   if(error||!data||data.duplicate){
     if(keys.length && (data?.duplicate || error?.code==="P0001"))await bucket.remove(keys);
     if(data?.duplicate)return community(actor,"read",null,"",undefined,scope);
