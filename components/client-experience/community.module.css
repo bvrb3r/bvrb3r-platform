@@ -1,7 +1,7 @@
 .shell {
-  --line: #e7e7eb;
-  --paper: white;
-  --ink: #111;
+  --line: var(--social-line, #e7e7eb);
+  --paper: var(--social-paper, white);
+  --ink: var(--social-ink, #111);
   min-height: 100dvh;
   background: var(--paper);
   color: var(--ink);
@@ -397,3 +397,8 @@
     animation: none !important;
   }
 }
+
+.shell form.commentForm { display: grid; grid-template-columns: minmax(0, 1fr) auto; }
+.commentForm > div { grid-column: 1 / -1; }
+.commentForm > input { min-width: 0; width: 100%; }
+.commentForm > button { min-width: 44px; white-space: nowrap; }

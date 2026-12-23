@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState, type FormEvent } from "react";
-import { Badge } from "@/components/ui/badge";
+import { SignupProgress } from "./signup-progress";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
@@ -35,6 +35,10 @@ export function ContactVerificationWorkspace({initial}: {initial: Details}) {
   const [error, setError] = useState("");
   const [leaving, setLeaving] = useState(false);
   const locked = useRef(false);
+  const codeInput = useRef<HTMLInputElement>(null);
+  useEffect(() => {
+    if (entering && !editing && !needsName) codeInput.current?.focus();
+  }, [entering, editing, needsName]);
   const busy = send.isPending || verify.isPending || update.isPending || leaving;
 
   useEffect(() => {
@@ -108,11 +112,12 @@ export function ContactVerificationWorkspace({initial}: {initial: Details}) {
     }
   }
 
-  return <main className="page-shell safe-top-pad app-safe-bottom grid min-h-[100dvh] place-items-center py-6">
-    <Card className="w-full max-w-lg rounded-[34px] p-6 sm:p-8">
-      <Badge>3 of 3 · Phone</Badge>
+  return <main className="account-flow page-shell safe-top-pad app-safe-bottom grid min-h-[100dvh] place-items-center py-6">
+    <Card className="account-sheet w-full max-w-lg rounded-[34px] p-6 sm:p-8">
+      <SignupProgress step={3} />
       <h1 className="mt-4 text-3xl font-semibold" data-display="true">Verify your phone</h1>
-      <form className="mt-5 grid gap-4" onSubmit={requestCode}>
+      <p className="mt-2">Email confirmed. One last step to open your feed.</p>
+      <form id="request-phone-code" className="mt-5 grid gap-4" onSubmit={requestCode}>
         {needsName && <>
           <label>First name<Input required name="firstName" autoComplete="given-name" /></label>
           <label>Last name<Input required name="lastName" autoComplete="family-name" /></label>
@@ -125,22 +130,22 @@ export function ContactVerificationWorkspace({initial}: {initial: Details}) {
           <button type="button" disabled={busy} className="min-h-11 text-sm text-[#c4f24e]"
             onClick={()=>{setEditing(true);setError("");}}>Change number</button>
         </div>}
-        <Button type="submit" variant={entering?"secondary":"primary"} className="h-12 w-full"
-          disabled={busy || wait>0 || !phone.trim()}>
-          {send.isPending ? "Sending…" : wait ? "Resend in "+wait+"s" : sent ? "Resend code" : "Send code"}
-        </Button>
       </form>
-      {!entering && !needsName && !editing && <button type="button" className="mt-3 min-h-11 text-sm text-[#c4f24e]"
-        onClick={()=>setEntering(true)}>I already have a code</button>}
       {entering && !needsName && !editing && <form onSubmit={checkCode} className="mt-5 grid gap-4">
         <label className="grid gap-2">Verification code
-          <Input required inputMode="numeric" autoComplete="one-time-code" minLength={4} maxLength={8}
+          <Input ref={codeInput} required inputMode="numeric" autoComplete="one-time-code" minLength={4} maxLength={8}
             placeholder="Enter code" value={code} onChange={e=>setCode(e.target.value.trim())} />
         </label>
         <Button type="submit" className="h-12 w-full" disabled={busy || code.length<4}>
           {leaving?"Opening Home…":verify.isPending?"Verifying…":"Verify and open Home"}
         </Button>
       </form>}
+        <Button form="request-phone-code" data-secondary={entering && !editing ? "" : undefined} type="submit" variant={entering && !editing?"secondary":"primary"} className="mt-3 h-12 w-full"
+          disabled={busy || wait>0 || !phone.trim()}>
+          {send.isPending ? "Sending…" : wait ? "Resend in "+wait+"s" : sent && !editing ? "Resend code" : "Send code"}
+        </Button>
+      {!entering && !needsName && !editing && <button type="button" className="mt-3 min-h-11 text-sm text-[#c4f24e]"
+        onClick={()=>setEntering(true)}>I already have a code</button>}
       {error && <p role="alert" className="mt-4 text-sm text-[#ffabab]">{error}</p>}
     </Card>
   </main>;

@@ -23,6 +23,8 @@ describe("sequential contact verification", () => {
   it("keeps phone controls hidden until email confirmation", () => {
     render(<ContactVerificationWorkspace initial={{ ...initial, emailVerified: false }} />);
     expect(screen.getByRole("heading").textContent).toBe("Confirm your email");
+    expect(screen.getByText("Step 2 of 3 · Email")).toBeTruthy();
+    expect(screen.getByRole("link", { name: "Log in to continue" }).getAttribute("href")).toBe("/login");
     expect(screen.queryByRole("button", { name: /send code/i })).toBeNull();
     expect(screen.queryByText(/0122/)).toBeNull();
     expect(send).not.toHaveBeenCalled();
@@ -39,6 +41,8 @@ describe("sequential contact verification", () => {
     fireEvent.click(request);
     fireEvent.click(request);
     const input = await screen.findByLabelText("Verification code");
+    expect(screen.getByText("Step 3 of 3 · Phone")).toBeTruthy();
+    expect(document.activeElement).toBe(input);
     expect(input.getAttribute("autocomplete")).toBe("one-time-code");
     expect(send).toHaveBeenCalledTimes(1);
     expect(send).toHaveBeenCalledWith({ phone: initial.phone });

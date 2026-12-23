@@ -6,7 +6,7 @@ import type { Route } from "next";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { FormEvent, useMemo, useRef, useState, useTransition } from "react";
-import { Badge } from "@/components/ui/badge";
+import { SignupProgress } from "./signup-progress";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
@@ -154,7 +154,7 @@ export function AuthEntryWorkspace({
   const subtitle =
     mode === "login"
       ? "Sign in to see your feed, messages and appointments."
-      : "Follow people, share your work and join the conversation.";
+      : "Find your next cut, follow creators and share your style. Joining is free.";
   const searchFeedback = getSearchFeedback(searchParams);
   const visibleError =
     errorMessage ?? (searchFeedback?.kind === "error" ? searchFeedback.message : null);
@@ -325,18 +325,18 @@ export function AuthEntryWorkspace({
   if (pendingEmail) return <PendingEmail email={pendingEmail} onBack={()=>setPendingEmail("")} />;
 
   return (
-    <section className="page-shell safe-top-pad app-safe-bottom flex min-h-[100svh] min-h-[100dvh] items-start py-6 sm:items-center sm:py-10">
+    <section className="account-flow page-shell safe-top-pad app-safe-bottom flex min-h-[100svh] min-h-[100dvh] items-start py-6 sm:items-center sm:py-10">
       <div
         className={`mx-auto grid w-full gap-4 ${isProductionAuth ? "max-w-lg" : "lg:grid-cols-[1fr_0.9fr]"}`}
       >
-        <Card className="rounded-[34px] p-6 sm:p-8 lg:p-10">
-          <Badge>{mode === "login" ? "Log in" : "1 of 3 · Create account"}</Badge>
+        <Card className="account-sheet rounded-[34px] p-6 sm:p-8 lg:p-10">
+          {mode === "signup" && <SignupProgress step={1} />}
           <h1 className="mt-5 text-balance text-4xl font-semibold sm:text-5xl" data-display="true">
             {title}
           </h1>
-          <p className="mt-5 max-w-2xl text-sm leading-7 text-white/66 sm:text-base">{subtitle}</p>
+          <p className="mt-2 max-w-2xl text-sm leading-7 text-white/66 sm:text-base">{subtitle}</p>
 
-          <div className="mt-8 grid gap-3">
+          <div className="mt-5 grid gap-3">
             <form onSubmit={handleEmailSubmit} aria-busy={isPending} className="grid gap-4">
               {mode === "signup" && (
                 <>
@@ -348,7 +348,7 @@ export function AuthEntryWorkspace({
                     Date of birth
                     <Input type="date" required autoComplete="bday" min="1900-01-01"
                       value={birthday} onChange={e=>setBirthday(e.target.value)} />
-                    <span className="text-xs text-white/70">18+ only. Your birthday stays off your profile. We save only the result.</span>
+                    <span className="text-xs text-white/70">You must be 18 or older. Your birthday stays private.</span>
                   </label>
                   {supabase && <UsernameField state={username} busy={isPending} />}
                   <label className="grid gap-1 text-sm">
@@ -360,7 +360,7 @@ export function AuthEntryWorkspace({
                       type="tel"
                       autoComplete="tel"
                     />
-                    <span className="text-xs text-white/70">Used to verify your account by text.</span>
+                    <span className="text-xs text-white/70">After you confirm your email, we’ll text you a code.</span>
                   </label>
                 </>
               )}
@@ -410,7 +410,7 @@ export function AuthEntryWorkspace({
                 </Link>
               ) : null}
               <Button type="submit" className="h-12 w-full" disabled={isPending}>
-                {isPending ? "Please wait…" : mode === "login" ? "Log in" : "Continue to email"}
+                {isPending ? "Please wait…" : mode === "login" ? "Log in" : "Continue to email confirmation"}
               </Button>
             </form>
             {isProductionAuth &&
@@ -466,7 +466,7 @@ export function AuthEntryWorkspace({
         </Card>
 
         {!isProductionAuth && isDemoMode() ? (
-          <Card className="rounded-[34px] p-6 sm:p-8 lg:p-10">
+          <Card className="account-sheet rounded-[34px] p-6 sm:p-8 lg:p-10">
             <p className="surface-label">Local demo</p>
             <div className="mt-5 grid gap-3">
               {demoAccounts.map((account) => (

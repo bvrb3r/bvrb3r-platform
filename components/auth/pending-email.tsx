@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
+import { SignupProgress } from "./signup-progress";
 import Link from "next/link";
 import { createSupabaseBrowserClient } from "@/lib/supabase/browser";
 import { Card } from "@/components/ui/card";
@@ -68,20 +69,21 @@ export function PendingEmail({email, onBack}:{email:string; onBack:()=>void}) {
     }
   }
 
-  return <main className="page-shell min-h-[100dvh] grid place-items-center py-6">
-    <Card className="w-full max-w-lg rounded-[34px] p-6 sm:p-8">
-      <p className="text-sm text-[#c4f24e]">2 of 3 · Email</p>
-      <h1 tabIndex={-1} ref={heading} className="mt-4 text-3xl font-semibold">Confirm your email</h1>
-      <p className="mt-4">Look for a confirmation link at <strong className="break-all">{email}</strong>.</p>
-      <p className="my-5 text-sm leading-6 text-white/75">
-        Open the newest link in this browser. Check spam if you don’t see it.
-      </p>
-      <Link href="/login" className="block rounded-full bg-[#c4f24e] px-4 py-3 text-center font-semibold text-black">Confirmed in another browser? Log in</Link>
-      <Button type="button" className="mt-3 w-full" variant="secondary" disabled={busy || wait>0} onClick={resend}>
+  return <main className="account-flow page-shell min-h-[100dvh] grid place-items-center py-6">
+    <Card className="account-sheet w-full max-w-lg rounded-[34px] p-6 sm:p-8">
+      <SignupProgress step={2} />
+      <h1 tabIndex={-1} ref={heading} className="mt-4 outline-none text-3xl font-semibold">Confirm your email</h1>
+      <p className="mt-4">Open the email we sent to <strong className="block break-words">{email}</strong></p>
+      <p className="mt-3">Tap the link in that email to confirm. You’ll come back here to verify your phone.</p>
+      <p className="mt-5 text-sm">No email? Check your spam folder or request a new link.</p>
+      <Button type="button" className="mt-3 w-full" data-secondary="" variant="secondary" disabled={busy || wait>0} onClick={resend}>
         {busy ? "Requesting…" : wait ? "Resend email in "+wait+"s" : "Resend confirmation email"}
       </Button>
       <p role="status" className="mt-3 text-sm">{notice}</p>
       <button type="button" disabled={busy} onClick={onBack} className="min-h-12 underline">Go back</button>
+      <p className="mt-4 border-t border-gray-200 pt-3 text-sm">Confirmed in a different browser?{" "}
+        <Link href="/login">Log in to continue</Link>
+      </p>
     </Card>
   </main>;
 }

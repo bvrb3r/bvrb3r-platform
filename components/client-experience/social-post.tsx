@@ -228,7 +228,7 @@ export function SocialPost({
           {r.removable && r.id && <button onClick={() => act("remove_reply", r.id)}>Remove</button>}
         </p>
       ))}
-      <form
+      <form className={styles.commentForm}
         onSubmit={async (e) => {
           e.preventDefault();
           const f = e.currentTarget;
