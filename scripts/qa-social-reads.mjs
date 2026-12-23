@@ -36,6 +36,8 @@ for (const width of [6,12,24,32,6,12,24,32]) {
   }
   console.log("[social-qa] queued clients",width,"total",times.length,"failed",failed,"p95 ms",Math.round(percentile(times.slice(offset))),"max ms", Math.round(Math.max(...durations)));
   assert.equal(failed,0);
+  assert.ok(percentile(durations) <= 1000, "Social read p95 exceeded 1 second");
+  assert.ok(Math.max(...durations) <= 2000, "A social read exceeded 2 seconds");
 }
 times.sort((a,b)=>a-b);
 console.log("[social-qa] read p95 ms",Math.round(times[Math.ceil(times.length*.95)-1]));

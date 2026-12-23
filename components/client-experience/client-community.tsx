@@ -110,6 +110,9 @@ export function ClientCommunity({
     new Map([...(data?.posts ?? []), ...extra.flat()].map((p) => [p.id, p])).values(),
   );
   const feedView = ["trending", "home", "nearby", "following"].includes(view);
+  const activeTab = feedView || ["topic","clips"].includes(view) ? "home"
+    : ["settings","access","edit","studio","archive","saved","followers","connections"].includes(view) ? "profile"
+    : view;
   const more = !!data && feedView && tail.length === 30 && page + extra.length < 10000;
   useEffect(() => {
     append([]);
@@ -346,18 +349,18 @@ export function ClientCommunity({
         Skip to content
       </a>
       <header>
-        <a className={styles.logo} href={root}>
+        <Link prefetch={false} className={styles.logo} href={root}>
           BVRB3R
-        </a>
+        </Link>
         {shortcuts}
-        <a aria-label="Notifications" href="?view=notifications">
+        <Link prefetch={false} aria-label="Notifications" href="/dashboard/client?view=notifications">
           <Heart />
           {alerts > 0 && <small>{alerts}</small>}
-        </a>
-        <a aria-label="Messages" href="?view=inbox">
+        </Link>
+        <Link prefetch={false} aria-label="Messages" href="/dashboard/client?view=inbox">
           <MessageCircle />
           {!!data?.unread && <small>{data.unread}</small>}
-        </a>
+        </Link>
       </header>
       <main id="social-content" tabIndex={-1} aria-busy={busy || loading}>
         {!data ? (
@@ -385,8 +388,8 @@ export function ClientCommunity({
                 </div>
                 <p>Your feed is ready. What’s one style you’d try next?</p>
                 <div className={`${styles.row} ${styles.welcomeActions}`}>
-                  <a href="?view=create">Share your first post</a>
-                  <a href="?view=discover">Find creators</a>
+                  <Link prefetch={false} href="/dashboard/client?view=create">Share your first post</Link>
+                  <Link prefetch={false} href="/dashboard/client?view=discover">Find creators</Link>
                 </div>
                 <HomeSuggestions busy={busy} act={act} onDenied={clearPrivateView} />
               </section>
@@ -394,9 +397,9 @@ export function ClientCommunity({
             {feedView && (
               <>
                 <div className={styles.stories}>
-                  <a href="?view=story">
+                  <Link prefetch={false} href="/dashboard/client?view=story">
                     <b>{initials} +</b>Your story
-                  </a>
+                  </Link>
                   {items
                     .filter((p) => p.story)
                     .map((p) => (
@@ -414,12 +417,12 @@ export function ClientCommunity({
                     ["Nearby", "nearby"],
                     ["Trending", "trending"],
                   ].map(([label, key]) => (
-                    <a key={key} aria-current={view === key ? "page" : undefined} href={"?view=" + key}>
+                    <Link prefetch={false} key={key} aria-current={view === key ? "page" : undefined} href={{pathname:root,query:{view:key}}}>
                       {label}
-                    </a>
+                    </Link>
                   ))}
-                  <a href="?view=clips"><Clapperboard size={16} /> Clips</a>
-                  <a href={topicLink("barberculture")}>Culture</a>
+                  <Link prefetch={false} href="/dashboard/client?view=clips"><Clapperboard size={16} /> Clips</Link>
+                  <Link prefetch={false} href="/dashboard/client?view=topic&q=barberculture">Culture</Link>
                 </div>
               </>
             )}
@@ -449,8 +452,8 @@ export function ClientCommunity({
                     <h1>Culture</h1>
                     <p>Share a cut, a story or a question. Add #barberculture so people can find your post here.</p>
                     <div className={styles.row}>
-                      <a href="?view=studio">Creator Studio</a>
-                      <a href="?view=create">Create or open a draft</a>
+                      <Link prefetch={false} href="/dashboard/client?view=studio">Creator Studio</Link>
+                      <Link prefetch={false} href="/dashboard/client?view=create">Create or open a draft</Link>
                       <Link href="/dashboard/client/culture">Explore featured posts</Link>
                     </div>
                   </>
@@ -484,9 +487,9 @@ export function ClientCommunity({
                     </div>
                   ))}
                 </div>
-                <a className={styles.line} href="?view=create">
+                <Link prefetch={false} className={styles.line} href="/dashboard/client?view=create">
                   Create or resume draft →
-                </a>
+                </Link>
               </>
             )}
             {view === "member" &&
@@ -561,12 +564,12 @@ export function ClientCommunity({
                     {c.name} {c.unread ? c.unread + " new" : "→"}
                   </a>
                 ))}
-                <a className={styles.line} href="?view=followers">
+                <Link prefetch={false} className={styles.line} href="/dashboard/client?view=followers">
                   View followers →
-                </a>
-                <a className={styles.line} href="?view=settings">
+                </Link>
+                <Link prefetch={false} className={styles.line} href="/dashboard/client?view=settings">
                   Message preferences →
-                </a>
+                </Link>
               </>
             )}
             {(view === "followers" || view === "connections") && (
@@ -578,7 +581,7 @@ export function ClientCommunity({
             )}
             {view === "chat" && (
               <>
-                <a href="?view=inbox">← Messages</a>
+                <Link prefetch={false} href="/dashboard/client?view=inbox">← Messages</Link>
                 {person?.chat ? (
                   <>
                     <h1>{person.name}</h1>
@@ -662,8 +665,8 @@ export function ClientCommunity({
                   <button>Search</button>
                 </form>
                 <div className={styles.row}>
-                  <a href="?view=clips">Clips</a>
-                  <a href="?view=groups">Communities</a>
+                  <Link prefetch={false} href="/dashboard/client?view=clips">Clips</Link>
+                  <Link prefetch={false} href="/dashboard/client?view=groups">Communities</Link>
                   <a href="/booking/new">Book a cut</a>
                   <a href="/dashboard/client/store">Shop products</a>
                 </div>
@@ -792,42 +795,42 @@ export function ClientCommunity({
                 {data?.username !== undefined && <ChooseUsername key={data.username} current={data.username} />}
                 <p>{person?.bio}</p>
                 <div className={styles.row}>
-                  <a href="?view=edit">Edit bio</a>
-                  <a href="?view=followers">Followers</a>
-                  <a href="?view=connections">Following</a>
+                  <Link prefetch={false} href="/dashboard/client?view=edit">Edit bio</Link>
+                  <Link prefetch={false} href="/dashboard/client?view=followers">Followers</Link>
+                  <Link prefetch={false} href="/dashboard/client?view=connections">Following</Link>
                 </div>
                 <div className={styles.row}>
                   {shortcuts}
-                  <a href="?view=settings">Settings →</a>
+                  <Link prefetch={false} href="/dashboard/client?view=settings">Settings →</Link>
                 </div>
-                <a className={styles.line} href="?view=studio">
+                <Link prefetch={false} className={styles.line} href="/dashboard/client?view=studio">
                   Creator Studio →
-                </a>
-                <a className={styles.line} href="?view=groups">
+                </Link>
+                <Link prefetch={false} className={styles.line} href="/dashboard/client?view=groups">
                   Communities →
-                </a>
-                <a className={styles.line} href="?view=activity">
+                </Link>
+                <Link prefetch={false} className={styles.line} href="/dashboard/client?view=activity">
                   Activity →
-                </a>
-                <a className={styles.line} href="?view=saved">
+                </Link>
+                <Link prefetch={false} className={styles.line} href="/dashboard/client?view=saved">
                   Saved posts →
-                </a>
+                </Link>
                 <Link className={styles.line} href="/dashboard/client/profile">
                   Account details →
                 </Link>
-                <a className={styles.line} href="?view=archive">Archived posts →</a>
+                <Link prefetch={false} className={styles.line} href="/dashboard/client?view=archive">Archived posts →</Link>
                 <h2>My posts</h2>
               </>
             )}
             {view === "settings" && (
               <>
                 <h1>Settings</h1>
-                <a className={styles.line} href="?view=profile">Back to profile</a>
+                <Link prefetch={false} className={styles.line} href="/dashboard/client?view=profile">Back to profile</Link>
                 {data&&<SafetyCenter act={act} data={data}/>} 
                 {data&&<SocialPrivacy act={act} data={data} busy={busy}/>} 
-                <a className={styles.line} href="?view=access">
+                <Link prefetch={false} className={styles.line} href="/dashboard/client?view=access">
                   Professional Access →
-                </a>
+                </Link>
                 <Link className={styles.line} href="/dashboard/account/privacy">
                   Privacy, data and account deletion →
                 </Link>
@@ -940,9 +943,9 @@ export function ClientCommunity({
                 ))}
                 {view === "activity" && (
                   <>
-                    <a className={styles.line} href="?view=followers">Followers →</a>
-                    <a className={styles.line} href="?view=settings">Follow requests · {data?.followQueue?.filter(c=>c.incoming).length??0}</a>
-                    <a className={styles.line} href="?view=saved">Saved posts →</a>
+                    <Link prefetch={false} className={styles.line} href="/dashboard/client?view=followers">Followers →</Link>
+                    <Link prefetch={false} className={styles.line} href="/dashboard/client?view=settings">Follow requests · {data?.followQueue?.filter(c=>c.incoming).length??0}</Link>
+                    <Link prefetch={false} className={styles.line} href="/dashboard/client?view=saved">Saved posts →</Link>
                     <details>
                       <summary>Bookings and account activity</summary>
                       <a className={styles.line} href="/dashboard/client/store">
@@ -951,9 +954,9 @@ export function ClientCommunity({
                       <Link className={styles.line} href="/dashboard/client/activity">
                         My appointments →
                       </Link>
-                      <a className={styles.line} href="?view=access">
+                      <Link prefetch={false} className={styles.line} href="/dashboard/client?view=access">
                         Application status →
-                      </a>
+                      </Link>
                     </details>
                   </>
                 )}
@@ -1018,14 +1021,15 @@ export function ClientCommunity({
       </main>
       <nav aria-label="Social navigation">
         {tabs.map(([label, key, Icon]) => (
-          <a
+          <Link
+            prefetch={false}
             key={key}
-            href={key === "home" ? root : "?view=" + key}
-            aria-current={view === key || ((feedView || view === "topic" || view === "clips") && key === "home") || (["settings","access","edit","studio","archive","saved","followers","connections"].includes(view) && key === "profile") ? "page" : undefined}
+            href={key === "home" ? root : {pathname:root,query:{view:key}}}
+            aria-current={activeTab === key ? "page" : undefined}
           >
             <Icon size={23} />
             {label}
-          </a>
+          </Link>
         ))}
       </nav>
     </div>
