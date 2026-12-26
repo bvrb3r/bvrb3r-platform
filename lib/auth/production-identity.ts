@@ -656,6 +656,12 @@ function getProfileSyncPayload(authUser: AuthUserLike, profile?: ProfileRow | nu
   };
 }
 
+export function isIsolatedClientPreview() {
+  return process.env.VERCEL_ENV === "preview"
+    && process.env.VERCEL_GIT_COMMIT_REF === "staging/client-first-20261221"
+    && process.env.NEXT_PUBLIC_SUPABASE_URL === "https://xtgothygxfdiifolfxwa.supabase.co";
+}
+
 async function syncProfileFromAuth(authUser: AuthUserLike) {
   const supabase = await getSupabase();
   if (!supabase) {
@@ -683,9 +689,7 @@ async function syncProfileFromAuth(authUser: AuthUserLike) {
 
   // Only reuse this exact read inside the current call. Changed or incomplete
   // profiles continue through synchronization and a fresh post-write read.
-  if (process.env.VERCEL_ENV === "preview"
-    && process.env.VERCEL_GIT_COMMIT_REF === "staging/client-first-20261221"
-    && process.env.NEXT_PUBLIC_SUPABASE_URL === "https://xtgothygxfdiifolfxwa.supabase.co"
+  if (isIsolatedClientPreview()
     && profile?.id === authUser.id && profile.role === "client_user"
     && profile.primary_onboarding_role === "client" && profile.onboarding_state === "active"
     && profile.full_name === nextFullName && profile.email === nextEmail
@@ -878,9 +882,23 @@ function getShopNameIntent(authUser: AuthUserLike) {
   return typeof value === "string" && value.trim().length >= 2 ? value.trim() : null;
 }
 
-export async function applySignupRoleIntentForAuthUser(
+type ClientRead = LaneRecordSnapshot & { profile: ProfileRow };
+
+export async function applySignupRoleIntentForAuthUser(authUser: AuthUserLike, requestedRole?: unknown) {
+  return resolveSignup(authUser, requestedRole);
+}
+
+// The snapshot cannot be supplied by a caller, persisted, or shared across requests.
+export async function resolveSessionIdentity(authUser: AuthUserLike, requestedRole?: unknown) {
+  let current: ClientRead | undefined;
+  await resolveSignup(authUser, requestedRole, value => { current = value; });
+  return resolveRuntimeUser(authUser, current);
+}
+
+async function resolveSignup(
   authUser: AuthUserLike,
-  _requestedRole?: unknown
+  _requestedRole?: unknown,
+  capture?: (value: ClientRead) => void
 ): Promise<{
   role: SignupRoleIntent | null;
   provisioned: boolean;
@@ -918,6 +936,9 @@ export async function applySignupRoleIntentForAuthUser(
   );
 
   if (laneAlreadyExists) {
+    if (unchanged && persistedRole === "client" && rows.client) {
+      capture?.({profile: unchanged, ...rows});
+    }
     return {
       role: persistedRole,
       provisioned: false,
@@ -1118,6 +1139,8 @@ async function readBarberByProfile(profileId: string) {
     .limit(1)
     .maybeSingle();
 
+  // A successful empty result is definitive. Schema errors still need the older projection.
+  if (!preferred.error && !preferred.data && isIsolatedClientPreview()) return null;
   if (!preferred.error && preferred.data) {
     return preferred.data as BarberRow;
   }
@@ -1499,9 +1522,16 @@ async function readLocationReferencesForProfile(profileId: string, ownedShopId?:
 }
 
 export async function buildRuntimeUserFromProductionAuth(authUser: AuthUserLike): Promise<UserAccount> {
+  return resolveRuntimeUser(authUser);
+}
+
+async function resolveRuntimeUser(authUser: AuthUserLike, snapshot?: ClientRead): Promise<UserAccount> {
   try {
-    const unchanged = await syncProfileFromAuth(authUser);
-    const [profile, client, barber, shop] = await Promise.all([
+    const current = snapshot?.profile.id === authUser.id ? snapshot : undefined;
+    const unchanged = current?.profile ?? await syncProfileFromAuth(authUser);
+    const [profile, client, barber, shop] = current
+      ? [current.profile, current.client, current.barber, current.shop] as const
+      : await Promise.all([
       unchanged ?? readProfile(authUser.id),
       readClientByProfile(authUser.id),
       readBarberByProfile(authUser.id),

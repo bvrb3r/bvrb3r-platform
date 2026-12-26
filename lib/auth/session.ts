@@ -1,5 +1,6 @@
 import { cookies } from "next/headers";
-import { buildRuntimeUserFromProductionAuth, applySignupRoleIntentForAuthUser } from "@/lib/auth/production-identity";
+import { cache } from "react";
+import { resolveSessionIdentity, isIsolatedClientPreview } from "@/lib/auth/production-identity";
 import { DEMO_SESSION_COOKIE, resolveDemoUser } from "@/lib/auth/demo-auth";
 import { applyInternalOperatorAccessOverlay } from "@/lib/auth/internal-operator";
 import { SIGNUP_ROLE_INTENT_COOKIE } from "@/lib/auth/signup-role-intent";
@@ -24,7 +25,13 @@ async function applySessionOverlays(user: UserAccount) {
   return applyPlatformAdminOverlay(operatorResolvedUser);
 }
 
+// React scopes this to one server render. Always resolve again on the next request.
+const renderSession = cache(resolveServerSession);
 export async function getCurrentUserFromServer() {
+  return isIsolatedClientPreview() ? renderSession() : resolveServerSession();
+}
+
+async function resolveServerSession() {
   const cookieStore = await cookies();
   const selectedDemoEmail = cookieStore.get(DEMO_SESSION_COOKIE)?.value;
 
@@ -57,8 +64,7 @@ export async function getCurrentUserFromServer() {
     user_metadata: authUser.user_metadata as Record<string, unknown> | undefined
   };
 
-  await applySignupRoleIntentForAuthUser(identityUser, cookieStore.get(SIGNUP_ROLE_INTENT_COOKIE)?.value);
-  const runtimeUser = await buildRuntimeUserFromProductionAuth(identityUser);
+  const runtimeUser = await resolveSessionIdentity(identityUser, cookieStore.get(SIGNUP_ROLE_INTENT_COOKIE)?.value);
 
   return {
     mode: "supabase" as const,

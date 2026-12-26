@@ -254,6 +254,7 @@ function createSupabaseAdminMock(state: TableState, options?: SupabaseMockOption
 }
 
 import {
+  resolveSessionIdentity,
   applySignupRoleIntentForAuthUser,
   buildRuntimeUserFromProductionAuth,
   getContactVerificationDebugState,
@@ -312,6 +313,16 @@ describe("production identity provisioning", () => {
       expect(result).toMatchObject({role:"client",provisioned:false,deferredReason:"lane_already_exists"});
       const count=()=>reads.mock.calls.filter(([table])=>table==="profiles").length;
       expect(count()).toBe(env==="preview"?1:5);
+      reads.mockClear();
+      const resolved=await resolveSessionIdentity(user,"barber");
+      expect(resolved.clientId).toBe("client");
+      expect(resolved.role).toBe("client_user");
+      for(const type of ["barbers","clients","shops"]) {
+        const normal=type==="barbers"?4:2;
+        expect(reads.mock.calls.filter(([table])=>table===type)).toHaveLength(env==="preview"?1:normal);
+      }
+      state.clients[0].id="replacement";
+      expect((await resolveSessionIdentity(user)).clientId).toBe("replacement");
       state.profiles[0].full_name="  QA Client  ";
       reads.mockClear();
       await applySignupRoleIntentForAuthUser(user);

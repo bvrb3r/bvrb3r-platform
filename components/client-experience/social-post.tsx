@@ -102,10 +102,12 @@ export function SocialPost({
       </div>
       {p.media &&
         (p.video ? (
-          <video controls playsInline preload="metadata" aria-label={p.descriptions?.[0] || p.body || "Video by " + author} src={p.media} />
+          <video controls playsInline preload="none" aria-label={p.descriptions?.[0] || p.body || "Video by " + author} src={p.media} />
         ) : (
           <Image
             unoptimized
+            loading="lazy"
+            decoding="async"
             width={960}
             height={960}
             style={{ height: "auto" }}
