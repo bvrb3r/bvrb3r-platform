@@ -24,6 +24,9 @@ function fixture(): Community {
 
 beforeEach(() => {
   vi.clearAllMocks();
+  // Baseline fixtures cover non-target branches even inside a Vercel preview build.
+  vi.stubEnv("VERCEL_ENV","preview");
+  vi.stubEnv("VERCEL_GIT_COMMIT_REF","other/preview");
   vi.stubEnv("NEXT_PUBLIC_SUPABASE_URL", "https://xtgothygxfdiifolfxwa.supabase.co");
   db.rpc.mockImplementation(() => ({ abortSignal: () => Promise.resolve({ data: fixture(), error: null }), then: (resolve: (v: unknown) => unknown) => Promise.resolve({ data: fixture(), error: null }).then(resolve) }));
   db.from.mockReturnValue({ select: () => ({ in: async () => ({ data: [] }) }) });
