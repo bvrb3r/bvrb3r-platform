@@ -1,3 +1,4 @@
+import type { StagingInputs } from "@/lib/auth/staging-inputs";
 import { createHash, randomInt, randomUUID } from "node:crypto";
 import { CONTACT_VERIFICATION_POLICY, isCanonicalContactComplete } from "@/lib/auth/contact-policy";
 import { recordIdentityAuditEvent } from "@/lib/auth/identity-audit";
@@ -686,7 +687,7 @@ async function readClientBundle(id: string, capture: (client: ClientRow) => void
   return profile as ProfileRow;
 }
 
-async function syncProfileFromAuth(authUser: AuthUserLike, capture?: (client:ClientRow)=>void) {
+async function syncProfileFromAuth(authUser: AuthUserLike, capture?: (client:ClientRow)=>void, inputs?: StagingInputs) {
   const supabase = await getSupabase();
   if (!supabase) {
     console.error("[auth] canonical profile sync skipped because no Supabase profile client is available", {
@@ -696,7 +697,10 @@ async function syncProfileFromAuth(authUser: AuthUserLike, capture?: (client:Cli
     return;
   }
 
-  const profile = capture && isIsolatedClientPreview()
+  const reuse = isIsolatedClientPreview() && capture && inputs?.subject === authUser.id &&
+    inputs.profile.id === authUser.id && inputs.client.profile_id === authUser.id;
+  if (reuse) capture({ id: inputs.client.id, reference_code: inputs.client.reference_code });
+  const profile = reuse ? inputs.profile : capture && isIsolatedClientPreview()
     ? await readClientBundle(authUser.id,capture) : await readProfile(authUser.id);
   const payload = getProfileSyncPayload(authUser, profile);
   // Preserve existing identities. New accounts cannot select privileges via metadata.
@@ -914,23 +918,24 @@ export async function applySignupRoleIntentForAuthUser(authUser: AuthUserLike, r
 }
 
 // The snapshot cannot be supplied by a caller, persisted, or shared across requests.
-export async function resolveSessionIdentity(authUser: AuthUserLike, requestedRole?: unknown) {
+export async function resolveSessionIdentity(authUser: AuthUserLike, requestedRole?: unknown, inputs?: StagingInputs) {
   let current: ClientRead | undefined;
-  await resolveSignup(authUser, requestedRole, value => { current = value; });
+  await resolveSignup(authUser, requestedRole, value => { current = value; }, inputs);
   return resolveRuntimeUser(authUser, current);
 }
 
 async function resolveSignup(
   authUser: AuthUserLike,
   _requestedRole?: unknown,
-  capture?: (value: ClientRead) => void
+  capture?: (value: ClientRead) => void,
+  inputs?: StagingInputs
 ): Promise<{
   role: SignupRoleIntent | null;
   provisioned: boolean;
   deferredReason?: "contact_verification_required" | "shop_setup_required" | "lane_already_exists";
 }> {
   const bundle: {client?:ClientRow} = {};
-  const unchanged = await syncProfileFromAuth(authUser,capture ? value=>{bundle.client=value} : undefined);
+  const unchanged = await syncProfileFromAuth(authUser,capture ? value=>{bundle.client=value} : undefined, inputs);
 
   let profile = unchanged ?? await readProfile(authUser.id);
   void _requestedRole;

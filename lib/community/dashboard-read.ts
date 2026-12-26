@@ -7,6 +7,10 @@ export type DashboardTiming = {
   totalMs: number;
   requested: number;
   reused: number;
+  portraitMs?: number;
+  portraitsRequested?: number;
+  portraitsReused?: number;
+  portraitsMissing?: number;
 };
 
 export type PortraitRow = {
@@ -36,7 +40,7 @@ export function makeMediaResolver(now: () => number = Date.now) {
     viewer: string,
     paths: string[],
     issue: (missing: string[]) => Promise<Link[]>,
-    timing?: DashboardTiming,
+    timing?: Pick<DashboardTiming, 'requested' | 'reused'>,
   ) {
     const urls = new Map<string, string>();
     const started = now();
@@ -66,5 +70,25 @@ export function makeMediaResolver(now: () => number = Date.now) {
       }
     }
     return urls;
+  };
+}
+
+/** One queue per authorized render. Never combine work from different requests.
+ * Coalesce portrait and post misses that arrive in the same turn, then return
+ * only the paths requested by each caller. Late calls start their own batch.
+ */
+export function batchSigning(issue: (paths: string[]) => Promise<Link[]>) {
+  const pending = new Set<string>();
+  let work: Promise<Link[]> | undefined;
+  return async (paths: string[]): Promise<Link[]> => {
+    paths.forEach(path => pending.add(path));
+    work ??= Promise.resolve().then(() => {
+      const batch = [...pending];
+      pending.clear();
+      work = undefined;
+      return issue(batch);
+    });
+    const rows = await work;
+    return rows.filter(item => item.path && paths.includes(item.path));
   };
 }

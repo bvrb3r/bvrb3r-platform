@@ -1,5 +1,5 @@
 import "server-only";
-import { isDashboardPreview, makeMediaResolver, type DashboardTiming, type PortraitRow } from "./dashboard-read";
+import { batchSigning, isDashboardPreview, makeMediaResolver, type DashboardTiming, type PortraitRow } from "./dashboard-read";
 import { after } from "next/server";
 import {runFeedRead} from "./read-queue.mjs";
 import { createSupabaseAdminClient } from "@/lib/supabase/admin";
@@ -8,6 +8,9 @@ import { scopeFor,type Scope,type Community } from "./model";
 import {preparePhoto,type PhotoOptions} from "./photo";
 
 const resolveMedia = makeMediaResolver();
+// Keep the two bounded pools independent. A portrait is only reusable after
+// the current authorized result names its owner and exact immutable path.
+const resolvePortraits = makeMediaResolver();
 
 export function isolatedDatabase(){
   if (isDemoMode() || process.env.NEXT_PUBLIC_SUPABASE_URL?.replace(/\/$/,"") !== "https://xtgothygxfdiifolfxwa.supabase.co") throw Error("Isolated staging required");
@@ -99,6 +102,11 @@ export async function community(actor:string, op="read", target:string|null=null
   if (scope.surface === "profile") authors.add(actor);
   for (const candidate of result.suggested ?? []) authors.add(candidate.id);
 
+  const issueDashboard = batchSigning(async paths => {
+    const signed = await bucket.createSignedUrls(paths, 300);
+    return signed.error ? [] : signed.data ?? [];
+  });
+
   async function profiles() {
     if (!authors.size) return;
     const rows = portraits?.filter(row => authors.has(row.id)) ?? (await db.from("profiles")
@@ -112,7 +120,16 @@ export async function community(actor:string, op="read", target:string|null=null
       if (/^\/qa-portraits\/[a-z0-9_]+_qa\.png$/.test(url)) photos.set(row.id, url);
       if (url.startsWith(row.id + "/avatar-") && /^[a-f0-9-]+\/avatar-[a-f0-9-]+\.webp$/.test(url)) paths.push(url);
     }
-    if (paths.length) {
+    if (paths.length && dashboard) {
+      const started = performance.now();
+      const stats = { requested: 0, reused: 0 };
+      const urls = await resolvePortraits(actor, paths, issueDashboard, stats);
+      for (const [path, url] of urls) photos.set(path.split("/")[0], url);
+      dashboard.portraitMs = Math.round(performance.now() - started);
+      dashboard.portraitsRequested = stats.requested;
+      dashboard.portraitsReused = stats.reused;
+      dashboard.portraitsMissing = paths.length - urls.size;
+    } else if (paths.length) {
       const signed = await bucket.createSignedUrls(paths, 300);
       for (const item of signed.data ?? []) {
         if (item.path && item.signedUrl) photos.set(item.path.split("/")[0],item.signedUrl);
@@ -126,12 +143,12 @@ export async function community(actor:string, op="read", target:string|null=null
   async function signMedia() {
     if (!keysToSign.length) return;
     const urls = await resolveMedia(actor, keysToSign, async paths => {
-      const signed = await bucket.createSignedUrls(paths, 300);
-      if (dashboard && (signed.error || signed.data?.length !== paths.length ||
-          signed.data?.some(item => !item.signedUrl || !item.path || !paths.includes(item.path)))) {
+      if (!dashboard) return (await bucket.createSignedUrls(paths, 300)).data ?? [];
+      const signed = await issueDashboard(paths);
+      if (signed.length !== paths.length || signed.some(item => !item.signedUrl || !item.path)) {
         throw Error("Media unavailable");
       }
-      return signed.data ?? [];
+      return signed;
     }, dashboard);
     if (dashboard && urls.size !== keysToSign.length) throw Error("Media unavailable");
     for (const post of media) {

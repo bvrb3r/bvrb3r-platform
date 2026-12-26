@@ -368,6 +368,10 @@ export function ClientCommunity({
     }
   }
   const feed = items.filter((p) => !p.story || view === "post");
+  // On the preview, prioritize at most one near-viewport photo. The browser
+  // schedules the remaining lazy images. Never start a speculative social read.
+  const leadPhoto = dashboardTiming && (view === "home" || view === "discover")
+    ? feed.slice(0, 2).find(post => post.media && !post.video)?.id : undefined;
   const topics = data?.topics ?? [];
   const suggestions = Array.from(
     new Set([
@@ -1055,6 +1059,7 @@ export function ClientCommunity({
                 feed.map((post) => (
                   <SocialPost
                     key={post.id}
+                    priorityPhoto={post.id === leadPhoto}
                     collections={view==="saved"?data.collections:undefined}
                     contacts={data.contacts}
                     post={post}

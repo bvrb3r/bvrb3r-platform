@@ -1,3 +1,4 @@
+import { stagingInputs } from "@/lib/auth/staging-inputs";
 import { cookies } from "next/headers";
 import { cache } from "react";
 import { resolveSessionIdentity, isIsolatedClientPreview } from "@/lib/auth/production-identity";
@@ -77,12 +78,13 @@ async function resolveServerSession() {
 
   const roleIntent = cookieStore.get(SIGNUP_ROLE_INTENT_COOKIE)?.value;
   if (isIsolatedClientPreview()) {
-    // All three checks depend only on this request's verified Supabase user.
-    // Resolve them together, then apply operator and platform rules in order.
+    const inputs = await stagingInputs(authUser.id);
+    // The projection proves both records are absent for this user, in one
+    // database snapshot. An explicit record always takes the canonical path.
     const [identity,operator,status] = await Promise.all([
-      resolveSessionIdentity(identityUser,roleIntent),
-      readOperatorAccess(authUser.id),
-      getPlatformAccountStatus(authUser.id)
+      resolveSessionIdentity(identityUser,roleIntent,inputs ?? undefined),
+      inputs?.operatorAbsent ? null : readOperatorAccess(authUser.id),
+      inputs?.controlAbsent ? "active" as const : getPlatformAccountStatus(authUser.id)
     ]);
     if (identity.id!==authUser.id) throw new Error("Session identity changed");
     const resolved=applyInternalOperatorAccessRecord(identity,operator);

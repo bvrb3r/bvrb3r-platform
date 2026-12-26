@@ -12,6 +12,7 @@ import { ProfessionalMark } from "./professional-mark";
 import styles from "./community.module.css";
 
 type SocialPostProps = {
+  priorityPhoto?: boolean;
   post: Entry;
   contacts?: Contact[];
   collections?: string[] | null;
@@ -26,6 +27,7 @@ type SocialPostProps = {
 };
 
 export function SocialPost({
+  priorityPhoto = false,
   post: p,
   contacts,
   collections,
@@ -106,7 +108,8 @@ export function SocialPost({
         ) : (
           <Image
             unoptimized
-            loading="lazy"
+            loading={priorityPhoto && current === 0 ? "eager" : "lazy"}
+              fetchPriority={priorityPhoto && current === 0 ? "high" : "auto"}
             decoding="async"
             width={960}
             height={960}

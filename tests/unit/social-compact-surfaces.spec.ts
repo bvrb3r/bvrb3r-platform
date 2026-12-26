@@ -6,7 +6,7 @@ vi.mock("@/lib/supabase/admin", () => ({ createSupabaseAdminClient: () => ({ rpc
 vi.mock("@/lib/config/runtime", () => ({ isDemoMode: () => false }));
 vi.mock("next/server", () => ({ after: vi.fn() }));
 vi.mock("@/lib/community/photo", () => ({ preparePhoto: vi.fn() }));
-import { makeMediaResolver, startDashboardTiming } from "@/lib/community/dashboard-read";
+import { batchSigning, makeMediaResolver, startDashboardTiming } from "@/lib/community/dashboard-read";
 import { community } from "@/lib/community/server";
 
 const actor = "synthetic-member";
@@ -103,6 +103,39 @@ describe("protected staging dashboard", () => {
     await expect(load("home")).rejects.toThrow();
     expect(db.bucket.createSignedUrls).not.toHaveBeenCalled();
   });
+  it("only reuses a currently authorized portrait for the same viewer and path", async () => {
+    enable();
+    const id = "abcdef01-2345-6789-abcd-abcdef012345";
+    const a = id + "/avatar-abcd.webp";
+    const b = id + "/avatar-ef01.webp";
+    const snapshot = fixture();
+    snapshot.posts[0]!.author = id;
+    snapshot.posts[0]!.media = null;
+    const read = async (viewer: string, path: string | null) => {
+      const timing = startDashboardTiming(0);
+      reply({ gate: "eligible", snapshot: structuredClone(snapshot),
+        portraits: [{ id, profile_photo_url: path, public_username: null }] });
+      const data = await community(viewer, "read", null, "", undefined, scopeFor("home"),
+        undefined, undefined, [], "home", timing);
+      return { photo: data.posts[0]?.avatar, timing };
+    };
+    db.bucket.createSignedUrls.mockImplementation(async (paths: string[]) => ({
+      data: paths.map(path => ({ path, signedUrl: "fixture-" + path })),
+    }));
+    const first = await read(actor, a);
+    expect(first.photo).toBe("fixture-" + a);
+    expect(first.timing.portraitsReused).toBe(0);
+    expect((await read(actor, a)).timing.portraitsReused).toBe(1);
+    expect((await read(actor, null)).photo).toBeUndefined();
+    expect((await read(actor, "def/avatar-ffff.webp")).photo).toBeUndefined();
+    expect((await read("another-viewer", a)).timing.portraitsReused).toBe(0);
+    db.bucket.createSignedUrls.mockResolvedValueOnce({ data: [], error: { message: "temporarily unavailable" } });
+    const miss = await read(actor, b);
+    expect(miss.photo).toBeUndefined();
+    expect(miss.timing.portraitsMissing).toBe(1);
+    expect((await read(actor, b)).photo).toBe("fixture-" + b);
+    expect(db.bucket.createSignedUrls).toHaveBeenCalledTimes(4);
+  });
   it("does not share media across viewers or reuse revoked, expired or absent media",async ()=>{
     let clock=0;
     const resolve=makeMediaResolver(()=>clock);
@@ -119,5 +152,27 @@ describe("protected staging dashboard", () => {
     expect(t.reused).toBe(1);
     await resolve("a",["asset"],issue);
     expect(issue).toHaveBeenCalledTimes(4);
+  });
+});
+
+describe("request-local signing", () => {
+  it("batches misses, limits results to the requesting set and clears on completion", async () => {
+    const issue = vi.fn(async (paths: string[]) => paths.map(path => ({ path, signedUrl:"fixture" })));
+    const first = batchSigning(issue);
+    const second = batchSigning(issue);
+    const [a,b,c] = await Promise.all([first(["avatar"]),first(["post","avatar"]),second(["post"])]);
+    expect(issue.mock.calls).toEqual([[["avatar","post"]],[["post"]]]);
+    expect(a.map(x => x.path)).toEqual(["avatar"]);
+    expect(b).toHaveLength(2);
+    expect(c.map(x => x.path)).toEqual(["post"]);
+    await first(["late"]);
+    expect(issue.mock.calls[2]).toEqual([["late"]]);
+  });
+  it("starts a fresh batch after a rejected request",async () => {
+    const issue = vi.fn().mockRejectedValueOnce(new Error("failure")).mockResolvedValueOnce([]);
+    const sign = batchSigning(issue);
+    await expect(sign(["a"])).rejects.toThrow("failure");
+    expect(await sign(["b"])).toEqual([]);
+    expect(issue.mock.calls[1]).toEqual([["b"]]);
   });
 });

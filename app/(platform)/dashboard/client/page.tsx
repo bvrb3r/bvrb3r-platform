@@ -1,3 +1,4 @@
+import { stagingInputs } from "@/lib/auth/staging-inputs";
 import { cookies } from "next/headers";
 import { z } from "zod";
 import { getAuthorizedUser } from "@/lib/auth/guards";
@@ -14,7 +15,7 @@ export default async function ClientDashboardPage({ searchParams }: { searchPara
   const started = performance.now();
   const preview = isDashboardPreview();
   const gate = preview ? verifiedPreviewSubject().then(async id =>
-    id ? { id, status: await ageStatus(id) } : null
+    id ? { id, status: (await stagingInputs(id))?.eligibility ?? await ageStatus(id) } : null
   ).catch(() => null) : null;
   const user = await getAuthorizedUser(["client_user", "barber_user", "shop_owner_user"]);
   const verified = await gate;
