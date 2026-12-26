@@ -681,6 +681,18 @@ async function syncProfileFromAuth(authUser: AuthUserLike) {
     : payload.email;
   const nextPhone = normalizePhoneNumber(profile?.phone ?? null) || payload.phone || null;
 
+  // Only reuse this exact read inside the current call. Changed or incomplete
+  // profiles continue through synchronization and a fresh post-write read.
+  if (process.env.VERCEL_ENV === "preview"
+    && process.env.VERCEL_GIT_COMMIT_REF === "staging/client-first-20261221"
+    && process.env.NEXT_PUBLIC_SUPABASE_URL === "https://xtgothygxfdiifolfxwa.supabase.co"
+    && profile?.id === authUser.id && profile.role === "client_user"
+    && profile.primary_onboarding_role === "client" && profile.onboarding_state === "active"
+    && profile.full_name === nextFullName && profile.email === nextEmail
+    && profile.phone === nextPhone && profile.phone_verified_at === nextPhoneVerifiedAt) {
+    return profile;
+  }
+
   if (profile?.id) {
     const update = await supabase
       .from("profiles")
@@ -874,9 +886,9 @@ export async function applySignupRoleIntentForAuthUser(
   provisioned: boolean;
   deferredReason?: "contact_verification_required" | "shop_setup_required" | "lane_already_exists";
 }> {
-  await syncProfileFromAuth(authUser);
+  const unchanged = await syncProfileFromAuth(authUser);
 
-  let profile = await readProfile(authUser.id);
+  let profile = unchanged ?? await readProfile(authUser.id);
   void _requestedRole;
   // Cookies and user-editable OAuth claims are not professional approvals.
   const role = isSignupRoleIntent(profile?.primary_onboarding_role)
@@ -889,7 +901,7 @@ export async function applySignupRoleIntentForAuthUser(
     };
   }
 
-  const persistedRole = await writeSignupRoleIntentToProfile(authUser, role);
+  const persistedRole = unchanged ? role : await writeSignupRoleIntentToProfile(authUser, role);
   if (!persistedRole) {
     return {
       role: null,
@@ -897,7 +909,7 @@ export async function applySignupRoleIntentForAuthUser(
     };
   }
 
-  profile = await readProfile(authUser.id);
+  if (!unchanged) profile = await readProfile(authUser.id);
   const rows = await readLaneRecordSnapshot(authUser.id);
   const laneAlreadyExists = Boolean(
     (persistedRole === "client" && rows.client)
@@ -1488,9 +1500,9 @@ async function readLocationReferencesForProfile(profileId: string, ownedShopId?:
 
 export async function buildRuntimeUserFromProductionAuth(authUser: AuthUserLike): Promise<UserAccount> {
   try {
-    await syncProfileFromAuth(authUser);
+    const unchanged = await syncProfileFromAuth(authUser);
     const [profile, client, barber, shop] = await Promise.all([
-      readProfile(authUser.id),
+      unchanged ?? readProfile(authUser.id),
       readClientByProfile(authUser.id),
       readBarberByProfile(authUser.id),
       readOwnedShopByProfile(authUser.id)

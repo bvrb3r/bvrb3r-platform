@@ -295,6 +295,31 @@ describe("production identity provisioning", () => {
     createSupabaseServerClientMock.mockResolvedValue(createSupabaseAdminMock(state));
   });
 
+  it.each(["preview","production"])("limits unchanged profile reuse to isolated staging (%s)", async env => {
+    vi.stubEnv("VERCEL_ENV",env);
+    vi.stubEnv("VERCEL_GIT_COMMIT_REF","staging/client-first-20261221");
+    vi.stubEnv("NEXT_PUBLIC_SUPABASE_URL","https://xtgothygxfdiifolfxwa.supabase.co");
+    try {
+      const user = {id:"test-client",email:"qa@example.test",email_confirmed_at:"2026-01-01T00:00:00Z"};
+      state.profiles.push({id:user.id,role:"client_user",full_name:"QA Client",email:user.email,
+        phone:"+18135550190",phone_verified_at:"2026-01-01T00:00:00Z",primary_onboarding_role:"client",onboarding_state:"active"});
+      state.clients.push({id:"client",profile_id:user.id});
+      const mock=createSupabaseAdminMock(state);
+      const reads=vi.spyOn(mock,"from");
+      createSupabaseAdminClientMock.mockReturnValue(mock);
+      createSupabaseServerClientMock.mockResolvedValue(mock);
+      const result=await applySignupRoleIntentForAuthUser(user,"barber");
+      expect(result).toMatchObject({role:"client",provisioned:false,deferredReason:"lane_already_exists"});
+      const count=()=>reads.mock.calls.filter(([table])=>table==="profiles").length;
+      expect(count()).toBe(env==="preview"?1:5);
+      state.profiles[0].full_name="  QA Client  ";
+      reads.mockClear();
+      await applySignupRoleIntentForAuthUser(user);
+      expect(count()).toBeGreaterThan(1);
+      expect(state.profiles[0].full_name).toBe("QA Client");
+    } finally { vi.unstubAllEnvs(); }
+  });
+
   it("provisions a missing profile row idempotently for an authenticated OAuth user", async () => {
     const authUser = {
       id: "auth-user-1",
