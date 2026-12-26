@@ -1,11 +1,11 @@
 import { cookies } from "next/headers";
 import { cache } from "react";
 import { resolveSessionIdentity, isIsolatedClientPreview } from "@/lib/auth/production-identity";
-import { DEMO_SESSION_COOKIE, resolveDemoUser } from "@/lib/auth/demo-auth";
-import { applyInternalOperatorAccessOverlay } from "@/lib/auth/internal-operator";
+import { DEMO_SESSION_COOKIE, resolveDemoUser, isPlatformAdminUser } from "@/lib/auth/demo-auth";
+import { applyInternalOperatorAccessOverlay, applyInternalOperatorAccessRecord, readOperatorAccess } from "@/lib/auth/internal-operator";
 import { SIGNUP_ROLE_INTENT_COOKIE } from "@/lib/auth/signup-role-intent";
 import { isDemoMode, runtimeConfig } from "@/lib/config/runtime";
-import { applyPlatformAdminOverlay } from "@/lib/platform-admin/service";
+import { applyPlatformAdminOverlay, getPlatformAccountStatus } from "@/lib/platform-admin/service";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 import type { UserAccount } from "@/types/domain";
 
@@ -64,7 +64,21 @@ async function resolveServerSession() {
     user_metadata: authUser.user_metadata as Record<string, unknown> | undefined
   };
 
-  const runtimeUser = await resolveSessionIdentity(identityUser, cookieStore.get(SIGNUP_ROLE_INTENT_COOKIE)?.value);
+  const roleIntent = cookieStore.get(SIGNUP_ROLE_INTENT_COOKIE)?.value;
+  if (isIsolatedClientPreview()) {
+    // All three checks depend only on this request's verified Supabase user.
+    // Resolve them together, then apply operator and platform rules in order.
+    const [identity,operator,status] = await Promise.all([
+      resolveSessionIdentity(identityUser,roleIntent),
+      readOperatorAccess(authUser.id),
+      getPlatformAccountStatus(authUser.id)
+    ]);
+    if (identity.id!==authUser.id) throw new Error("Session identity changed");
+    const resolved=applyInternalOperatorAccessRecord(identity,operator);
+    const user: UserAccount={...resolved,accountStatus:isPlatformAdminUser(resolved)?"active":status};
+    return {mode:"supabase" as const,authenticated:true,user};
+  }
+  const runtimeUser = await resolveSessionIdentity(identityUser,roleIntent);
 
   return {
     mode: "supabase" as const,

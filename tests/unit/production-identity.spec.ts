@@ -321,6 +321,26 @@ describe("production identity provisioning", () => {
         const normal=type==="barbers"?4:2;
         expect(reads.mock.calls.filter(([table])=>table===type)).toHaveLength(env==="preview"?1:normal);
       }
+      if(env==="preview"){
+        Object.assign(state.profiles[0],{
+          client_rows:[{id:"client",profile_id:user.id,reference_code:null}],staff_rows:[],shop_rows:[],barber_rows:[]
+        });
+        reads.mockClear();
+        expect((await resolveSessionIdentity(user)).clientId).toBe("client");
+        expect(reads.mock.calls.map(([table])=>table)).toEqual(["profiles"]);
+        for(const override of [
+          {staff_rows:[{location_id:"loc"}]}, {client_rows:[{profile_id:"different",id:"foreign"}]},
+          {barber_rows:[{id:"barber"}]}, {shop_rows:undefined}, {client_rows:[]}
+        ]) {
+          const copy={...state.profiles[0]};
+          Object.assign(state.profiles[0],override);
+          reads.mockClear();
+          expect((await resolveSessionIdentity(user)).clientId).toBe("client");
+          expect(reads.mock.calls.map(([table])=>table)).toContain("clients");
+          state.profiles[0]=copy;
+        }
+        delete state.profiles[0].client_rows;
+      }
       state.clients[0].id="replacement";
       expect((await resolveSessionIdentity(user)).clientId).toBe("replacement");
       state.profiles[0].full_name="  QA Client  ";

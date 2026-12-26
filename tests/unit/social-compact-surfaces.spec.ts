@@ -46,6 +46,17 @@ describe("social notifications, activity and inbox response projection", () => {
     expect(db.bucket.createSignedUrls).not.toHaveBeenCalled();
     expect(db.rpc).toHaveBeenCalledWith("user_social_v3", expect.objectContaining({ a: actor, op: "read", surface: "home" }));
   });
+  it.each(["activity","notifications","inbox","create"])("projects only the requested read on the verified preview for %s",async view=>{
+    vi.stubEnv("VERCEL_ENV","preview");
+    vi.stubEnv("VERCEL_GIT_COMMIT_REF","staging/client-first-20261221");
+    const data=await community(actor,"read",null,"",undefined,scopeFor(view),undefined,undefined,[],view);
+    expect(db.rpc).toHaveBeenCalledWith("user_social_v3",expect.objectContaining({op:"read",surface:view==="create"?"composer_summary":"social_summary"}));
+    expect(data.posts).toEqual([]);
+    expect(data.events).toEqual(fixture().events);
+    expect(data.contacts).toEqual(fixture().contacts);
+    expect(db.from).not.toHaveBeenCalled();
+    expect(db.bucket.createSignedUrls).not.toHaveBeenCalled();
+  });
   it("preserves the full signed feed for Home and other default callers", async () => {
     const data = await community(actor, "read", null, "", undefined, scopeFor("home"), undefined, undefined, [], "home");
     expect(data.posts[0]?.media).toBe("https://example.test/signed-image");
@@ -54,6 +65,8 @@ describe("social notifications, activity and inbox response projection", () => {
     expect(db.bucket.createSignedUrls).toHaveBeenCalledWith(["other/image.webp"], 300);
   });
   it("does not change mutation execution or returned notification counters", async () => {
+    vi.stubEnv("VERCEL_ENV","preview");
+    vi.stubEnv("VERCEL_GIT_COMMIT_REF","staging/client-first-20261221");
     const data = await community(actor, "clear_alerts", null, "", undefined, scopeFor("notifications"), undefined, undefined, [], "notifications");
     expect(db.rpc).toHaveBeenCalledWith("user_social_v3", expect.objectContaining({ a: actor, op: "clear_alerts", surface: "home" }));
     expect(data.posts).toEqual([]);

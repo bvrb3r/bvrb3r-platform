@@ -662,7 +662,31 @@ export function isIsolatedClientPreview() {
     && process.env.NEXT_PUBLIC_SUPABASE_URL === "https://xtgothygxfdiifolfxwa.supabase.co";
 }
 
-async function syncProfileFromAuth(authUser: AuthUserLike) {
+// Only accept an unambiguous single-client result. Mixed roles, incomplete
+// relationships and outdated PostgREST schemas use the canonical readers.
+async function readClientBundle(id: string, capture: (client: ClientRow) => void) {
+  const db = createSupabaseAdminClient();
+  if (!db) return readProfile(id);
+  const result = await db.from("profiles").select(
+    "id,role,full_name,email,phone,primary_onboarding_role,onboarding_state,phone_verified_at," +
+    "client_rows:clients!clients_profile_id_fkey(id,reference_code,profile_id)," +
+    "barber_rows:barbers!barbers_profile_id_fkey(id)," +
+    "shop_rows:shops!shops_owner_profile_id_fkey(id)," +
+    "staff_rows:staff_locations!staff_locations_profile_id_fkey(location_id)"
+  ).eq("id", id).maybeSingle();
+  if (result.error || !result.data) return readProfile(id);
+  const {client_rows,barber_rows,shop_rows,staff_rows,...profile} =
+    result.data as unknown as ProfileRow & Record<string,unknown>;
+  const client = Array.isArray(client_rows) ? (client_rows.length===1 ? client_rows[0] : null) : client_rows;
+  const empty = (rows: unknown) => rows===null || (Array.isArray(rows) && rows.length===0);
+  if (profile.id===id && client?.profile_id===id && typeof client.id==="string" && client.id &&
+      empty(barber_rows) && empty(shop_rows) && Array.isArray(staff_rows) && !staff_rows.length) {
+    capture({id:client.id,reference_code:client.reference_code ?? null});
+  }
+  return profile as ProfileRow;
+}
+
+async function syncProfileFromAuth(authUser: AuthUserLike, capture?: (client:ClientRow)=>void) {
   const supabase = await getSupabase();
   if (!supabase) {
     console.error("[auth] canonical profile sync skipped because no Supabase profile client is available", {
@@ -672,7 +696,8 @@ async function syncProfileFromAuth(authUser: AuthUserLike) {
     return;
   }
 
-  const profile = await readProfile(authUser.id);
+  const profile = capture && isIsolatedClientPreview()
+    ? await readClientBundle(authUser.id,capture) : await readProfile(authUser.id);
   const payload = getProfileSyncPayload(authUser, profile);
   // Preserve existing identities. New accounts cannot select privileges via metadata.
   const nextProfileRole = profile?.role ?? "client_user";
@@ -882,7 +907,7 @@ function getShopNameIntent(authUser: AuthUserLike) {
   return typeof value === "string" && value.trim().length >= 2 ? value.trim() : null;
 }
 
-type ClientRead = LaneRecordSnapshot & { profile: ProfileRow };
+type ClientRead = LaneRecordSnapshot & { profile: ProfileRow; noLocations?: boolean };
 
 export async function applySignupRoleIntentForAuthUser(authUser: AuthUserLike, requestedRole?: unknown) {
   return resolveSignup(authUser, requestedRole);
@@ -904,7 +929,8 @@ async function resolveSignup(
   provisioned: boolean;
   deferredReason?: "contact_verification_required" | "shop_setup_required" | "lane_already_exists";
 }> {
-  const unchanged = await syncProfileFromAuth(authUser);
+  const bundle: {client?:ClientRow} = {};
+  const unchanged = await syncProfileFromAuth(authUser,capture ? value=>{bundle.client=value} : undefined);
 
   let profile = unchanged ?? await readProfile(authUser.id);
   void _requestedRole;
@@ -928,7 +954,9 @@ async function resolveSignup(
   }
 
   if (!unchanged) profile = await readProfile(authUser.id);
-  const rows = await readLaneRecordSnapshot(authUser.id);
+  const singleClient = unchanged && persistedRole==="client" ? bundle.client : undefined;
+  const rows = singleClient ? { client:singleClient, barber:null, shop:null }
+    : await readLaneRecordSnapshot(authUser.id);
   const laneAlreadyExists = Boolean(
     (persistedRole === "client" && rows.client)
     || (persistedRole === "barber" && rows.barber)
@@ -937,7 +965,7 @@ async function resolveSignup(
 
   if (laneAlreadyExists) {
     if (unchanged && persistedRole === "client" && rows.client) {
-      capture?.({profile: unchanged, ...rows});
+      capture?.({profile: unchanged, ...rows, noLocations:Boolean(singleClient)});
     }
     return {
       role: persistedRole,
@@ -1547,7 +1575,7 @@ async function resolveRuntimeUser(authUser: AuthUserLike, snapshot?: ClientRead)
       profileRole: profile?.role,
       compensationModel: barber?.compensation_model ?? null
     });
-    const locationIds = await readLocationReferencesForProfile(authUser.id, shop?.id ?? null);
+    const locationIds = current?.noLocations ? [] : await readLocationReferencesForProfile(authUser.id, shop?.id ?? null);
     const hasLaneRecord = Boolean(
       (primaryRole === "client" && client)
       || (primaryRole === "barber" && barber)

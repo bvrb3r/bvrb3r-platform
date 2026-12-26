@@ -73,29 +73,32 @@ export async function applyInternalOperatorAccessOverlay(user: UserAccount): Pro
     return failClosed(user);
   }
 
+  return applyInternalOperatorAccessRecord(user,await readOperatorAccess(user.id));
+}
+
+// Caller must use the verified auth identity, never a request parameter.
+export async function readOperatorAccess(profileId:string): Promise<InternalOperatorAccessRecord|null> {
+  if(!profileId||profileId==="guest-user")return null;
   const supabase = createSupabaseAdminClient();
   if (!supabase) {
     console.error("[auth] internal operator access lookup unavailable", {
       reason: "service_role_not_configured"
     });
-    return failClosed(user);
+    return null;
   }
 
   const result = await supabase
     .from("internal_operator_access")
     .select("access_level, status")
-    .eq("profile_id", user.id)
+    .eq("profile_id", profileId)
     .maybeSingle();
 
   if (result.error) {
     console.error("[auth] internal operator access lookup failed", {
       code: result.error.code ?? "unknown"
     });
-    return failClosed(user);
+    return null;
   }
 
-  return applyInternalOperatorAccessRecord(
-    user,
-    result.data as InternalOperatorAccessRecord | null
-  );
+  return result.data as InternalOperatorAccessRecord | null;
 }

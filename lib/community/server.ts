@@ -1,4 +1,5 @@
 import "server-only";
+import { after } from "next/server";
 import {runFeedRead} from "./read-queue.mjs";
 import { createSupabaseAdminClient } from "@/lib/supabase/admin";
 import { isDemoMode } from "@/lib/config/runtime";
@@ -44,7 +45,16 @@ export async function community(actor:string, op="read", target:string|null=null
   }
   const media_key=publishing?JSON.stringify({keys,descriptions,token:token??crypto.randomUUID()}):null;
   // Apply backpressure only to reads. A write must never be replayed or timed out here.
-  const request = () => db.rpc("user_social_v3",{...scope,a:actor,op,target_id:target,content,media_key});
+  const preview = process.env.VERCEL_ENV==="preview" &&
+    process.env.VERCEL_GIT_COMMIT_REF==="staging/client-first-20261221";
+  // isolatedDatabase already requires the exact staging database. Only change the
+  // read projection. All actions and non-matching views keep their normal scope.
+  const compact = preview && op==="read" && (
+    (scope.surface==="home" && ["activity","notifications","inbox"].includes(responseView??"")) ||
+    (scope.surface==="create" && responseView==="create")
+  );
+  const surface = compact ? (responseView==="create" ? "composer_summary" : "social_summary") : scope.surface;
+  const request = () => db.rpc("user_social_v3",{...scope,surface,a:actor,op,target_id:target,content,media_key});
   const {data,error} = op === "read"
     ? await runFeedRead(() => request().abortSignal(AbortSignal.timeout(8000)))
     : await request();
@@ -58,8 +68,8 @@ export async function community(actor:string, op="read", target:string|null=null
   // but never render the returned feed or suggestions. Avoid signing unused
   // private media and looking up feed authors. Keep the authorized RPC and
   // response shape intact and preserve the default for other callers and writes.
-  if ((op === "read" || op === "clear_alerts") && scope.surface === "home"
-    && (responseView === "activity" || responseView === "notifications" || responseView === "inbox")) {
+  if (compact || ((op === "read" || op === "clear_alerts") && scope.surface === "home"
+    && (responseView === "activity" || responseView === "notifications" || responseView === "inbox"))) {
     return { ...result, posts: [], suggested: undefined };
   }
   // Only sign paths from the current authorized response. Never share URLs across viewers.
@@ -127,6 +137,9 @@ export async function community(actor:string, op="read", target:string|null=null
     }catch{ /* The queue is retried on the next profile visit. */ }
   }
 
-  await Promise.all([profiles(),signMedia(),loadInsights(),cleanup()]);
+  // Keep deletion cleanup synchronous. A profile visit only retries queued work.
+  const deferCleanup = preview && op==="read" && scope.surface==="profile";
+  if (deferCleanup) after(cleanup);
+  await Promise.all([profiles(),signMedia(),loadInsights(),deferCleanup ? undefined : cleanup()]);
   return result;
 }
