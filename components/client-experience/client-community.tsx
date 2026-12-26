@@ -39,6 +39,7 @@ function isCommunitySnapshot(value: unknown): value is Community {
     && result.posts.every(post => post && typeof post.id === "string" && typeof post.body === "string" && Array.isArray(post.replies) && !!post.badges);
 }
 export function ClientCommunity({
+  dashboardTiming,
   viewerId,
   name,
   initial,
@@ -50,6 +51,7 @@ export function ClientCommunity({
   term?: string;
   subject?: string | null;
   page?: number;
+  dashboardTiming?: string;
   viewerId?: string;
   name: string;
   initial: Community | null;
@@ -419,7 +421,7 @@ export function ClientCommunity({
           {!!data?.unread && <small>{data.unread}</small>}
         </SocialLink>
       </header>
-      <main id="social-content" tabIndex={-1} aria-busy={busy || loading}>
+      <main id="social-content" data-dashboard-timing={dashboardTiming} tabIndex={-1} aria-busy={busy || loading}>
         {!data ? (
           <section role="alert">
             <h2>{denied ? "Access interrupted" : "Community is unavailable"}</h2>

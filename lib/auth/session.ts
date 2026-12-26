@@ -27,6 +27,19 @@ async function applySessionOverlays(user: UserAccount) {
 
 // React scopes this to one server render. Always resolve again on the next request.
 const renderSession = cache(resolveServerSession);
+async function readVerifiedUser() {
+  const supabase = await createSupabaseServerClient();
+  const result = await supabase?.auth.getUser();
+  return result?.data.user;
+}
+const requestUser = cache(readVerifiedUser);
+
+// Used only to start the isolated, read-only eligibility check concurrently
+// with role resolution. The page must await the normal authorization guard.
+export async function verifiedPreviewSubject() {
+  if (!isIsolatedClientPreview() || isDemoMode()) return null;
+  return (await requestUser())?.id ?? null;
+}
 export async function getCurrentUserFromServer() {
   return isIsolatedClientPreview() ? renderSession() : resolveServerSession();
 }
@@ -43,9 +56,7 @@ async function resolveServerSession() {
     };
   }
 
-  const supabase = await createSupabaseServerClient();
-  const result = await supabase?.auth.getUser();
-  const authUser = result?.data.user;
+  const authUser = isIsolatedClientPreview() ? await requestUser() : await readVerifiedUser();
 
   if (!authUser) {
     return {

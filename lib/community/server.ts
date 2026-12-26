@@ -1,10 +1,13 @@
 import "server-only";
+import { isDashboardPreview, makeMediaResolver, type DashboardTiming, type PortraitRow } from "./dashboard-read";
 import { after } from "next/server";
 import {runFeedRead} from "./read-queue.mjs";
 import { createSupabaseAdminClient } from "@/lib/supabase/admin";
 import { isDemoMode } from "@/lib/config/runtime";
 import { scopeFor,type Scope,type Community } from "./model";
 import {preparePhoto,type PhotoOptions} from "./photo";
+
+const resolveMedia = makeMediaResolver();
 
 export function isolatedDatabase(){
   if (isDemoMode() || process.env.NEXT_PUBLIC_SUPABASE_URL?.replace(/\/$/,"") !== "https://xtgothygxfdiifolfxwa.supabase.co") throw Error("Isolated staging required");
@@ -19,7 +22,7 @@ export async function ageStatus(actor:string,date?:string):Promise<string>{
   return data;
 }
 
-export async function community(actor:string, op="read", target:string|null=null, content="", attachments?:File|File[],scope:Scope=scopeFor("home"),options?:PhotoOptions,token?:string,descriptions:string[]=[],responseView?:string):Promise<Community> {
+export async function community(actor:string, op="read", target:string|null=null, content="", attachments?:File|File[],scope:Scope=scopeFor("home"),options?:PhotoOptions,token?:string,descriptions:string[]=[],responseView?:string,timing?:DashboardTiming):Promise<Community> {
   const db=isolatedDatabase();
   const bucket=db.storage.from("client-community");
   const files=attachments ? [attachments].flat() : [];
@@ -54,10 +57,26 @@ export async function community(actor:string, op="read", target:string|null=null
     (scope.surface==="create" && responseView==="create")
   );
   const surface = compact ? (responseView==="create" ? "composer_summary" : "social_summary") : scope.surface;
-  const request = () => db.rpc("user_social_v3",{...scope,surface,a:actor,op,target_id:target,content,media_key});
-  const {data,error} = op === "read"
-    ? await runFeedRead(() => request().abortSignal(AbortSignal.timeout(8000)))
+  const dashboard = timing && isDashboardPreview() && op==="read" && target===null
+    && !files.length && !content && !scope.subject && !scope.page_no && !scope.term
+    && ["home","discover","profile","composer_summary","social_summary"].includes(surface) ? timing : undefined;
+  const queued = performance.now();
+  const request = () => db.rpc("user_social_v3", {
+    ...scope, surface, a:actor, op:dashboard ? "dashboard_read" : op, target_id:target, content, media_key
+  });
+  const {data:raw,error} = op === "read"
+    ? await runFeedRead(async () => {
+        const start = performance.now();
+        if (dashboard) dashboard.queueMs = Math.round(start - queued);
+        const response = await request().abortSignal(AbortSignal.timeout(8000));
+        if (dashboard) dashboard.queryMs = Math.round(performance.now() - start);
+        return response;
+      })
     : await request();
+  if (dashboard && (error || raw?.gate !== "eligible" || !Array.isArray(raw?.portraits)
+    || !Array.isArray(raw?.snapshot?.posts))) throw Error("Dashboard read unavailable");
+  const data = dashboard ? raw.snapshot : raw;
+  const portraits: PortraitRow[] | undefined = dashboard ? raw.portraits : undefined;
   if(error||!data||data.duplicate){
     if(keys.length && (data?.duplicate || error?.code==="P0001"))await bucket.remove(keys);
     if(data?.duplicate)return community(actor,"read",null,"",undefined,scope,undefined,undefined,[],responseView);
@@ -82,8 +101,8 @@ export async function community(actor:string, op="read", target:string|null=null
 
   async function profiles() {
     if (!authors.size) return;
-    const { data: rows } = await db.from("profiles")
-      .select("id,profile_photo_url,public_username").in("id", [...authors]);
+    const rows = portraits?.filter(row => authors.has(row.id)) ?? (await db.from("profiles")
+      .select("id,profile_photo_url,public_username").in("id", [...authors])).data;
     const owner = scope.surface === "profile" ? actor : scope.surface === "member" ? result.person?.id : null;
     if (owner) result.username = rows?.find(row => row.id === owner)?.public_username ?? null;
     const photos = new Map<string,string>();
@@ -106,11 +125,15 @@ export async function community(actor:string, op="read", target:string|null=null
 
   async function signMedia() {
     if (!keysToSign.length) return;
-    const signed = await bucket.createSignedUrls(keysToSign, 300);
-    const urls = new Map<string,string>();
-    for (const entry of signed.data ?? []) {
-      if (entry.path && entry.signedUrl) urls.set(entry.path,entry.signedUrl);
-    }
+    const urls = await resolveMedia(actor, keysToSign, async paths => {
+      const signed = await bucket.createSignedUrls(paths, 300);
+      if (dashboard && (signed.error || signed.data?.length !== paths.length ||
+          signed.data?.some(item => !item.signedUrl || !item.path || !paths.includes(item.path)))) {
+        throw Error("Media unavailable");
+      }
+      return signed.data ?? [];
+    }, dashboard);
+    if (dashboard && urls.size !== keysToSign.length) throw Error("Media unavailable");
     for (const post of media) {
       post.photos = (post.photos ?? []).map(key => urls.get(key) ?? "").filter(Boolean);
       post.video = post.media!.endsWith(".mp4");
@@ -140,6 +163,8 @@ export async function community(actor:string, op="read", target:string|null=null
   // Keep deletion cleanup synchronous. A profile visit only retries queued work.
   const deferCleanup = preview && op==="read" && scope.surface==="profile";
   if (deferCleanup) after(cleanup);
+  const mediaStart = performance.now();
   await Promise.all([profiles(),signMedia(),loadInsights(),deferCleanup ? undefined : cleanup()]);
+  if (dashboard) dashboard.mediaMs = Math.round(performance.now() - mediaStart);
   return result;
 }

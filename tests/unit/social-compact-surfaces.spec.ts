@@ -4,7 +4,9 @@ import { scopeFor, type Community } from "@/lib/community/model";
 const db = vi.hoisted(() => ({ rpc: vi.fn(), from: vi.fn(), bucket: { createSignedUrls: vi.fn() } }));
 vi.mock("@/lib/supabase/admin", () => ({ createSupabaseAdminClient: () => ({ rpc: db.rpc, from: db.from, storage: { from: () => db.bucket } }) }));
 vi.mock("@/lib/config/runtime", () => ({ isDemoMode: () => false }));
+vi.mock("next/server", () => ({ after: vi.fn() }));
 vi.mock("@/lib/community/photo", () => ({ preparePhoto: vi.fn() }));
+import { makeMediaResolver, startDashboardTiming } from "@/lib/community/dashboard-read";
 import { community } from "@/lib/community/server";
 
 const actor = "synthetic-member";
@@ -75,5 +77,47 @@ describe("social notifications, activity and inbox response projection", () => {
     expect(data.posts).toEqual([]);
     expect(data.readThrough).toBe(fixture().readThrough);
     expect(db.bucket.createSignedUrls).not.toHaveBeenCalled();
+  });
+});
+
+describe("protected staging dashboard", () => {
+  const enable = () => vi.stubEnv("VERCEL_GIT_COMMIT_REF","staging/client-first-20261221");
+  const load = (view:string) => community(actor, "read", null, "", undefined, scopeFor(view),
+    undefined, undefined, [], view, startDashboardTiming(0));
+  const reply = (data:unknown) => db.rpc.mockImplementation(() => ({
+    abortSignal:async () => ({ data, error:null }),
+  }));
+  it.each(["home","discover","profile","create","activity","notifications","inbox"])("reads %s with the embedded checks",async view=>{
+    enable();
+    reply({gate:"eligible",snapshot:fixture(),portraits:[]});
+    const result=await load(view);
+    expect(db.rpc).toHaveBeenCalledWith("user_social_v3",expect.objectContaining({op:"dashboard_read",a:actor}));
+    expect(db.from).not.toHaveBeenCalled();
+    expect(result).not.toHaveProperty("portraits");
+    expect(result).not.toHaveProperty("gate");
+    expect(result.events).toEqual(fixture().events);
+  });
+  it.each(["required","paused","underage","inactive",undefined])("rejects %s before signing",async gate=>{
+    enable();
+    reply({gate,snapshot:fixture(),portraits:[]});
+    await expect(load("home")).rejects.toThrow();
+    expect(db.bucket.createSignedUrls).not.toHaveBeenCalled();
+  });
+  it("does not share media across viewers or reuse revoked, expired or absent media",async ()=>{
+    let clock=0;
+    const resolve=makeMediaResolver(()=>clock);
+    const issue=vi.fn(async (paths:string[])=>paths.map(path=>({path,signedUrl:"link-"+clock})));
+    const t=startDashboardTiming(1);
+    expect((await resolve("a",["asset"],issue,t)).get("asset")).toBe("link-0");
+    clock=4000;
+    expect((await resolve("a",["asset"],issue,t)).get("asset")).toBe("link-0");
+    expect((await resolve("a",[],issue,t)).size).toBe(0);
+    expect((await resolve("b",["asset"],issue,t)).get("asset")).toBe("link-4000");
+    clock=45000;
+    expect((await resolve("a",["asset"],issue,t)).get("asset")).toBe("link-45000");
+    expect(issue).toHaveBeenCalledTimes(3);
+    expect(t.reused).toBe(1);
+    await resolve("a",["asset"],issue);
+    expect(issue).toHaveBeenCalledTimes(4);
   });
 });

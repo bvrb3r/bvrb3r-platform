@@ -6,10 +6,19 @@ import { community, ageStatus, isolatedDatabase } from "@/lib/community/server";
 import { scopeFor, socialView } from "@/lib/community/model";
 import { ClientCommunity } from "@/components/client-experience/client-community";
 
+import { verifiedPreviewSubject } from "@/lib/auth/session";
+import { isDashboardPreview, startDashboardTiming } from "@/lib/community/dashboard-read";
+
 type Params = { view?: string; id?: string; q?: string; page?: string };
 export default async function ClientDashboardPage({ searchParams }: { searchParams: Promise<Params> }) {
+  const started = performance.now();
+  const preview = isDashboardPreview();
+  const gate = preview ? verifiedPreviewSubject().then(async id =>
+    id ? { id, status: await ageStatus(id) } : null
+  ).catch(() => null) : null;
   const user = await getAuthorizedUser(["client_user", "barber_user", "shop_owner_user"]);
-  let status = await ageStatus(user.id).catch(() => "unavailable");
+  const verified = await gate;
+  let status = verified?.id === user.id ? verified.status : await ageStatus(user.id).catch(() => "unavailable");
   if (status === "required") {
     const receipt = z.string().uuid().safeParse((await cookies()).get("signup-age")?.value);
     const result = await isolatedDatabase().rpc("finish_signup_age", {
@@ -24,10 +33,15 @@ export default async function ClientDashboardPage({ searchParams }: { searchPara
   const page = typeof params.page === "string" ? params.page : undefined;
   const q = params.q;
   const scope = scopeFor(view, id, page, typeof q === "string" ? q : "");
-  const initial = await community(user.id, "read", null, "", undefined, scope, undefined, undefined, [], view).catch(() => null);
+  const timing = preview && !scope.subject && !scope.page_no && !scope.term &&
+    ["home","discover","profile","activity","create","notifications","inbox"].includes(view)
+    ? startDashboardTiming(performance.now()-started) : undefined;
+  const initial = await community(user.id, "read", null, "", undefined, scope, undefined, undefined, [], view, timing).catch(() => null);
+  if (timing) timing.totalMs = Math.round(performance.now()-started);
   return (
     <ClientCommunity
       key={[user.id, view, id, page, scope.term].join("/")}
+      dashboardTiming={timing ? JSON.stringify(timing) : undefined}
       viewerId={user.id}
       name={user.canonicalFullName ?? user.name}
       term={scope.term}
