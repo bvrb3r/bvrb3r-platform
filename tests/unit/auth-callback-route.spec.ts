@@ -221,3 +221,23 @@ describe("auth callback exchange route", () => {
     );
   });
 });
+
+describe("isolated staging recovery", () => {
+  it.each(["pkce_code_verifier_not_found", "invalid_grant"])("offers a safe retry for %s", async (code) => {
+    vi.stubEnv("NEXT_PUBLIC_SUPABASE_URL", "https://xtgothygxfdiifolfxwa.supabase.co");
+    vi.stubEnv("NEXT_PUBLIC_SUPABASE_ANON_KEY", "test-only");
+    try {
+      cookiesMock.mockResolvedValue({ getAll: () => [], get: () => undefined, set: vi.fn() });
+      createServerClientMock.mockReturnValue({ auth: { exchangeCodeForSession: vi.fn().mockResolvedValue({
+        error: { code, message: "internal provider details" }
+      }) } });
+      const res = await getAuthCallbackExchange(new Request("https://preview.invalid/auth/callback/exchange?type=recovery&code=sample"));
+      const reason = code === "pkce_code_verifier_not_found" ? "browser" : "expired";
+      expect(res.headers.get("location")).toBe("https://preview.invalid/forgot-password?retry=" + reason);
+      expect(res.headers.get("cache-control")).toBe("no-store");
+      expect(res.headers.get("referrer-policy")).toBe("no-referrer");
+    } finally {
+      vi.unstubAllEnvs();
+    }
+  });
+});

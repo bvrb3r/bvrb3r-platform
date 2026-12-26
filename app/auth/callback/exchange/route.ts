@@ -1,3 +1,4 @@
+import { isIsolatedRecoveryProject } from "@/lib/auth/password-recovery";
 import { createServerClient, type SetAllCookies } from "@supabase/ssr";
 import { cookies } from "next/headers";
 import { NextResponse } from "next/server";
@@ -59,6 +60,15 @@ export async function GET(request: Request) {
   const errorDescription = requestUrl.searchParams.get("error_description");
   const callbackType = requestUrl.searchParams.get("type");
   const isPasswordRecovery = callbackType === "recovery";
+
+  const stagingRecovery = isPasswordRecovery && isIsolatedRecoveryProject();
+  function retryRecovery(reason: "browser" | "expired") {
+    const response = NextResponse.redirect(new URL("/forgot-password?retry=" + reason, requestUrl.origin));
+    response.headers.set("Cache-Control", "no-store");
+    response.headers.set("Referrer-Policy", "no-referrer");
+    return response;
+  }
+  if (stagingRecovery && (error || !code)) return retryRecovery("expired");
 
   console.info("[auth] OAuth callback exchange entered", {
     requestId,
@@ -122,6 +132,9 @@ export async function GET(request: Request) {
 
   const { error: exchangeError } = await supabase.auth.exchangeCodeForSession(code);
   if (exchangeError) {
+    if (stagingRecovery) {
+      return retryRecovery(exchangeError.code === "pkce_code_verifier_not_found" ? "browser" : "expired");
+    }
     console.error("[auth] Supabase OAuth code exchange failed", {
       requestId,
       error: describeAuthError(exchangeError)
@@ -137,6 +150,7 @@ export async function GET(request: Request) {
   const { data: userData, error: userError } = await supabase.auth.getUser();
   const authUser = userData.user;
   if (!authUser) {
+    if (stagingRecovery) return retryRecovery("expired");
     console.error("[auth] OAuth exchange completed but no server session user was available", {
       requestId,
       error: userError ? describeAuthError(userError) : null

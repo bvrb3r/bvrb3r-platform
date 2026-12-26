@@ -1,3 +1,4 @@
+import { isIsolatedRecoveryProject } from "@/lib/auth/password-recovery";
 import type { Route } from "next";
 import { redirect } from "next/navigation";
 import { Suspense } from "react";
@@ -8,11 +9,10 @@ type ResetParams = { type?: string; code?: string; error?: string; error_code?: 
 export default async function ResetPasswordPage({ searchParams }: { searchParams: Promise<ResetParams> }) {
   const params = await searchParams;
   // Exchange once before mounting any browser auth listeners in the staging app.
-  if (
-    process.env.NEXT_PUBLIC_SUPABASE_URL?.replace(/\/$/, "") === "https://xtgothygxfdiifolfxwa.supabase.co" &&
-    params.type === "recovery" && typeof params.code === "string" && params.code &&
-    !params.error && !params.error_code
-  ) {
+  if (isIsolatedRecoveryProject() && params.type === "recovery") {
+    if (params.error || params.error_code || typeof params.code !== "string" || !params.code) {
+      redirect("/forgot-password?retry=expired");
+    }
     const query = new URLSearchParams({ type: "recovery", code: params.code });
     redirect(`/auth/callback/exchange?${query.toString()}` as Route);
   }

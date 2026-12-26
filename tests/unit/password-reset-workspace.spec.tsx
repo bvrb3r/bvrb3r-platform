@@ -193,7 +193,7 @@ describe("password reset workspaces", () => {
     });
     fireEvent.submit(screen.getByRole("button", { name: "Verify code" }).closest("form")!);
 
-    await screen.findByText(/Set a fresh key/);
+    await screen.findByText(/Choose a new password/);
     fireEvent.change(screen.getByLabelText("New recovery password"), {
       target: { value: "new-secure-password" }
     });
@@ -253,7 +253,7 @@ describe("password reset workspaces", () => {
 
     await waitFor(() => {
       expect(updateUserMock).toHaveBeenCalledWith({ password: "new-secure-password" });
-      expect(signOutMock).toHaveBeenCalledWith({ scope: "local" });
+      expect(signOutMock).toHaveBeenCalledWith({ scope: "global" });
       expect(screen.getByText("Password updated. Please log in with your new password.")).toBeInTheDocument();
     });
 
@@ -334,4 +334,17 @@ it("uses an email reset link without displaying unavailable SMS options", async 
   fireEvent.click(screen.getByRole("button", {name: "Send reset link"}));
   expect(await screen.findByRole("status")).toHaveTextContent("If an account exists");
   expect(resetPasswordForEmail).toHaveBeenCalledWith("qa@example.invalid", {redirectTo: "https://bvrb3r.app/reset-password"});
+});
+
+it("guides staging users back to the requesting browser without sending another email automatically", () => {
+  vi.stubEnv("NEXT_PUBLIC_SUPABASE_URL", "https://xtgothygxfdiifolfxwa.supabase.co");
+  try {
+    createSupabaseBrowserClientMock.mockClear();
+    render(<RecoveryLinkForm retry="browser" />);
+    expect(screen.getByRole("alert")).toHaveTextContent("Return to the window");
+    expect(screen.getByText(/address bar/)).toBeVisible();
+    expect(createSupabaseBrowserClientMock).not.toHaveBeenCalled();
+  } finally {
+    vi.unstubAllEnvs();
+  }
 });
