@@ -11,7 +11,7 @@ const maxFile = 512 * 1024;
 const maxBytes = 3 * maxFile;
 const ttl = 45_000;
 
-// A fresh authenticated snapshot must still contain a signed reference.
+// Only the server can substitute an eligible reference from a fresh read.
 // The lookup key contains neither a query string nor a bearer token.
 export function photoKey(viewer: string | undefined, src: ImageProps["src"]) {
   if (!viewer || typeof src !== "string" || !src.startsWith(storage + prefix)) return;
@@ -28,7 +28,8 @@ const tags = new Map<string, string>();
 
 function cachedKey(viewer: string | undefined, src: ImageProps["src"]) {
   if (!viewer || typeof src !== "string" || !src.startsWith(localPath)) return;
-  const key = tags.get(src.slice(localPath.length));
+  const [tag] = src.slice(localPath.length).split("&", 1);
+  const key = tags.get(tag);
   return key && JSON.parse(key)[0] === viewer ? key : undefined;
 }
 
@@ -39,7 +40,7 @@ async function advertise(key: string, active: () => boolean) {
     if (!active()) return;
     const tag = Array.from(new Uint8Array(hash, 0, 16), n => n.toString(16).padStart(2, "0")).join("");
     tags.set(tag, key);
-    const recent = [...tags.keys()].slice(-6);
+    const recent = [...tags.keys()].slice(-7);
     document.cookie = "__Host-b3-pictures=" + recent.join(".") + "; Max-Age=30; Path=/; SameSite=Strict; Secure";
   } catch { /* Disabled cookies or unavailable digest support use normal signing. */ }
 }

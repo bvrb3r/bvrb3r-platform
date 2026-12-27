@@ -12,13 +12,16 @@ export function pictureTag(viewer: string, path: string) {
 }
 
 // No names, paths, credentials or access decisions are accepted from the hint.
-// The only candidates are immutable files in the current authorized Home read.
-export function splitHomePhotos(viewer: string, authorized: string[], hint?: string) {
-  const tags = new Set(hint && hint.length <= 197 ? hint.split(".").filter(x => digestPattern.test(x)) : []);
+// The only candidates are immutable files in the current authorized screen.
+export function splitDashboardPhotos(
+  viewer: string, authorized: string[], hint?: string,
+  source: "home" | "discover" | "profile" = "home",
+) {
+  const tags = new Set(hint && hint.length <= 230 ? hint.split(".").filter(x => digestPattern.test(x)) : []);
   const links = new Map<string, string>();
   if (tags.size) for (const path of authorized) {
     const tag = pictureTag(viewer, path);
-    if (tag && tags.has(tag)) links.set(path, "/api/community/feed?homePhoto=" + tag);
+    if (tag && tags.has(tag)) links.set(path, "/api/community/feed?homePhoto=" + tag + (source === "home" ? "" : "&from=" + source));
   }
   return { links, remaining: authorized.filter(path => !links.has(path)) };
 }

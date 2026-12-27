@@ -1,4 +1,4 @@
-import { currentPhoto, pictureTag, splitHomePhotos } from "@/lib/community/photo-hints";
+import { currentPhoto, pictureTag, splitDashboardPhotos } from "@/lib/community/photo-hints";
 import {beforeEach, expect, it, vi} from "vitest";
 import { GET } from "@/app/api/community/feed/route";
 const mock=vi.hoisted(()=>({get:vi.fn(),query:vi.fn(),preview:vi.fn()}));
@@ -51,10 +51,10 @@ function recover(hint=tag, dest="image"){
   }}));
 }
 it("does not use hints for absent paths, videos, other viewers or overlong lists",()=>{
-  expect(splitHomePhotos("viewer",[path],tag).links.size).toBe(1);
-  expect(splitHomePhotos("other",[path],tag).links.size).toBe(0);
-  expect(splitHomePhotos("viewer",[],tag).links.size).toBe(0);
-  expect(splitHomePhotos("viewer",[path],tag.repeat(8)).remaining).toEqual([path]);
+  expect(splitDashboardPhotos("viewer",[path],tag).links.size).toBe(1);
+  expect(splitDashboardPhotos("other",[path],tag).links.size).toBe(0);
+  expect(splitDashboardPhotos("viewer",[],tag).links.size).toBe(0);
+  expect(splitDashboardPhotos("viewer",[path],tag.repeat(8)).remaining).toEqual([path]);
   expect(pictureTag("viewer",path.replace("webp","mp4"))).toBeNull();
   expect(currentPhoto("viewer",tag,[signed.replace("supabase.co","example.org")])).toBeNull();
   expect(currentPhoto("viewer",tag,[signed.split("?")[0]])).toBeNull();
@@ -77,4 +77,18 @@ it("rejects malformed hints, other viewers and newly unavailable photos",async()
   expect((await recover(pictureTag("other",path)!)).status).toBe(404);
   mock.get.mockResolvedValue({mode:"supabase",authenticated:false});
   expect((await recover()).status).toBe(403);
+});
+
+it.each(["profile","discover"] as const)("restricts a stale image to its %s source",async source=>{
+  const url=splitDashboardPhotos("viewer",[path],tag,source).links.get(path)!;
+  expect(url).toContain("&from="+source);
+  mock.query.mockResolvedValue({posts:[],person:{avatar:signed},suggested:[{avatar:signed}]});
+  expect((await recover(tag+"&from="+source)).status).toBe(302);
+  expect(mock.query.mock.calls[0][5].surface).toBe(source);
+  expect(mock.query.mock.calls[0][11]).toBe(source==="profile"?undefined:"");
+  expect((await recover(tag)).status).toBe(404);
+});
+it("never accepts arbitrary photo scopes",async()=>{
+  expect((await recover(tag+"&from=chat")).status).toBe(400);
+  expect(mock.query).not.toHaveBeenCalled();
 });

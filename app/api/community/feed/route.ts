@@ -17,18 +17,25 @@ export async function GET(req: Request) {
   const h = req.headers;
   if (h.get("sec-fetch-site") !== "same-origin" ||
       (h.has("origin") && h.get("origin") !== new URL(req.url).origin)) return fail(403);
-  const tag = new URL(req.url).searchParams.get("homePhoto");
+  const search = new URL(req.url).searchParams;
+  const tag = search.get("homePhoto");
   if (tag !== null) {
+    const source = search.get("from") ?? "home";
+    if (source !== "home" && source !== "discover" && source !== "profile") return fail(400);
     if (h.get("sec-fetch-dest") !== "image" || !/^[a-f0-9]{32}$/.test(tag)) return fail(400);
     try {
       const { user, authenticated, mode } = await getCurrentUserFromServer();
       if (mode !== "supabase" || !authenticated || user.accountStatus !== "active" ||
           user.role !== "client_user") return fail(403);
       // No caller-selected subject, key or redirect target. Re-evaluate the
-      // current Home feed without hints before returning a short-lived link.
-      const home = await community(user.id, "read", null, "", undefined, scopeFor("home"),
-        undefined, undefined, [], "home", startDashboardTiming(0), "");
-      const url = currentPhoto(user.id, tag, home.posts.flatMap(p => [p.avatar, p.media, ...(p.photos ?? [])]));
+      // current authorized screen without hints before returning a short-lived link.
+      const snapshot = await community(user.id, "read", null, "", undefined, scopeFor(source),
+        undefined, undefined, [], source, startDashboardTiming(0), source === "profile" ? undefined : "");
+      const url = currentPhoto(user.id, tag, [
+        ...snapshot.posts.flatMap(p => [p.avatar, p.media, ...(p.photos ?? [])]),
+        ...(source === "profile" ? [snapshot.person?.avatar] : []),
+        ...(source === "discover" ? (snapshot.suggested ?? []).map(p => p.avatar) : []),
+      ]);
       return url ? new Response(null, { status: 302, headers: {
         ...headers, "Referrer-Policy": "no-referrer", Location: url,
       } }) : fail(404);

@@ -4,8 +4,8 @@ import { createContext, useContext, type AnchorHTMLAttributes, type ReactNode } 
 
 import styles from "./community.module.css";
 
-// Enabled by the server only on the isolated dashboard. Keep the primary shell
-// warm without scheduling a request for every tag, post, author or settings link.
+// The isolated dashboard already mounts its navigation shell. Even a partial
+// speculative route can trigger authenticated middleware before any click.
 export const LimitSocialPrefetch = createContext(false);
 const primary = new Set(["home","discover","create","activity","profile","notifications","inbox"]);
 const root = "/dashboard/client";
@@ -30,7 +30,7 @@ type SocialLinkProps = LinkProps<string> & Omit<AnchorHTMLAttributes<HTMLAnchorE
 
 export function SocialLink({ children, ...props }: SocialLinkProps) {
   const limited = useContext(LimitSocialPrefetch);
-  if (limited && props.prefetch == null && !primaryDestination(props.href)) {
+  if (limited && props.prefetch == null) {
     return <Link {...props} prefetch={false}>{children}<Pending /></Link>;
   }
   return <Link {...props}>{children}<Pending /></Link>;

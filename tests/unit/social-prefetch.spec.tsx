@@ -9,7 +9,7 @@ vi.mock("next/link", () => ({
 
 describe("bounded preview link requests", () => {
   it.each(["/dashboard/client", "/dashboard/client?view=inbox", "/dashboard/client?view=notifications",
-    {pathname:"/dashboard/client",query:{view:"profile"}}] as const)("retains primary loading shell for %s", href => {
+    {pathname:"/dashboard/client",query:{view:"profile"}}] as const)("identifies the primary destination for %s", href => {
       expect(primaryDestination(href)).toBe(true);
   });
   it.each(["?view=member&id=x","/dashboard/client?view=discover&q=one","/dashboard/client?view=home&view=create",
@@ -21,4 +21,10 @@ describe("bounded preview link requests", () => {
     expect(renderToStaticMarkup(item)).toContain("undefined");
     expect(renderToStaticMarkup(<LimitSocialPrefetch.Provider value={true}>{item}</LimitSocialPrefetch.Provider>)).toContain("false");
   });
+});
+
+it("avoids speculative authentication on primary links only in preview",()=>{
+  const item=<SocialLink href="/dashboard/client">Home</SocialLink>;
+  expect(renderToStaticMarkup(item)).toContain("undefined");
+  expect(renderToStaticMarkup(<LimitSocialPrefetch.Provider value>{item}</LimitSocialPrefetch.Provider>)).toContain("false");
 });

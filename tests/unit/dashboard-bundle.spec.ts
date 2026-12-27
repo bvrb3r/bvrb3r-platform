@@ -5,8 +5,8 @@ import { community } from "@/lib/community/server";
 import { scopeFor } from "@/lib/community/model";
 import { makeMediaResolver, startDashboardTiming } from "@/lib/community/dashboard-read";
 
-const mock=vi.hoisted(()=>({rpc:vi.fn(), get:vi.fn(), after:vi.fn()}));
-vi.mock("next/headers",()=>({headers:async()=>({get:mock.get})}));
+const mock=vi.hoisted(()=>({rpc:vi.fn(), get:vi.fn(), after:vi.fn(), hint:vi.fn()}));
+vi.mock("next/headers",()=>({headers:async()=>({get:mock.get}),cookies:async()=>({get:mock.hint})}));
 vi.mock("@/lib/supabase/admin",()=>({createSupabaseAdminClient:()=>({rpc:mock.rpc,storage:{from:()=>({})}})}));
 vi.mock("next/server",()=>({after:mock.after}));
 vi.mock("@/lib/config/runtime",()=>({isDemoMode:()=>false}));
@@ -127,5 +127,18 @@ describe("request-local layout evidence", () => {
     vi.stubEnv("VERCEL_ENV","production");
     expect(await stagingRead(actor)).toBeNull();
     expect(mock.rpc).not.toHaveBeenCalled();
+  });
+});
+
+describe("foreground dashboard reads", () => {
+  it.each(["home","profile","discover","activity","inbox","notifications","create"])("limits hints for %s",async view=>{
+    mock.get.mockImplementation(k=>k===viewHeader?view:"empty");
+    mock.hint.mockReturnValue({value:"tag"});
+    const data={inputs,view,payload:prepared().payload};
+    mock.rpc.mockReturnValue({abortSignal:async()=>({data})});
+    expect((await stagingRead(actor))?.prepared?.photoHints)
+      .toBe(["home","profile","discover"].includes(view)?"tag":undefined);
+    mock.get.mockImplementation(k=>k===viewHeader?view:"document");
+    expect((await stagingRead(actor))?.prepared?.photoHints).toBeUndefined();
   });
 });

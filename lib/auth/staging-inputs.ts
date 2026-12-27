@@ -2,7 +2,7 @@ import "server-only";
 import { cookies, headers } from "next/headers";
 import { isDashboardView, viewHeader, type DashboardView } from "@/lib/community/dashboard-hint";
 import { DashboardReadUnavailable } from "@/lib/community/dashboard-recovery";
-import { ReadQueueError, runFeedRead, runWindowRead } from "@/lib/community/read-queue.mjs";
+import { ReadQueueError, runFeedRead } from "@/lib/community/read-queue.mjs";
 import { cache } from "react";
 import { z } from "zod";
 import { isDashboardPreview } from "@/lib/community/dashboard-read";
@@ -65,14 +65,14 @@ export const stagingRead = cache(async (subject: string): Promise<{
     view = h.get(viewHeader);
     // A non-sensitive cache hint can only affect how authorized images arrive.
     // Never defer native image loading for full document visits.
-    if (view === "home" && h.get("sec-fetch-dest") === "empty") {
+    if ((view === "home" || view === "discover" || view === "profile") && h.get("sec-fetch-dest") === "empty") {
       photoHints = (await cookies()).get("__Host-b3-pictures")?.value;
     }
   } catch { view = null; }
   if (isDashboardView(view)) {
-    const schedule = view === "home" || view === "discover" ? runWindowRead : runFeedRead;
+    // Give foreground pages a single FIFO slot. Only follow-up slices use the narrower window queue.
     const queued = performance.now();
-    return schedule(async () => {
+    return runFeedRead(async () => {
       const start = performance.now();
       const result = await db.rpc("staging_dashboard_bundle_v1", {
         subject_id: subject, destination: view,

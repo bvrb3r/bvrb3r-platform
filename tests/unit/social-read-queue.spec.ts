@@ -1,5 +1,5 @@
 import {describe,expect,it,vi} from "vitest";
-import {createReadQueue} from "@/lib/community/read-queue.mjs";
+import {createReadQueue,runFeedRead,runWindowRead} from "@/lib/community/read-queue.mjs";
 
 describe("bounded social reads",()=>{
   it("keeps requests separate, ordered, and within the server limit",async()=>{
@@ -38,4 +38,20 @@ describe("bounded social reads",()=>{
     expect(work).not.toHaveBeenCalled();
     await expect(queue(work)).resolves.toBe(1);
   });
+});
+
+it("keeps foreground slots available during pagination without raising the shared cap",async()=>{
+  const started:string[]=[];
+  let release!:()=>void;
+  const latch=new Promise<void>(resolve=>{release=resolve;});
+  const work=async(name:string)=>{started.push(name);await latch;return name;};
+  const page=Array.from({length:4},()=>runWindowRead(()=>work("page")));
+  await new Promise(r=>setTimeout(r,0));
+  const main=Array.from({length:3},()=>runFeedRead(()=>work("main")));
+  await new Promise(r=>setTimeout(r,0));
+  const first=started.slice();
+  release();
+  await Promise.all([...page,...main]);
+  expect(first).toEqual(["page","page","main","main"]);
+  expect(started).toHaveLength(7);
 });

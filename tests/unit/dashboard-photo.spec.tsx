@@ -78,3 +78,11 @@ it("maps every cached photo to the server fingerprint without exporting its URL"
   expect(tag).toBe(pictureTag("viewer",id+"/"+id+".webp"));
   expect(tag).not.toContain("fixture");
 });
+
+it("keeps a mismatched or expired photo hint on the authorized retrieval path",async()=>{
+  const pool=createPhotoPool();
+  const fetcher=vi.fn();
+  vi.stubGlobal("fetch",fetcher);
+  await expect(pool.get("stale","/api/community/feed?homePhoto=missing&from=profile")).rejects.toThrow("Recheck");
+  expect(fetcher).not.toHaveBeenCalled();
+});
