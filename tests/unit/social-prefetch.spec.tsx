@@ -9,11 +9,11 @@ vi.mock("next/link", () => ({
 
 describe("bounded preview link requests", () => {
   it.each(["/dashboard/client", "/dashboard/client?view=inbox", "/dashboard/client?view=notifications",
-    {pathname:"/dashboard/client",query:{view:"profile"}}])("retains primary loading shell for %s", href => {
+    {pathname:"/dashboard/client",query:{view:"profile"}}] as const)("retains primary loading shell for %s", href => {
       expect(primaryDestination(href)).toBe(true);
   });
   it.each(["?view=member&id=x","/dashboard/client?view=discover&q=one","/dashboard/client?view=home&view=create",
-    {pathname:"/dashboard/client",query:{view:"profile",page:2}}])("excludes secondary link %s", href => {
+    {pathname:"/dashboard/client",query:{view:"profile",page:2}}] as const)("excludes secondary link %s", href => {
       expect(primaryDestination(href)).toBe(false);
   });
   it("changes the default only inside the isolated preview", () => {
