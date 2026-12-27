@@ -26,12 +26,16 @@ export async function middleware(request: NextRequest) {
   }
 
   const requestHeaders = new Headers(request.headers);
+  let verifyDashboardToken = false;
   if (process.env.VERCEL_ENV === "preview" &&
       process.env.VERCEL_GIT_COMMIT_REF === "staging/client-first-20261221" &&
       process.env.NEXT_PUBLIC_SUPABASE_URL === "https://xtgothygxfdiifolfxwa.supabase.co") {
     requestHeaders.delete(viewHeader);
     const view = dashboardHint(request.method, request.nextUrl);
-    if (view && !request.headers.has("next-router-prefetch")) requestHeaders.set(viewHeader, view);
+    if (view && !request.headers.has("next-router-prefetch") && !request.headers.has("next-action")) {
+      requestHeaders.set(viewHeader, view);
+      verifyDashboardToken = true;
+    }
   }
   let response = NextResponse.next({
     request: {
@@ -49,6 +53,12 @@ export async function middleware(request: NextRequest) {
         },
         setAll(cookiesToSet: Array<{ name: string; value: string; options: CookieOptions }>) {
           cookiesToSet.forEach(({ name, value }) => request.cookies.set(name, value));
+          if (verifyDashboardToken) {
+            // Forward a refreshed cookie to this render as well as the browser.
+            const refreshed = request.headers.get("cookie");
+            if (refreshed) requestHeaders.set("cookie", refreshed);
+            else requestHeaders.delete("cookie");
+          }
           response = NextResponse.next({
             request: {
               headers: requestHeaders
@@ -61,6 +71,19 @@ export async function middleware(request: NextRequest) {
       }
     }
   );
+
+  // Staging GETs only. Verify the signature and expiry here. The page and
+  // layouts still require a fresh getUser() and canonical account checks.
+  // Never forward a subject or use claims as permission to fetch data.
+  if (verifyDashboardToken) {
+    const { data, error } = await supabase.auth.getClaims();
+    const claims = data?.claims;
+    if (error || !claims?.sub || claims.role !== "authenticated" ||
+        claims.iss !== process.env.NEXT_PUBLIC_SUPABASE_URL + "/auth/v1") {
+      return redirectToLogin(request);
+    }
+    return response;
+  }
 
   const { data, error } = await supabase.auth.getUser();
   if (error || !data.user) {

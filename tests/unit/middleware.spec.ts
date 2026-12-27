@@ -111,4 +111,64 @@ describe("phase 0 auth middleware", () => {
       expect(unstable_doesMiddlewareMatch({ config, nextConfig: {}, url })).toBe(false);
     }
   });
+
+  describe("staging dashboard token verification", () => {
+    const issuer = "https://xtgothygxfdiifolfxwa.supabase.co";
+    const base = "https://preview.vercel.app/dashboard/client";
+    const claims = { sub: "test-user", iss: issuer + "/auth/v1", role: "authenticated" };
+    const getClaims = vi.fn();
+    beforeEach(() => {
+      process.env.VERCEL_ENV = "preview";
+      process.env.VERCEL_GIT_COMMIT_REF = "staging/client-first-20261221";
+      process.env.NEXT_PUBLIC_SUPABASE_URL = issuer;
+      getClaims.mockReset().mockResolvedValue({ data: { claims }, error: null });
+      getUserMock.mockResolvedValue({ data: { user: { id: claims.sub } }, error: null });
+      createServerClientMock.mockReturnValue({ auth: { getClaims, getUser: getUserMock } });
+    });
+    it.each(["home","discover","activity","profile","notifications","create","inbox"])(
+      "verifies %s at the edge without a redundant user lookup", async view => {
+        const response = await middleware(new NextRequest(base + "?view=" + view, {
+          headers: { "x-bvrb3r-dashboard-view": "stale" }
+        }));
+        expect(getClaims).toHaveBeenCalledOnce();
+        expect(getUserMock).not.toHaveBeenCalled();
+        expect(response.headers.get("location")).toBeNull();
+        expect(response.headers.get("x-middleware-request-x-bvrb3r-dashboard-view")).toBe(view);
+        expect([...response.headers.values()].join(" ")).not.toContain(claims.sub);
+      });
+    it.each(["expired","no data","no subject","wrong issuer","role"])("denies %s", async kind => {
+      const invalid = { ...claims, ...(kind === "no subject" && {sub: ""}),
+        ...(kind === "wrong issuer" && {iss:"https://other.invalid"}),
+        ...(kind === "role" && {role:"anon"}) };
+      getClaims.mockResolvedValue({ data: kind === "no data" ? null : {claims:invalid},
+        error: kind === "expired" ? Error("expired") : null });
+      const response = await middleware(new NextRequest(base));
+      expect(response.headers.get("location")).toContain("/login?");
+      expect(getUserMock).not.toHaveBeenCalled();
+    });
+    it("forwards refreshed cookies only to the active request and its response", async () => {
+      createServerClientMock.mockImplementationOnce((_url,_key,config) => ({
+        auth:{getClaims:async()=>{
+          config.cookies.setAll([{name:"test-cookie",value:"renewed",options:{path:"/"}}]);
+          return {data:{claims},error:null};
+        }}
+      }));
+      const response = await middleware(new NextRequest(base, {headers:{cookie:"test-cookie=old"}}));
+      expect(response.headers.get("x-middleware-request-cookie")).toContain("test-cookie=renewed");
+      expect(response.cookies.get("test-cookie")?.value).toBe("renewed");
+    });
+    it.each(["production","other project","branch","post","search","role","action","prefetch"])(
+      "keeps the existing server check on %s",async mode=>{
+        if(mode==="production") process.env.VERCEL_ENV="production";
+        if(mode==="other project") process.env.NEXT_PUBLIC_SUPABASE_URL="https://other.invalid";
+        if(mode==="branch") process.env.VERCEL_GIT_COMMIT_REF="other";
+        const url=mode==="role"?base+"/book":mode==="search"?base+"?q=one":base;
+        const headers = new Headers();
+        if (mode==="action") headers.set("next-action","one");
+        if (mode==="prefetch") headers.set("next-router-prefetch","1");
+        await middleware(new NextRequest(url,{method:mode==="post"?"POST":"GET",headers}));
+        expect(getClaims).not.toHaveBeenCalled();
+        expect(getUserMock).toHaveBeenCalledOnce();
+      });
+  });
 });

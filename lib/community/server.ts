@@ -103,7 +103,7 @@ export async function community(actor:string, op="read", target:string|null=null
   }
   // Enrichment mutates entries. Keep the request-scoped source untouched.
   const {data:raw,error} = prepared
-    ? { data: structuredClone(prepared.payload) as {gate?: string; snapshot?: Community & { feedChanged?: boolean }; portraits?: PortraitRow[]}, error: null }
+    ? { data: structuredClone(prepared.payload) as {gate?: string; snapshot?: Community & { feedChanged?: boolean }; portraits?: PortraitRow[]; cleanupPending?: boolean}, error: null }
     : op === "read" ? await read() : await request();
   if (windowed && !error) {
     if (raw?.gate !== "eligible") throw new FeedDenied();
@@ -222,7 +222,9 @@ export async function community(actor:string, op="read", target:string|null=null
 
   // Keep deletion cleanup synchronous. A profile visit only retries queued work.
   const deferCleanup = preview && op==="read" && scope.surface==="profile";
-  if (deferCleanup) after(cleanup);
+  // Only a fresh, authorized dashboard response can report an empty queue.
+  // Preserve the retry path for older RPCs, positive results and failed reads.
+  if (deferCleanup && !(dashboard && raw?.cleanupPending === false)) after(cleanup);
   const mediaStart = performance.now();
   await Promise.all([profiles(),signMedia(),loadInsights(),deferCleanup ? undefined : cleanup()]);
   if (dashboard) dashboard.mediaMs = Math.round(performance.now() - mediaStart);

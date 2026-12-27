@@ -95,4 +95,12 @@ describe("private staging reads",()=>{
     await expect(read()).rejects.toThrow("fail");
     expect((await read()).get("x")).toBe("ok");
   });
+  it.each([false,true,undefined,"false"])("respects explicit empty queue evidence (%s)",async cleanupPending=>{
+    const data:PreparedRead={...prepared(),view:"profile",
+      payload:{gate:"eligible",portraits:[],snapshot:{posts:[]},cleanupPending}};
+    await community(actor,"read",null,"",undefined,scopeFor("profile"),undefined,undefined,[],
+      "profile",startDashboardTiming(0),undefined,data);
+    expect(mock.after).toHaveBeenCalledTimes(cleanupPending===false?0:1);
+    expect(mock.rpc).not.toHaveBeenCalled();
+  });
 });
