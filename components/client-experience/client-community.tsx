@@ -20,7 +20,7 @@ import { HomeSuggestions } from "./home-suggestions";
 import { Connections, Suggestions } from "./social-connections";
 import { SocialPost } from "./social-post";
 import { SocialAction } from "./social-action";
-import { SocialLink } from "./social-link";
+import { LimitSocialPrefetch, SocialLink } from "./social-link";
 import { SocialNavigation } from "./social-navigation";
 import { enableSocialQaMetrics, recordSocialQaPageReady } from "./social-qa-metrics";
 import Form from "next/form";
@@ -437,6 +437,7 @@ export function ClientCommunity({
     </>
   );
   return (
+    <LimitSocialPrefetch.Provider value={dashboardTiming !== undefined}>
     <div className={styles.shell}>
       <a className={styles.skip} href="#social-content">
         Skip to content
@@ -1138,5 +1139,6 @@ export function ClientCommunity({
       </main>
       <SocialNavigation active={activeTab} />
     </div>
+    </LimitSocialPrefetch.Provider>
   );
 }

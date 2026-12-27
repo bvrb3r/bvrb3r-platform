@@ -1,3 +1,5 @@
+import { DashboardReadUnavailable, withDashboardRecovery } from "@/lib/community/dashboard-recovery";
+import { DashboardRetry } from "@/components/client-experience/dashboard-retry";
 import { stagingRead } from "@/lib/auth/staging-inputs";
 import { cookies } from "next/headers";
 import { z } from "zod";
@@ -19,7 +21,8 @@ export default async function ClientDashboardPage({ searchParams }: { searchPara
     const read = await stagingRead(id);
     return { id, status: read?.inputs.eligibility ?? await ageStatus(id), prepared: read?.prepared };
   }).catch(() => null) : null;
-  const user = await getAuthorizedUser(["client_user", "barber_user", "shop_owner_user"]);
+  const user = await withDashboardRecovery(getAuthorizedUser(["client_user", "barber_user", "shop_owner_user"]));
+  if (user instanceof DashboardReadUnavailable) return <DashboardRetry view={user.view} />;
   const verified = await gate;
   let status = verified?.id === user.id ? verified.status : await ageStatus(user.id).catch(() => "unavailable");
   if (status === "required") {

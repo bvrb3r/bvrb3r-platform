@@ -38,7 +38,7 @@ vi.mock("@/lib/culture/service", () => ({
   resolveCultureComposerAccess: resolveCultureComposerAccessMock
 }));
 
-vi.mock("@/lib/community/server",()=>({community:vi.fn().mockResolvedValue({badges:{barber:false,shop:false},posts:[],requests:{},events:[],hidden:[]})}));
+vi.mock("@/lib/community/server",()=>({ageStatus:vi.fn().mockResolvedValue("eligible"),community:vi.fn().mockResolvedValue({badges:{barber:false,shop:false},posts:[],requests:{},events:[],hidden:[]})}));
 vi.mock("next/navigation", () => ({
   redirect: redirectMock
 }));

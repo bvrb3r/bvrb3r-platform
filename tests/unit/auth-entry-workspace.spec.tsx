@@ -40,6 +40,8 @@ describe("auth entry workspace", () => {
     createSupabaseBrowserClientMock.mockReturnValue({
       auth: {
         signInWithOAuth: signInWithOAuthMock,
+        getUser: vi.fn().mockResolvedValue({data:{user:null}}),
+        onAuthStateChange: vi.fn(() => ({data:{subscription:{unsubscribe:vi.fn()}}})),
         signUp: signUpMock
       }
     });
@@ -146,20 +148,25 @@ describe("auth entry workspace", () => {
   });
 
   it("keeps the previous username after a conflict and saves the next choice", async () => {
-    const save = vi.fn().mockResolvedValueOnce({status:409,ok:false})
-      .mockResolvedValueOnce({ok:true,json:async()=>({available:false})}).mockResolvedValue({ok:true});
+    // First the availability check passes. Another user then wins the claim.
+    const save = vi.fn().mockResolvedValueOnce({ok:true,json:async()=>({available:true})})
+      .mockResolvedValueOnce({status:409,ok:false})
+      .mockResolvedValueOnce({ok:true,json:async()=>({available:false})}).mockResolvedValue({ok:true,json:async()=>({available:true})});
     vi.stubGlobal("fetch", save);
     render(<ChooseUsername current="andre" />);
     fireEvent.click(screen.getByText("Change username"));
     fireEvent.change(screen.getByLabelText("Username"), {target:{value:"taken"}});
+    await waitFor(() => expect(screen.getByText("Save username")).toBeEnabled());
     fireEvent.click(screen.getByText("Save username"));
     expect(await screen.findByRole("alert")).toBeVisible();
     fireEvent.click(screen.getByText("Cancel"));
     expect(screen.getByText("@andre")).toBeVisible();
     fireEvent.click(screen.getByText("Change username"));
     fireEvent.change(screen.getByLabelText("Username"), {target:{value:"@AndreNew"}});
+    await waitFor(() => expect(screen.getByText("Save username")).toBeEnabled());
     fireEvent.click(screen.getByText("Save username"));
-    expect(await screen.findByText("@andrenew")).toBeVisible();
+    await screen.findByText("Change username");
+    expect(screen.getByText("@andrenew")).toBeVisible();
     expect(save).toHaveBeenLastCalledWith("/api/auth/username",expect.objectContaining({
       body:JSON.stringify({username:"andrenew",action:"claim",previous:"andre"})
     }));
@@ -168,15 +175,19 @@ describe("auth entry workspace", () => {
   it("starts email signup as client with no role picker", async () => {
     render(<AuthEntryWorkspace mode="signup" />);
 
-    expect(screen.queryByRole("radio")).toBeNull(); expect(screen.getByRole("button", { name: "Create account" })).toBeEnabled();
+    expect(screen.queryByRole("radio")).toBeNull(); expect(screen.getByRole("button", { name: "Continue to email confirmation" })).toBeEnabled();
 
-    vi.stubGlobal("fetch", vi.fn().mockResolvedValue({ok:true, json:async()=>({available:true})}));
+    const fetchMock = vi.fn(async (url: string) => ({
+      ok:true, json:async()=>url==="/api/auth/signup-age" ? {receipt:"test-age-receipt"} : {available:true}
+    }));
+    vi.stubGlobal("fetch", fetchMock);
+    fireEvent.change(screen.getByLabelText(/date of birth/i), {target:{ value:"1990-05-12" }});
     fireEvent.change(screen.getByLabelText("Username"), { target: { value: "@Fresh_Barber" } });
     fireEvent.change(screen.getByPlaceholderText("Full name"), { target: { value: "Fresh Barber" } });
     fireEvent.change(screen.getByPlaceholderText("Phone number"), { target: { value: "(813) 555-0199" } });
     fireEvent.change(screen.getByPlaceholderText("Email"), { target: { value: "fresh@bvrb3r.app" } });
     fireEvent.change(screen.getByPlaceholderText("Password"), { target: { value: "safe-password-1" } });
-    fireEvent.click(screen.getByRole("button", { name: "Create account" }));
+    fireEvent.click(screen.getByRole("button", { name: "Continue to email confirmation" }));
 
     await waitFor(() => {
       expect(signUpMock).toHaveBeenCalledWith({
@@ -187,6 +198,7 @@ describe("auth entry workspace", () => {
           data: {
             full_name: "Fresh Barber",
             signup_username: "fresh_barber",
+            signup_age_receipt: "test-age-receipt",
             phone: "(813) 555-0199",
             signup_role_intent: "client",
             primary_onboarding_role: "client"
@@ -194,20 +206,39 @@ describe("auth entry workspace", () => {
         }
       });
     });
+    expect(await screen.findByRole("heading", {name:"Confirm your email"})).toBeVisible();
+  });
+
+  it("blocks provider signup before eligibility is confirmed", async () => {
+    const fetchMock = vi.fn().mockResolvedValue({ok:false, status:422});
+    vi.stubGlobal("fetch", fetchMock);
+    render(<AuthEntryWorkspace mode="signup" />);
+    const google = screen.getByRole("button", {name:"Continue with Google"});
+    fireEvent.click(google);
+    expect(await screen.findByRole("alert")).toHaveTextContent(/date of birth/i);
+    expect(fetchMock).not.toHaveBeenCalled();
+    fireEvent.change(screen.getByLabelText(/date of birth/i), {target:{value:"2020-05-12"}});
+    fireEvent.click(google);
+    await waitFor(()=>expect(screen.getByRole("alert")).toHaveTextContent(/18 or older/i));
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+    expect(fetchMock).toHaveBeenCalledWith("/api/auth/signup-age",expect.anything());
+    expect(signInWithOAuthMock).not.toHaveBeenCalled();
   });
 
   it("persists signup role intent before starting Google OAuth from signup", async () => {
     const fetchMock = vi.fn().mockResolvedValue({
       ok: true,
-      json: vi.fn().mockResolvedValue({ ok: true })
+      json: vi.fn().mockResolvedValue({ ok: true, receipt:"provider-test-receipt" })
     });
     vi.stubGlobal("fetch", fetchMock);
     render(<AuthEntryWorkspace mode="signup" />);
 
+    fireEvent.change(screen.getByLabelText(/date of birth/i), {target:{value:"1990-05-12"}});
     fireEvent.click(screen.getByRole("button", { name: "Continue with Google" }));
 
     await waitFor(() => {
-      expect(fetchMock).toHaveBeenCalledWith("/api/auth/signup-intent", expect.objectContaining({
+      expect(fetchMock).toHaveBeenNthCalledWith(1,"/api/auth/signup-age",expect.anything());
+      expect(fetchMock).toHaveBeenNthCalledWith(2,"/api/auth/signup-intent", expect.objectContaining({
         method: "POST",
         body: JSON.stringify({ role: "client" })
       }));
@@ -227,7 +258,7 @@ describe("auth entry workspace", () => {
     vi.stubEnv("NEXT_PUBLIC_GOOGLE_AUTH_ENABLED", "false");
     render(<AuthEntryWorkspace mode="signup" />);
     expect(screen.queryByRole("button", { name: /Continue with/ })).toBeNull();
-    expect(screen.getByRole("button", { name: "Create account" })).toBeEnabled();
+    expect(screen.getByRole("button", { name: "Continue to email confirmation" })).toBeEnabled();
   });
 
   it("keeps password whitespace and prevents duplicate requests through network failure", async () => {

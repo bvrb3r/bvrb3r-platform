@@ -1,7 +1,8 @@
 import "server-only";
 import { headers } from "next/headers";
 import { isDashboardView, viewHeader, type DashboardView } from "@/lib/community/dashboard-hint";
-import { runFeedRead, runWindowRead } from "@/lib/community/read-queue.mjs";
+import { DashboardReadUnavailable } from "@/lib/community/dashboard-recovery";
+import { ReadQueueError, runFeedRead, runWindowRead } from "@/lib/community/read-queue.mjs";
 import { cache } from "react";
 import { z } from "zod";
 import { isDashboardPreview } from "@/lib/community/dashboard-read";
@@ -65,7 +66,7 @@ export const stagingRead = cache(async (subject: string): Promise<{
       const result = await db.rpc("staging_dashboard_bundle_v1", {
         subject_id: subject, destination: view,
       }).abortSignal(AbortSignal.timeout(8000));
-      if (result.error) throw new Error("Dashboard lookup unavailable");
+      if (result.error) throw new DashboardReadUnavailable(view, "lookup");
       if (!result.data) return null; // Mixed roles and controlled accounts use canonical guards.
       const inputs = validated(subject, result.data.inputs);
       if (!inputs || result.data.view !== view || !result.data.payload) throw new Error("Invalid dashboard bundle");
@@ -73,6 +74,12 @@ export const stagingRead = cache(async (subject: string): Promise<{
         subject, view, payload: result.data.payload,
         queueMs: Math.round(start - queued), queryMs: Math.round(performance.now() - start),
       } };
+    }).catch((error: unknown) => {
+      if (error instanceof ReadQueueError) throw new DashboardReadUnavailable(view, "busy");
+      if (error instanceof Error && (error.name === "AbortError" || error.name === "TimeoutError")) {
+        throw new DashboardReadUnavailable(view, "lookup");
+      }
+      throw error;
     });
   }
   const result = await db.rpc("staging_session_inputs_v1", { subject_id: subject });

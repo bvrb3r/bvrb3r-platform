@@ -1,3 +1,5 @@
+import { DashboardReadUnavailable, withDashboardRecovery } from "@/lib/community/dashboard-recovery";
+import { DashboardRetry } from "@/components/client-experience/dashboard-retry";
 import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 import { ProtectedSessionBoundary } from "@/components/auth/protected-session-boundary";
@@ -10,7 +12,9 @@ import { roleToEntitlementRole } from "@/lib/entitlements/domain";
 import { KIOSK_DEVICE_COOKIE, parseKioskDeviceCookieValue } from "@/lib/kiosk/device";
 
 export default async function PlatformLayout({ children }: { children: React.ReactNode }) {
-  const [{ user, authenticated }, cookieStore] = await Promise.all([getCurrentUserFromServer(), cookies()]);
+  const [session, cookieStore] = await Promise.all([withDashboardRecovery(getCurrentUserFromServer()), cookies()]);
+  if (session instanceof DashboardReadUnavailable) return <DashboardRetry view={session.view} />;
+  const { user, authenticated } = session;
   if (!authenticated) {
     redirect("/login");
   }
