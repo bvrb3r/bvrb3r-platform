@@ -55,3 +55,94 @@ it("keeps foreground slots available during pagination without raising the share
   expect(first).toEqual(["page","page","main","main"]);
   expect(started).toHaveLength(7);
 });
+
+describe("staging dashboard queue", () => {
+  function gate() {
+    let open!: () => void;
+    const wait = new Promise<void>(resolve => { open = resolve; });
+    return { wait, open };
+  }
+
+  it("lets another viewer pass a slow read without replaying it", async () => {
+    vi.useFakeTimers();
+    try {
+      const queue = createReadQueue(1, 32, 4000, 110);
+      const first = gate();
+      const started: string[] = [];
+      const pending = queue(async () => { started.push("first"); await first.wait; return "one"; });
+      const other = queue(async () => { started.push("other"); return "two"; });
+      await vi.advanceTimersByTimeAsync(109);
+      expect(started).toEqual(["first"]);
+      await vi.advanceTimersByTimeAsync(1);
+      await expect(other).resolves.toBe("two");
+      first.open();
+      await expect(pending).resolves.toBe("one");
+      expect(started).toEqual(["first","other"]);
+      expect(vi.getTimerCount()).toBe(0);
+    } finally { vi.useRealTimers(); }
+  });
+
+  it("caps two long calls at two, preserves arrival order and releases on errors", async () => {
+    vi.useFakeTimers();
+    try {
+      const queue = createReadQueue(1, 3, 4000, 110);
+      const a = gate(), b = gate();
+      const started: number[] = [];
+      const first = queue(async () => { started.push(1); await a.wait; throw new Error("read failure"); });
+      const checked = expect(first).rejects.toThrow("read failure");
+      const second = queue(async () => { started.push(2); await b.wait; return 2; });
+      const third = queue(async () => { started.push(3); return 3; });
+      const fourth = queue(async () => { started.push(4); return 4; });
+      await vi.advanceTimersByTimeAsync(600);
+      expect(started).toEqual([1,2]);
+      a.open();
+      await checked;
+      await expect(Promise.all([third,fourth])).resolves.toEqual([3,4]);
+      expect(started).toEqual([1,2,3,4]);
+      b.open();
+      await expect(second).resolves.toBe(2);
+      expect(vi.getTimerCount()).toBe(0);
+    } finally { vi.useRealTimers(); }
+  });
+
+  it("withdraws the extra slot immediately when the slow call finishes", async () => {
+    vi.useFakeTimers();
+    try {
+      const queue = createReadQueue(1, 32, 4000, 110);
+      const a = gate(), b = gate();
+      const first = queue(() => a.wait);
+      const second = queue(() => b.wait);
+      const work = vi.fn(async () => "third");
+      const third = queue(work);
+      await vi.advanceTimersByTimeAsync(120);
+      a.open();
+      await first;
+      await vi.advanceTimersByTimeAsync(80);
+      expect(work).not.toHaveBeenCalled();
+      b.open();
+      await second;
+      await expect(third).resolves.toBe("third");
+      expect(work).toHaveBeenCalledTimes(1);
+      expect(vi.getTimerCount()).toBe(0);
+    } finally { vi.useRealTimers(); }
+  });
+
+  it("never revives a timed-out waiter or overfills a queue", async () => {
+    vi.useFakeTimers();
+    try {
+      const queue = createReadQueue(1, 1, 50, 110);
+      const a = gate();
+      const first = queue(() => a.wait);
+      const queued = vi.fn(async () => "expired");
+      const expired = expect(queue(queued)).rejects.toThrow("expired");
+      await expect(queue(queued)).rejects.toThrow("busy");
+      await vi.advanceTimersByTimeAsync(220);
+      await expired;
+      expect(queued).not.toHaveBeenCalled();
+      await expect(queue(async () => "new")).resolves.toBe("new");
+      a.open();
+      await first;
+      expect(vi.getTimerCount()).toBe(0);
+    } finally { vi.useRealTimers(); }
+  });
+});
