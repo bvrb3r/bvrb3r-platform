@@ -1,5 +1,5 @@
 "use client";
-import Image from "next/image";
+import { DashboardPhoto as Image } from "./dashboard-photo";
 import {useState} from "react";
 import styles from "./community.module.css";
 

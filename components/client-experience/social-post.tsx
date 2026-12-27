@@ -2,7 +2,7 @@
 
 import { Report } from "./social-safety";
 import { useEffect, useRef, useState } from "react";
-import Image from "next/image";
+import { DashboardPhoto as Image } from "./dashboard-photo";
 import { Bookmark, Heart, MessageCircle, Send } from "lucide-react";
 import { Portrait } from "./portrait";
 import { SocialAction } from "./social-action";

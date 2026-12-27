@@ -133,10 +133,14 @@ export async function community(actor:string, op="read", target:string|null=null
   // Only sign paths from the current authorized response. Never share URLs across viewers.
   const media = result.posts.filter(post => post.media);
   const keysToSign = [...new Set(media.flatMap(post => [post.media!, ...(post.photos ?? [])]))];
-  const authors = new Set(result.posts.map(post => post.author));
-  if (result.person) authors.add(result.person.id);
+  // Feed story chips use initials. The viewer object supplies a search key,
+  // not a portrait, unless the viewer is also present as a visible author.
+  const authors = new Set(result.posts.filter(post => !windowed || !post.story).map(post => post.author));
+  if (!windowed && result.person) authors.add(result.person.id);
   if (scope.surface === "profile") authors.add(actor);
-  for (const candidate of result.suggested ?? []) authors.add(candidate.id);
+  if (!windowed || surface === "discover") {
+    for (const candidate of result.suggested ?? []) authors.add(candidate.id);
+  }
 
   const issueDashboard = batchSigning(async paths => {
     const signed = await bucket.createSignedUrls(paths, 300);

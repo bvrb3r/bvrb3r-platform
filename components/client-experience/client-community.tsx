@@ -24,6 +24,7 @@ import { LimitSocialPrefetch, SocialLink } from "./social-link";
 import { SocialNavigation } from "./social-navigation";
 import { enableSocialQaMetrics, recordSocialQaPageReady } from "./social-qa-metrics";
 import Form from "next/form";
+import { PhotoViewer } from "./dashboard-photo";
 import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { Clapperboard, Heart, MessageCircle, Search } from "lucide-react";
 import type { Community, Entry } from "@/lib/community/model";
@@ -437,6 +438,7 @@ export function ClientCommunity({
     </>
   );
   return (
+    <PhotoViewer.Provider value={dashboardTiming && !denied ? viewerId : undefined}>
     <LimitSocialPrefetch.Provider value={dashboardTiming !== undefined}>
     <div className={styles.shell}>
       <a className={styles.skip} href="#social-content">
@@ -1140,5 +1142,6 @@ export function ClientCommunity({
       <SocialNavigation active={activeTab} />
     </div>
     </LimitSocialPrefetch.Provider>
+    </PhotoViewer.Provider>
   );
 }

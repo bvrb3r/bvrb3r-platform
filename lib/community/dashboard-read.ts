@@ -61,23 +61,47 @@ export function makeMediaResolver(now: () => number = Date.now, reuseMs = 45000)
     }
     const missing = Array.from(new Set(paths.filter(path => !urls.has(path))));
     if (missing.length) {
-      // Join a concurrent identical batch only for this viewer and path set.
-      // Keep post media and portrait pools separate. Never retain a failed promise.
-      const batch = JSON.stringify([viewer, [...missing].sort()]);
-      const existing = timing ? pending.get(batch) : undefined;
-      const task = existing ?? issue(missing);
-      if (timing && !existing && pending.size < 64) pending.set(batch, task);
-      let issued: Link[];
-      try { issued = await task; }
-      finally { if (pending.get(batch) === task) pending.delete(batch); }
-      for (const item of issued) {
-        if (!item.path || !item.signedUrl || !missing.includes(item.path)) continue;
-        urls.set(item.path, item.signedUrl);
-        if (timing && !existing && now() < started + ttl) {
-          if (entries.size >= 256) entries.delete(entries.keys().next().value!);
-          entries.set(key(item.path), { expires: started + ttl, url: item.signedUrl });
+      // A Profile and a feed can overlap without requesting identical batches.
+      // A request may join only its own viewer's currently authorized paths.
+      const joined = new Map<Promise<Link[]>, Set<string>>();
+      const fresh: string[] = [];
+      for (const path of missing) {
+        const task = timing && pending.get(key(path));
+        if (!task) fresh.push(path);
+        else {
+          const subset = joined.get(task) ?? new Set<string>();
+          subset.add(path);
+          joined.set(task, subset);
         }
       }
+      const own = fresh.length ? issue(fresh) : undefined;
+      if (own && timing) {
+        for (const path of fresh) {
+          if (pending.size >= 256) break;
+          pending.set(key(path), own);
+        }
+      }
+      const collect = async (task: Promise<Link[]>, subset: Set<string>, owner: boolean) => {
+        try {
+          for (const { path, signedUrl } of await task) {
+            if (!path || !signedUrl || !subset.has(path) || urls.has(path)) continue;
+            urls.set(path, signedUrl);
+            if (timing && !owner) timing.reused++;
+            if (timing && owner && now() < started + ttl) {
+              if (entries.size >= 256) entries.delete(entries.keys().next().value!);
+              entries.set(key(path), { expires: started + ttl, url: signedUrl });
+            }
+          }
+        } finally {
+          if (owner && timing) for (const path of subset) {
+            if (pending.get(key(path)) === task) pending.delete(key(path));
+          }
+        }
+      };
+      await Promise.all([
+        ...Array.from(joined, ([task, subset]) => collect(task, subset, false)),
+        own && collect(own, new Set(fresh), true),
+      ]);
     }
     return urls;
   };

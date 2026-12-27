@@ -209,3 +209,43 @@ describe("three-post preview read contract",()=>{
     expect(db.rpc).toHaveBeenCalledOnce();
   });
 });
+
+describe("overlapping authorized sign requests", () => {
+  it("joins only the matching viewer and subset, without leaking extra URLs",async()=>{
+    const resolve=makeMediaResolver();
+    const issue=vi.fn(async(paths:string[])=>paths.map(path=>({path,signedUrl:"url-"+path})));
+    const timing=startDashboardTiming(0);
+    const [a,b,c]=await Promise.all([
+      resolve("one",["A","B"],issue,timing),
+      resolve("one",["B","C"],issue,timing),
+      resolve("two",["B"],issue,timing),
+    ]);
+    expect(issue.mock.calls.map(args=>args[0])).toEqual([["A","B"],["C"],["B"]]);
+    expect([...a.keys()]).toEqual(["A","B"]);
+    expect([...b.keys()].sort()).toEqual(["B","C"]);
+    expect([...c.keys()]).toEqual(["B"]);
+    expect(timing.reused).toBe(1);
+  });
+  it("clears rejected paths and retries without caching absent ones",async()=>{
+    const resolve=makeMediaResolver();
+    const timing=startDashboardTiming(0);
+    const bad=vi.fn().mockRejectedValueOnce(Error("offline")).mockResolvedValueOnce([]);
+    await expect(resolve("one",["A"],bad,timing)).rejects.toThrow("offline");
+    expect((await resolve("one",["A"],bad,timing)).size).toBe(0);
+    expect(bad).toHaveBeenCalledTimes(2);
+  });
+  it("skips unrendered viewer portraits but keeps visible authors on a feed",async()=>{
+    vi.stubEnv("VERCEL_GIT_COMMIT_REF","staging/client-first-20261221");
+    const id="abcdef01-2345-6789-abcd-abcdef012345";
+    const snapshot={...fixture(),feedNext:false,feedMore:false,person:{id}};
+    snapshot.posts[0]!.media=null;
+    db.rpc.mockImplementation(()=>({abortSignal:async()=>({data:{gate:"eligible",snapshot:structuredClone(snapshot),
+      portraits:[{id,profile_photo_url:id+"/avatar-ffff.webp"}]}, error:null})}));
+    const read=()=>community(id,"read",null,"",undefined,scopeFor("home"),undefined,undefined,[],"home",startDashboardTiming(0),"");
+    await read();
+    expect(db.bucket.createSignedUrls).not.toHaveBeenCalled();
+    snapshot.posts[0]!.author=id;
+    await read();
+    expect(db.bucket.createSignedUrls).toHaveBeenCalledOnce();
+  });
+});
