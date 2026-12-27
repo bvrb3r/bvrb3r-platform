@@ -1,4 +1,7 @@
 import "server-only";
+import { headers } from "next/headers";
+import { isDashboardView, viewHeader, type DashboardView } from "@/lib/community/dashboard-hint";
+import { runFeedRead, runWindowRead } from "@/lib/community/read-queue.mjs";
 import { cache } from "react";
 import { z } from "zod";
 import { isDashboardPreview } from "@/lib/community/dashboard-read";
@@ -25,21 +28,58 @@ const schema = z.object({
 
 export type StagingInputs = z.infer<typeof schema>;
 
-// This cache lasts only for the current React server render. The input is the
-// subject returned by auth.getUser(). Never read an ID from route parameters.
-export const stagingInputs = cache(async (subject: string): Promise<StagingInputs | null> => {
-  if (!isDashboardPreview() || !id.safeParse(subject).success) return null;
-  const db = createSupabaseAdminClient();
-  if (!db) return null;
-  const result = await db.rpc("staging_session_inputs_v1", { subject_id: subject });
-  // Absence includes mixed roles, explicit control records and operator accounts.
-  // Use the full readers when the shortcut cannot prove the exact case.
-  if (result.error || !result.data) return null;
-  const parsed = schema.safeParse(result.data);
+export type PreparedRead = {
+  subject: string;
+  view: DashboardView;
+  payload: unknown;
+  queueMs: number;
+  queryMs: number;
+};
+
+function validated(subject: string, value: unknown): StagingInputs | null {
+  const parsed = schema.safeParse(value);
   if (!parsed.success) return null;
   const input = parsed.data;
   if (input.subject !== subject || input.profile.id !== subject || input.client.profile_id !== subject) {
     throw new Error("Unexpected staging subject");
   }
   return input;
+}
+
+// React discards this cache after the current server render. The key is the
+// subject from auth.getUser(), never an email, header or client-supplied ID.
+export const stagingRead = cache(async (subject: string): Promise<{
+  inputs: StagingInputs;
+  prepared?: PreparedRead;
+} | null> => {
+  if (!isDashboardPreview() || !id.safeParse(subject).success) return null;
+  const db = createSupabaseAdminClient();
+  if (!db) return null;
+  let view: string | null;
+  try { view = (await headers()).get(viewHeader); } catch { view = null; }
+  if (isDashboardView(view)) {
+    const schedule = view === "home" || view === "discover" ? runWindowRead : runFeedRead;
+    const queued = performance.now();
+    return schedule(async () => {
+      const start = performance.now();
+      const result = await db.rpc("staging_dashboard_bundle_v1", {
+        subject_id: subject, destination: view,
+      }).abortSignal(AbortSignal.timeout(8000));
+      if (result.error) throw new Error("Dashboard lookup unavailable");
+      if (!result.data) return null; // Mixed roles and controlled accounts use canonical guards.
+      const inputs = validated(subject, result.data.inputs);
+      if (!inputs || result.data.view !== view || !result.data.payload) throw new Error("Invalid dashboard bundle");
+      return { inputs, prepared: {
+        subject, view, payload: result.data.payload,
+        queueMs: Math.round(start - queued), queryMs: Math.round(performance.now() - start),
+      } };
+    });
+  }
+  const result = await db.rpc("staging_session_inputs_v1", { subject_id: subject });
+  const inputs = result.error ? null : validated(subject, result.data);
+  return inputs ? { inputs } : null;
 });
+
+export async function stagingInputs(subject: string): Promise<StagingInputs | null> {
+  return (await stagingRead(subject))?.inputs ?? null;
+}

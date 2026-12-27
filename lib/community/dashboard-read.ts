@@ -34,7 +34,10 @@ type Link = { path: string | null; signedUrl: string | null };
 // Only for immutable media in a freshly authorized snapshot. Caller must supply
 // the paths returned by the database on THIS read. Never cache eligibility,
 // account records, feed results, drafts, messages or a decision to allow access.
-export function makeMediaResolver(now: () => number = Date.now) {
+export function makeMediaResolver(now: () => number = Date.now, reuseMs = 45000) {
+  // Expire well before the 300-second signed lifetime. A hit never renews it.
+  const ttl = Math.min(150000, Math.max(0, reuseMs));
+  const pending = new Map<string, Promise<Link[]>>();
   const entries = new Map<string, { expires: number; url: string }>();
   return async function resolve(
     viewer: string,
@@ -56,16 +59,23 @@ export function makeMediaResolver(now: () => number = Date.now) {
         }
       }
     }
-    const missing = paths.filter(path => !urls.has(path));
+    const missing = Array.from(new Set(paths.filter(path => !urls.has(path))));
     if (missing.length) {
-      for (const item of await issue(missing)) {
+      // Join a concurrent identical batch only for this viewer and path set.
+      // Keep post media and portrait pools separate. Never retain a failed promise.
+      const batch = JSON.stringify([viewer, [...missing].sort()]);
+      const existing = timing ? pending.get(batch) : undefined;
+      const task = existing ?? issue(missing);
+      if (timing && !existing && pending.size < 64) pending.set(batch, task);
+      let issued: Link[];
+      try { issued = await task; }
+      finally { if (pending.get(batch) === task) pending.delete(batch); }
+      for (const item of issued) {
         if (!item.path || !item.signedUrl || !missing.includes(item.path)) continue;
         urls.set(item.path, item.signedUrl);
-        // The signed lifetime is 300s. Bound reuse to 45s within this server
-        // worker, for this viewer only, and never extend expiry on a hit.
-        if (timing && now() < started + 45000) {
+        if (timing && !existing && now() < started + ttl) {
           if (entries.size >= 256) entries.delete(entries.keys().next().value!);
-          entries.set(key(item.path), { expires: started + 45000, url: item.signedUrl });
+          entries.set(key(item.path), { expires: started + ttl, url: item.signedUrl });
         }
       }
     }

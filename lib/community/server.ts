@@ -1,19 +1,21 @@
+import type { PreparedRead } from "@/lib/auth/staging-inputs";
 import "server-only";
 import { batchSigning, isDashboardPreview, makeMediaResolver, type DashboardTiming, type PortraitRow } from "./dashboard-read";
 import { after } from "next/server";
-import {createReadQueue, runFeedRead} from "./read-queue.mjs";
+import {runWindowRead, runFeedRead} from "./read-queue.mjs";
 import { createSupabaseAdminClient } from "@/lib/supabase/admin";
 import { isDemoMode } from "@/lib/config/runtime";
 import { scopeFor,type Scope,type Community } from "./model";
 import {preparePhoto,type PhotoOptions} from "./photo";
 
-// The authorized feed query ranks posts and resolves visibility. Limit competing
-// window reads per preview worker while keeping the shared cap for other reads.
-const windowQueue = createReadQueue(2, 16, 4000);
-const resolveMedia = makeMediaResolver();
+// Only immutable, currently authorized paths can be reused across renders.
+const resolveMedia = makeMediaResolver(Date.now, 150000);
 // Keep the two bounded pools independent. A portrait is only reusable after
 // the current authorized result names its owner and exact immutable path.
-const resolvePortraits = makeMediaResolver();
+const resolvePortraits = makeMediaResolver(Date.now, 150000);
+// Back off repeated empty background checks for the same profile. Synchronous
+// deletion, a nonempty queue and failed lookups always retain normal behavior.
+const emptyCleanupUntil = new Map<string, number>();
 
 export function isolatedDatabase(){
   if (isDemoMode() || process.env.NEXT_PUBLIC_SUPABASE_URL?.replace(/\/$/,"") !== "https://xtgothygxfdiifolfxwa.supabase.co") throw Error("Isolated staging required");
@@ -31,7 +33,14 @@ export async function ageStatus(actor:string,date?:string):Promise<string>{
 export class FeedChanged extends Error {}
 export class FeedDenied extends Error {}
 
-export async function community(actor:string, op="read", target:string|null=null, content="", attachments?:File|File[],scope:Scope=scopeFor("home"),options?:PhotoOptions,token?:string,descriptions:string[]=[],responseView?:string,timing?:DashboardTiming,feedPrefix?:string):Promise<Community> {
+export async function community(actor:string, op="read", target:string|null=null, content="", attachments?:File|File[],scope:Scope=scopeFor("home"),options?:PhotoOptions,token?:string,descriptions:string[]=[],responseView?:string,timing?:DashboardTiming,feedPrefix?:string,prepared?:PreparedRead):Promise<Community> {
+  if (prepared && (op !== "read" || target !== null || content || attachments || token ||
+      prepared.subject !== actor || !timing || !isDashboardPreview() ||
+      prepared.view !== responseView || scope.subject || scope.page_no || scope.term ||
+      scope.surface !== scopeFor(prepared.view).surface ||
+      (["home","discover"].includes(prepared.view) ? feedPrefix !== "" : feedPrefix !== undefined))) {
+    throw Error("Dashboard read mismatch");
+  }
   const db=isolatedDatabase();
   const bucket=db.storage.from("client-community");
   const files=attachments ? [attachments].flat() : [];
@@ -79,16 +88,23 @@ export async function community(actor:string, op="read", target:string|null=null
     ...scope, surface, a:actor, op:windowed ? "feed_window" : dashboard ? "dashboard_read" : op,
     target_id:target, content:feedPrefix ?? content, media_key
   });
-  const read = () => runFeedRead(async () => {
+  const read = () => (windowed ? runWindowRead : runFeedRead)(async () => {
         const start = performance.now();
         if (dashboard) dashboard.queueMs = Math.round(start - queued);
         const response = await request().abortSignal(AbortSignal.timeout(8000));
         if (dashboard) dashboard.queryMs = Math.round(performance.now() - start);
         return response;
       });
-  const {data:raw,error} = op === "read"
-    ? await (windowed ? windowQueue(read) : read())
-    : await request();
+  if (prepared && dashboard) {
+    dashboard.queueMs = prepared.queueMs;
+    dashboard.queryMs = prepared.queryMs;
+    // The database round trip already ran inside guard time.
+    dashboard.guardMs = Math.max(0, dashboard.guardMs - prepared.queueMs - prepared.queryMs);
+  }
+  // Enrichment mutates entries. Keep the request-scoped source untouched.
+  const {data:raw,error} = prepared
+    ? { data: structuredClone(prepared.payload) as {gate?: string; snapshot?: Community & { feedChanged?: boolean }; portraits?: PortraitRow[]}, error: null }
+    : op === "read" ? await read() : await request();
   if (windowed && !error) {
     if (raw?.gate !== "eligible") throw new FeedDenied();
     if (raw.snapshot?.feedChanged === true) throw new FeedChanged();
@@ -186,9 +202,16 @@ export async function community(actor:string, op="read", target:string|null=null
 
   async function cleanup() {
     if (op !== "delete" && scope.surface !== "profile") return;
+    const deferEmpty = op === "read" && dashboard && isDashboardPreview();
+    if (deferEmpty && (emptyCleanupUntil.get(actor) ?? 0) > Date.now()) return;
+    emptyCleanupUntil.delete(actor);
     // Cleanup failure must not turn a committed deletion into a failed post action.
     try{
       const pending=await db.rpc("social_media_cleanup",{actor_id:actor});
+      if (deferEmpty && !pending.error && Array.isArray(pending.data) && pending.data.length === 0) {
+        if (emptyCleanupUntil.size >= 128) emptyCleanupUntil.delete(emptyCleanupUntil.keys().next().value!);
+        emptyCleanupUntil.set(actor, Date.now() + 45000);
+      }
       const paths:string[]=Array.isArray(pending.data)?pending.data.filter((v:unknown)=>typeof v==="string"&&v.startsWith(actor+"/")):[];
       if(paths.length){
         const removed=await bucket.remove(paths);

@@ -1,3 +1,4 @@
+import { dashboardHint, viewHeader } from "@/lib/community/dashboard-hint";
 import { createServerClient, type CookieOptions } from "@supabase/ssr";
 import { NextResponse, type NextRequest } from "next/server";
 
@@ -25,6 +26,13 @@ export async function middleware(request: NextRequest) {
   }
 
   const requestHeaders = new Headers(request.headers);
+  if (process.env.VERCEL_ENV === "preview" &&
+      process.env.VERCEL_GIT_COMMIT_REF === "staging/client-first-20261221" &&
+      process.env.NEXT_PUBLIC_SUPABASE_URL === "https://xtgothygxfdiifolfxwa.supabase.co") {
+    requestHeaders.delete(viewHeader);
+    const view = dashboardHint(request.method, request.nextUrl);
+    if (view && !request.headers.has("next-router-prefetch")) requestHeaders.set(viewHeader, view);
+  }
   let response = NextResponse.next({
     request: {
       headers: requestHeaders

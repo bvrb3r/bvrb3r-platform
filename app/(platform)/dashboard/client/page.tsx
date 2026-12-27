@@ -1,4 +1,4 @@
-import { stagingInputs } from "@/lib/auth/staging-inputs";
+import { stagingRead } from "@/lib/auth/staging-inputs";
 import { cookies } from "next/headers";
 import { z } from "zod";
 import { getAuthorizedUser } from "@/lib/auth/guards";
@@ -14,9 +14,11 @@ type Params = { view?: string; id?: string; q?: string; page?: string };
 export default async function ClientDashboardPage({ searchParams }: { searchParams: Promise<Params> }) {
   const started = performance.now();
   const preview = isDashboardPreview();
-  const gate = preview ? verifiedPreviewSubject().then(async id =>
-    id ? { id, status: (await stagingInputs(id))?.eligibility ?? await ageStatus(id) } : null
-  ).catch(() => null) : null;
+  const gate = preview ? verifiedPreviewSubject().then(async id => {
+    if (!id) return null;
+    const read = await stagingRead(id);
+    return { id, status: read?.inputs.eligibility ?? await ageStatus(id), prepared: read?.prepared };
+  }).catch(() => null) : null;
   const user = await getAuthorizedUser(["client_user", "barber_user", "shop_owner_user"]);
   const verified = await gate;
   let status = verified?.id === user.id ? verified.status : await ageStatus(user.id).catch(() => "unavailable");
@@ -38,7 +40,9 @@ export default async function ClientDashboardPage({ searchParams }: { searchPara
   const timing = windowed || preview && !scope.subject && !scope.page_no && !scope.term &&
     ["home","discover","profile","activity","create","notifications","inbox"].includes(view)
     ? startDashboardTiming(performance.now()-started) : undefined;
-  const initial = await community(user.id, "read", null, "", undefined, scope, undefined, undefined, [], view, timing, windowed ? "" : undefined).catch(() => null);
+  const prepared = verified?.id === user.id && verified.prepared?.view === view &&
+    !scope.subject && !scope.term && !scope.page_no ? verified.prepared : undefined;
+  const initial = await community(user.id, "read", null, "", undefined, scope, undefined, undefined, [], view, timing, windowed ? "" : undefined, prepared).catch(() => null);
   if (timing) timing.totalMs = Math.round(performance.now()-started);
   return (
     <ClientCommunity
