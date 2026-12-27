@@ -2,7 +2,7 @@ import { pictureTag } from "@/lib/community/photo-hints";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { renderToStaticMarkup } from "react-dom/server";
 import { render, waitFor } from "@testing-library/react";
-import { createPhotoPool, DashboardPhoto, PhotoViewer, photoKey } from "@/components/client-experience/dashboard-photo";
+import { createPhotoPool, DashboardPhoto, PhotoViewer, photoKey, syncPhotoHints } from "@/components/client-experience/dashboard-photo";
 
 const id = "a1234567-1234-1234-1234-123456781234";
 const src = "https://xtgothygxfdiifolfxwa.supabase.co/storage/v1/object/sign/client-community/" + id + "/" + id + ".webp?token=fixture";
@@ -85,4 +85,24 @@ it("keeps a mismatched or expired photo hint on the authorized retrieval path",a
   vi.stubGlobal("fetch",fetcher);
   await expect(pool.get("stale","/api/community/feed?homePhoto=missing&from=profile")).rejects.toThrow("Recheck");
   expect(fetcher).not.toHaveBeenCalled();
+});
+
+it("retires expired hints before the next browser request", async () => {
+  const cookie = vi.spyOn(document, "cookie", "set").mockImplementation(() => {});
+  const viewer = "isolated";
+  const key = photoKey(viewer, src)!;
+  const tag = pictureTag(viewer, id+"/"+id+".webp");
+  if (!tag) throw Error("Expected an immutable fixture tag");
+  vi.stubGlobal("fetch", vi.fn(async()=>image()));
+  const pool = createPhotoPool(true);
+  await pool.get(key, src);
+  await waitFor(() => expect(cookie).toHaveBeenCalledWith(expect.stringContaining(tag)));
+  syncPhotoHints("another");
+  expect(cookie).toHaveBeenLastCalledWith(expect.stringContaining("Max-Age=0;"));
+  syncPhotoHints(viewer);
+  expect(cookie).toHaveBeenLastCalledWith(expect.stringContaining(tag));
+  pool.remove(key);
+  expect(cookie).toHaveBeenLastCalledWith(expect.stringContaining("Max-Age=0;"));
+  syncPhotoHints(viewer);
+  expect(cookie).toHaveBeenLastCalledWith(expect.stringContaining("Max-Age=0;"));
 });

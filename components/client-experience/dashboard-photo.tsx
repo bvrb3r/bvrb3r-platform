@@ -25,6 +25,22 @@ export function photoKey(viewer: string | undefined, src: ImageProps["src"]) {
 
 const localPath = "/api/community/feed?homePhoto=";
 const tags = new Map<string, string>();
+const deadlines = new Map<string, number>();
+
+// Cookies can outlive a document. Only advertise bytes that are still in
+// memory for this viewer, including after a reload or a history restore.
+export function syncPhotoHints(viewer?: string) {
+  try {
+    const now = Date.now();
+    const recent = [...tags.keys()].filter(tag =>
+      viewer && (deadlines.get(tag) ?? 0) > now + 2500 &&
+        JSON.parse(tags.get(tag)!)[0] === viewer
+    ).slice(-7);
+    const until = Math.min(now + 30000, ...recent.map(tag => deadlines.get(tag)! - 2000));
+    const seconds = recent.length ? Math.floor((until - now) / 1000) : 0;
+    document.cookie = "__Host-b3-pictures=" + recent.join(".") + "; Max-Age=" + seconds + "; Path=/; SameSite=Strict; Secure";
+  } catch { /* No hints when cookies are disabled. */ }
+}
 
 function cachedKey(viewer: string | undefined, src: ImageProps["src"]) {
   if (!viewer || typeof src !== "string" || !src.startsWith(localPath)) return;
@@ -34,14 +50,14 @@ function cachedKey(viewer: string | undefined, src: ImageProps["src"]) {
 }
 
 // Advertise only short, non-authorizing fingerprints of downloaded immutable photos. This is optional. A different window can recover via the image URL.
-async function advertise(key: string, active: () => boolean) {
+async function advertise(key: string, until: number, active: () => boolean) {
   try {
     const hash = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(key));
     if (!active()) return;
     const tag = Array.from(new Uint8Array(hash, 0, 16), n => n.toString(16).padStart(2, "0")).join("");
     tags.set(tag, key);
-    const recent = [...tags.keys()].slice(-7);
-    document.cookie = "__Host-b3-pictures=" + recent.join(".") + "; Max-Age=30; Path=/; SameSite=Strict; Secure";
+    deadlines.set(tag, until);
+    syncPhotoHints(JSON.parse(key)[0]);
   } catch { /* Disabled cookies or unavailable digest support use normal signing. */ }
 }
 
@@ -55,7 +71,11 @@ export function createPhotoPool(hints = false) {
     clearTimeout(item.timer);
     size -= item.bytes.size;
     items.delete(key);
-    if (hints) for (const [tag, entry] of tags) if (entry === key) tags.delete(tag);
+    if (hints) for (const [tag, entry] of tags) if (entry === key) {
+      tags.delete(tag);
+      deadlines.delete(tag);
+      syncPhotoHints(JSON.parse(key)[0]);
+    }
   }
   async function download(key: string, src: string) {
     const result = await fetch(src, {
@@ -72,8 +92,9 @@ export function createPhotoPool(hints = false) {
     if (!bytes.size || bytes.size > maxFile) throw Error("Invalid photo size");
     while (size + bytes.size > maxBytes || items.size >= 16) remove(items.keys().next().value!);
     size += bytes.size;
-    items.set(key, { bytes, until: Date.now() + ttl, timer: setTimeout(() => remove(key), ttl) });
-    if (hints) void advertise(key, () => items.get(key)?.bytes === bytes);
+    const until = Date.now() + ttl;
+    items.set(key, { bytes, until, timer: setTimeout(() => remove(key), ttl) });
+    if (hints) void advertise(key, until, () => items.get(key)?.bytes === bytes);
     return bytes;
   }
   return {
@@ -103,7 +124,7 @@ export function DashboardPhoto(props: ImageProps) {
   const interactive = useSyncExternalStore(subscribe, ready, server);
   // Leave server-rendered and already-hydrating images with the native loader.
   const [clientMount] = useState(interactive);
-  const id = clientMount && (cachedKey(viewer, props.src) ?? photoKey(viewer, props.src));
+  const id = interactive && (cachedKey(viewer, props.src) ?? (clientMount && photoKey(viewer, props.src)));
   if (!id || typeof props.src !== "string" || typeof URL.createObjectURL !== "function") {
     return <Image {...props} alt={props.alt} />;
   }

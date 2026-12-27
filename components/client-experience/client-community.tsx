@@ -24,7 +24,7 @@ import { LimitSocialPrefetch, SocialLink } from "./social-link";
 import { SocialNavigation } from "./social-navigation";
 import { enableSocialQaMetrics, recordSocialQaPageReady } from "./social-qa-metrics";
 import Form from "next/form";
-import { PhotoViewer } from "./dashboard-photo";
+import { PhotoViewer, syncPhotoHints } from "./dashboard-photo";
 import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { Clapperboard, Heart, MessageCircle, Search } from "lucide-react";
 import type { Community, Entry } from "@/lib/community/model";
@@ -118,6 +118,13 @@ export function ClientCommunity({
   const intentId = useRef(0);
   const [intents, setIntents] = useState<Record<string, { id: number; value: boolean }>>({});
   const [denied, deny] = useState(false);
+  useEffect(() => {
+    if (!dashboardTiming) return;
+    const sync = () => syncPhotoHints(denied ? undefined : viewerId);
+    sync();
+    window.addEventListener("pageshow", sync);
+    return () => window.removeEventListener("pageshow", sync);
+  }, [dashboardTiming, denied, viewerId]);
   function clearPrivateView() {
     ++revision.current;
     reactions.current.close();

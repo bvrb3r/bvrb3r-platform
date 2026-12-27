@@ -142,3 +142,18 @@ describe("foreground dashboard reads", () => {
     expect((await stagingRead(actor))?.prepared?.photoHints).toBeUndefined();
   });
 });
+
+it("bounds overlapping preview reads and keeps their results independent", async()=>{
+  mock.get.mockReturnValue("home");
+  let live=0, peak=0;
+  mock.rpc.mockImplementation(()=>({abortSignal:async()=>{
+    peak=Math.max(peak, ++live);
+    await new Promise(r=>setTimeout(r,5));
+    live--;
+    return {data:{inputs,view:"home",payload:prepared().payload}};
+  }}));
+  const rows=await Promise.all(Array.from({length:7},()=>stagingRead(actor)));
+  expect(peak).toBe(2);
+  expect(mock.rpc).toHaveBeenCalledTimes(7);
+  expect(new Set(rows.map(r=>r?.prepared?.payload)).size).toBe(7);
+});

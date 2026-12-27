@@ -2,11 +2,15 @@ import "server-only";
 import { cookies, headers } from "next/headers";
 import { isDashboardView, viewHeader, type DashboardView } from "@/lib/community/dashboard-hint";
 import { DashboardReadUnavailable } from "@/lib/community/dashboard-recovery";
-import { ReadQueueError, runFeedRead } from "@/lib/community/read-queue.mjs";
+import { createReadQueue, ReadQueueError, runFeedRead } from "@/lib/community/read-queue.mjs";
 import { cache } from "react";
 import { z } from "zod";
 import { isDashboardPreview } from "@/lib/community/dashboard-read";
 import { createSupabaseAdminClient } from "@/lib/supabase/admin";
+
+// Backpressure is local to the isolated preview. A request acquires the
+// narrower limit before joining the shared pool, leaving room for pagination.
+const dashboardReads = createReadQueue(2, 32, 4000);
 
 const id = z.string().uuid();
 const nullable = z.string().nullable();
@@ -70,9 +74,8 @@ export const stagingRead = cache(async (subject: string): Promise<{
     }
   } catch { view = null; }
   if (isDashboardView(view)) {
-    // Give foreground pages a single FIFO slot. Only follow-up slices use the narrower window queue.
     const queued = performance.now();
-    return runFeedRead(async () => {
+    return dashboardReads(() => runFeedRead(async () => {
       const start = performance.now();
       const result = await db.rpc("staging_dashboard_bundle_v1", {
         subject_id: subject, destination: view,
@@ -89,7 +92,7 @@ export const stagingRead = cache(async (subject: string): Promise<{
         subject, view, photoHints, payload: result.data.payload,
         queueMs: Math.round(start - queued), queryMs: Math.round(performance.now() - start),
       } };
-    }).catch((error: unknown) => {
+    })).catch((error: unknown) => {
       if (error instanceof ReadQueueError) throw new DashboardReadUnavailable(view, "busy");
       if (error instanceof Error && (error.name === "AbortError" || error.name === "TimeoutError")) {
         throw new DashboardReadUnavailable(view, "lookup");
