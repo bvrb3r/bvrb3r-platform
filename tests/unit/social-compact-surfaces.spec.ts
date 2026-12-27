@@ -176,3 +176,36 @@ describe("request-local signing", () => {
     expect(issue.mock.calls[1]).toEqual([["b"]]);
   });
 });
+
+describe("three-post preview read contract",()=>{
+  const loadSlice=(viewer:string, prefix="", op="read")=>community(viewer,op,null,"",undefined,scopeFor("discover"),
+    undefined,undefined,[],"discover",startDashboardTiming(0),prefix);
+  it("leaves other branches and actions outside this path",async()=>{
+    await expect(loadSlice(actor)).rejects.toThrow("Invalid feed window");
+    vi.stubEnv("VERCEL_GIT_COMMIT_REF","staging/client-first-20261221");
+    await expect(loadSlice(actor,"","like")).rejects.toThrow("Invalid feed window");
+    expect(db.rpc).not.toHaveBeenCalled();
+  });
+  it("limits simultaneous window reads while retaining the viewer and prefix",async()=>{
+    vi.stubEnv("VERCEL_GIT_COMMIT_REF","staging/client-first-20261221");
+    let active=0, peak=0;
+    db.rpc.mockImplementation((_name,{a})=>({abortSignal:async()=>{
+      peak=Math.max(++active,peak);
+      await new Promise(resolve=>setTimeout(resolve,4)); active--;
+      return {data:{gate:"eligible",portraits:[],snapshot:{...fixture(),posts:[],username:a,feedMore:false,feedNext:false}},error:null};
+    }}));
+    const users=["a","b","c","d","e","f","g"];
+    const results=await Promise.all(users.map(id=>loadSlice(id,"prefix")));
+    expect(peak).toBe(2);
+    expect(results.map(x=>x.username)).toEqual(users);
+    expect(db.rpc).toHaveBeenCalledTimes(7);
+    for (const name of users) expect(db.rpc).toHaveBeenCalledWith("user_social_v3",
+      expect.objectContaining({a:name,op:"feed_window",content:"prefix",surface:"discover"}));
+  });
+  it("fails closed when the window is missing or stale",async()=>{
+    vi.stubEnv("VERCEL_GIT_COMMIT_REF","staging/client-first-20261221");
+    db.rpc.mockImplementation(()=>({abortSignal:async()=>({data:{gate:"eligible",snapshot:{feedChanged:true},portraits:[]},error:null})}));
+    await expect(loadSlice(actor)).rejects.toThrow();
+    expect(db.rpc).toHaveBeenCalledOnce();
+  });
+});

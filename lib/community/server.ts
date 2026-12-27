@@ -1,12 +1,15 @@
 import "server-only";
 import { batchSigning, isDashboardPreview, makeMediaResolver, type DashboardTiming, type PortraitRow } from "./dashboard-read";
 import { after } from "next/server";
-import {runFeedRead} from "./read-queue.mjs";
+import {createReadQueue, runFeedRead} from "./read-queue.mjs";
 import { createSupabaseAdminClient } from "@/lib/supabase/admin";
 import { isDemoMode } from "@/lib/config/runtime";
 import { scopeFor,type Scope,type Community } from "./model";
 import {preparePhoto,type PhotoOptions} from "./photo";
 
+// The authorized feed query ranks posts and resolves visibility. Limit competing
+// window reads per preview worker while keeping the shared cap for other reads.
+const windowQueue = createReadQueue(2, 16, 4000);
 const resolveMedia = makeMediaResolver();
 // Keep the two bounded pools independent. A portrait is only reusable after
 // the current authorized result names its owner and exact immutable path.
@@ -25,7 +28,10 @@ export async function ageStatus(actor:string,date?:string):Promise<string>{
   return data;
 }
 
-export async function community(actor:string, op="read", target:string|null=null, content="", attachments?:File|File[],scope:Scope=scopeFor("home"),options?:PhotoOptions,token?:string,descriptions:string[]=[],responseView?:string,timing?:DashboardTiming):Promise<Community> {
+export class FeedChanged extends Error {}
+export class FeedDenied extends Error {}
+
+export async function community(actor:string, op="read", target:string|null=null, content="", attachments?:File|File[],scope:Scope=scopeFor("home"),options?:PhotoOptions,token?:string,descriptions:string[]=[],responseView?:string,timing?:DashboardTiming,feedPrefix?:string):Promise<Community> {
   const db=isolatedDatabase();
   const bucket=db.storage.from("client-community");
   const files=attachments ? [attachments].flat() : [];
@@ -60,22 +66,36 @@ export async function community(actor:string, op="read", target:string|null=null
     (scope.surface==="create" && responseView==="create")
   );
   const surface = compact ? (responseView==="create" ? "composer_summary" : "social_summary") : scope.surface;
-  const dashboard = timing && isDashboardPreview() && op==="read" && target===null
+  // This path is explicit so actions, legacy pages and ordinary RPC reads stay unchanged.
+  const windowed = feedPrefix !== undefined;
+  if (windowed && (!timing || !isDashboardPreview() || op !== "read" || target !== null ||
+    files.length || content || scope.subject || surface !== responseView ||
+    !["home","discover"].includes(surface))) throw Error("Invalid feed window");
+  const dashboard = windowed ? timing : timing && isDashboardPreview() && op==="read" && target===null
     && !files.length && !content && !scope.subject && !scope.page_no && !scope.term
     && ["home","discover","profile","composer_summary","social_summary"].includes(surface) ? timing : undefined;
   const queued = performance.now();
   const request = () => db.rpc("user_social_v3", {
-    ...scope, surface, a:actor, op:dashboard ? "dashboard_read" : op, target_id:target, content, media_key
+    ...scope, surface, a:actor, op:windowed ? "feed_window" : dashboard ? "dashboard_read" : op,
+    target_id:target, content:feedPrefix ?? content, media_key
   });
-  const {data:raw,error} = op === "read"
-    ? await runFeedRead(async () => {
+  const read = () => runFeedRead(async () => {
         const start = performance.now();
         if (dashboard) dashboard.queueMs = Math.round(start - queued);
         const response = await request().abortSignal(AbortSignal.timeout(8000));
         if (dashboard) dashboard.queryMs = Math.round(performance.now() - start);
         return response;
-      })
+      });
+  const {data:raw,error} = op === "read"
+    ? await (windowed ? windowQueue(read) : read())
     : await request();
+  if (windowed && !error) {
+    if (raw?.gate !== "eligible") throw new FeedDenied();
+    if (raw.snapshot?.feedChanged === true) throw new FeedChanged();
+    if (typeof raw.snapshot?.feedMore !== "boolean" || typeof raw.snapshot?.feedNext !== "boolean") {
+      throw Error("Invalid feed response");
+    }
+  }
   if (dashboard && (error || raw?.gate !== "eligible" || !Array.isArray(raw?.portraits)
     || !Array.isArray(raw?.snapshot?.posts))) throw Error("Dashboard read unavailable");
   const data = dashboard ? raw.snapshot : raw;

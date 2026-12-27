@@ -4,6 +4,7 @@ import { createReactionQueue } from "./reaction-queue";
 import { clearStep, readStep } from "@/components/auth/signup-progress-state";
 import { ChooseUsername } from "@/components/auth/username-field";
 import { LogoutButton } from "@/components/auth/logout-button";
+import { FeedPager, type Chunk } from "./feed-pager";
 import { FeedEmpty } from "./feed-empty";
 import { CreatorInsights } from "./creator-insights";
 import { subscribeToSignals } from "./social-signals";
@@ -150,8 +151,27 @@ export function ClientCommunity({
   const activeTab = feedView || ["topic","clips"].includes(view) ? "home"
     : ["settings","access","edit","studio","archive","saved","followers","connections"].includes(view) ? "profile"
     : view;
-  const more = !!data && feedView && tail.length === 30 && page + extra.length < 10000;
+  // Keep 30-row action page numbers stable even when each page arrives in slices.
+  const windowed = !!viewerId && (view === "home" || view === "discover") && initial?.feedMore !== undefined;
+  const [tailState, setTailState] = useState<{ more: boolean; next: boolean }>();
+  const currentPage = page + extra.length;
+  const within = extra.length ? tailState?.more : data?.feedMore;
+  const nextPage = extra.length ? tailState?.next : data?.feedNext ?? (tail.length === 30);
+  const canContinue = windowed && !!data && filter !== "People" && (within || (nextPage && currentPage < 10000));
+  const nextIndex = currentPage + (within ? 0 : 1);
+  const prefix = within ? tail.filter(p => !p.story).map(p => p.id).join(",") : "";
+  const more = !windowed && !!data && feedView && tail.length === 30 && page + extra.length < 10000;
+  function acceptChunk(chunk: Chunk) {
+    if (!within) append(prev => [...prev, chunk.posts]);
+    else if (extra.length) append(prev => [...prev.slice(0,-1), [...prev[prev.length - 1], ...chunk.posts]]);
+    else {
+      set(prev => prev ? { ...prev, posts: [...prev.posts, ...chunk.posts], feedMore: chunk.more, feedNext: chunk.next } : prev);
+      return;
+    }
+    setTailState({more: chunk.more, next: chunk.next});
+  }
   useEffect(() => {
+    setTailState(undefined);
     append([]);
     retry(false);
     pending(false);
@@ -355,7 +375,10 @@ export function ClientCommunity({
       }
       if(op.startsWith("report"))warn("Report received. Track it in Settings.");
       if (index < 0) set(result);
-      else append((prev) => prev.map((batch, i) => (i === index ? result.posts : batch)));
+      else {
+        if (windowed && index === extra.length - 1) setTailState({more: false, next: result.posts.length === 30});
+        append((prev) => prev.map((batch, i) => (i === index ? result.posts : batch)));
+      }
       return true;
     } catch {
       if (!receivedResponse || outcomeUnknown || controller.signal.aborted) {
@@ -1096,7 +1119,15 @@ export function ClientCommunity({
                       {loading ? "Loading posts…" : failed ? "Retry loading posts" : "Load more posts"}
                     </button>
                   )}
-                  {!feedView &&
+                  {canContinue && viewerId && (
+                    <FeedPager
+                      key={JSON.stringify([viewerId, view, term, nextIndex, prefix])}
+                      viewer={viewerId} view={view} term={term} page={nextIndex} prefix={prefix}
+                      busy={busy || denied || reconcileRequired}
+                      accept={acceptChunk} denied={clearPrivateView}
+                    />
+                  )}
+                  {!windowed && !feedView &&
                     (view === "chat" ? data.messages?.length === 50 : items.length === 30) && (
                       <SocialLink href={pageUrl(page + 1)}>Older →</SocialLink>
                     )}

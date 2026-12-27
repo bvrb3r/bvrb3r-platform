@@ -25,6 +25,8 @@ export type Entry = {
   replies: { mine?:boolean; parent?: string | null; id?: string; removable?: boolean; name: string; body: string }[];
 };
 export type Community = {
+  feedMore?: boolean;
+  feedNext?: boolean;
   cases?:{id:string;mine:boolean;status:string;kind:string;reason?:string|null}[];
   locked?:boolean;
   mentionsOn?:boolean;

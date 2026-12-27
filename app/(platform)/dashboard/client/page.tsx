@@ -34,10 +34,11 @@ export default async function ClientDashboardPage({ searchParams }: { searchPara
   const page = typeof params.page === "string" ? params.page : undefined;
   const q = params.q;
   const scope = scopeFor(view, id, page, typeof q === "string" ? q : "");
-  const timing = preview && !scope.subject && !scope.page_no && !scope.term &&
+  const windowed = preview && !scope.subject && (view === "home" || view === "discover");
+  const timing = windowed || preview && !scope.subject && !scope.page_no && !scope.term &&
     ["home","discover","profile","activity","create","notifications","inbox"].includes(view)
     ? startDashboardTiming(performance.now()-started) : undefined;
-  const initial = await community(user.id, "read", null, "", undefined, scope, undefined, undefined, [], view, timing).catch(() => null);
+  const initial = await community(user.id, "read", null, "", undefined, scope, undefined, undefined, [], view, timing, windowed ? "" : undefined).catch(() => null);
   if (timing) timing.totalMs = Math.round(performance.now()-started);
   return (
     <ClientCommunity
