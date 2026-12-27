@@ -23,12 +23,18 @@ import { SocialLink } from "./social-link";
 import { SocialNavigation } from "./social-navigation";
 import { enableSocialQaMetrics, recordSocialQaPageReady } from "./social-qa-metrics";
 import Form from "next/form";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { Clapperboard, Heart, MessageCircle, Search } from "lucide-react";
 import type { Community, Entry } from "@/lib/community/model";
 import styles from "./community.module.css";
 
 const root = "/dashboard/client";
+
+// Streamed HTML can arrive before React owns form submission. Keep native
+// submits disabled through hydration without delaying client-only navigation.
+const subscribeToHydration = () => () => {};
+const clientReady = () => true;
+const serverReady = () => false;
 
 function isCommunitySnapshot(value: unknown): value is Community {
   if (!value || typeof value !== "object") return false;
@@ -57,6 +63,7 @@ export function ClientCommunity({
   initial: Community | null;
   view: string;
 }) {
+  const formsReady = useSyncExternalStore(subscribeToHydration, clientReady, serverReady);
   useEffect(() => {
     enableSocialQaMetrics();
     if (initial) recordSocialQaPageReady(view);
@@ -776,11 +783,12 @@ export function ClientCommunity({
                     try{await forgetDraft(owner);offer(undefined);}catch{warn("Could not remove this draft.");}
                   }}>Discard saved draft</button>
                 </section>}
-                <form onChange={()=>{if(!publishing.current){publishToken.current="";retryUpload(false);}}}
+                <form aria-busy={!formsReady || busy || preparing}
+                  onChange={()=>{if(!publishing.current){publishToken.current="";retryUpload(false);}}}
                   className={styles.composer}
                   onSubmit={async (e) => {
                     e.preventDefault();
-                    if (publishing.current || busy || reconcileRequired) return;
+                    if (!formsReady || publishing.current || busy || reconcileRequired) return;
                     const f = new FormData(e.currentTarget);
                     publishing.current=true;
                     prepare(true);
@@ -801,7 +809,7 @@ export function ClientCommunity({
                     } finally { publishing.current=false; prepare(false); }
                   }}
                 >
-                  <fieldset className={styles.composerFields} disabled={busy||preparing}>
+                  <fieldset className={styles.composerFields} disabled={!formsReady || busy || preparing}>
                   <div className={styles.composeHeader}>
                     <Portrait src={person?.avatar} name={name} size={42} />
                     <div><strong>{name}</strong><small>{data?.locked ? "Approved followers" : "Your account’s audience"}</small></div>
@@ -818,7 +826,7 @@ export function ClientCommunity({
                     value={caption}
                     onChange={(e) => { if (!publishing.current) write(e.target.value); }}
                     maxLength={2200}
-                    placeholder="Share something with the culture…"
+                    placeholder={formsReady ? "Share something with the culture…" : "Preparing your editor…"}
                     aria-label="Caption"
                   />
                   <MediaPreview key={restored?.token??"fresh"} draft={restored} onEdit={()=>{if(!publishing.current)publishToken.current="";}} story={view==="story"||compose==="story"} />
@@ -1060,6 +1068,7 @@ export function ClientCommunity({
                   <SocialPost
                     key={post.id}
                     priorityPhoto={post.id === leadPhoto}
+                    formsReady={formsReady}
                     collections={view==="saved"?data.collections:undefined}
                     contacts={data.contacts}
                     post={post}

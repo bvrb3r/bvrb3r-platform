@@ -12,6 +12,7 @@ import { ProfessionalMark } from "./professional-mark";
 import styles from "./community.module.css";
 
 type SocialPostProps = {
+  formsReady?: boolean;
   priorityPhoto?: boolean;
   post: Entry;
   contacts?: Contact[];
@@ -27,6 +28,7 @@ type SocialPostProps = {
 };
 
 export function SocialPost({
+  formsReady = true,
   priorityPhoto = false,
   post: p,
   contacts,
@@ -184,7 +186,7 @@ export function SocialPost({
         >
           <Heart fill={p.liked ? "#db163c" : "none"} /> {p.likes}
         </button>
-        <button aria-label={"Comment on post by " + author} onClick={() => document.getElementById("reply-" + p.id)?.focus()}>
+        <button disabled={!formsReady} aria-label={"Comment on post by " + author} onClick={() => document.getElementById("reply-" + p.id)?.focus()}>
           <MessageCircle /> {p.replies.length}
         </button>
         <button
@@ -243,7 +245,7 @@ export function SocialPost({
         <p className={styles.reply} key={r.id ?? i} style={r.parent?{marginLeft:20,borderLeft:"2px solid currentColor",paddingLeft:10}:undefined}>
           {r.parent && <small>↳ </small>}
           <strong>{r.name}</strong> {r.body}{" "}
-          {!r.parent && r.id && <button disabled={commentPending} aria-label={"Reply to @"+r.name} onClick={()=>{
+          {!r.parent && r.id && <button disabled={!formsReady || commentPending} aria-label={"Reply to @"+r.name} onClick={()=>{
             if (commentLock.current) return;
             setParent(r.id!);
             document.getElementById("reply-"+p.id)?.focus();
@@ -252,9 +254,10 @@ export function SocialPost({
           {r.removable && r.id && <button onClick={() => act("remove_reply", r.id)}>Remove</button>}
         </p>
       ))}
-      <form className={styles.commentForm}
+      <form className={styles.commentForm} aria-busy={!formsReady || commentPending}
         onSubmit={async (e) => {
           e.preventDefault();
+          if (!formsReady) return;
           const f = e.currentTarget;
           const body = String(new FormData(f).get("body") ?? "").trim();
           if (!body) { warn("Write a comment first."); return; }
@@ -275,13 +278,14 @@ export function SocialPost({
         <input
           id={"reply-" + p.id}
           name="body"
+          disabled={!formsReady}
           readOnly={commentPending}
           aria-label={"Comment on " + author + "’s post"}
           required
           maxLength={500}
-          placeholder="Add a comment…"
+          placeholder={formsReady ? "Add a comment…" : "Preparing comments…"}
         />
-        <button disabled={commentPending} aria-busy={commentPending}>{commentPending ? "Posting…" : "Post"}</button>
+        <button disabled={!formsReady || commentPending} aria-busy={commentPending}>{commentPending ? "Posting…" : "Post"}</button>
       </form>
     </article>
   );
