@@ -13,6 +13,7 @@ import {
   type BillingWorkspaceSnapshot
 } from "@/lib/billing/pr34-domain";
 import {
+  buildStandardEntitlementTruth,
   isCanonicalPaidInterval,
   isEntitlementBillingInterval,
   isEntitlementTier,
@@ -357,17 +358,36 @@ export async function assertPr34BillingRiskAction(input: {
   user: Pick<UserAccount, "id" | "role">;
   action: BillingRiskAction;
   supabaseOverride?: SupabaseAdmin | null;
+  previewLayout?: boolean;
 }) {
-  requireCanonicalUser(input.user);
+  const accountRole = requireCanonicalUser(input.user);
+  // Only the isolated dashboard layout may reuse both live empty reads from
+  // this request. Never take a decision from the browser or cache billing state.
+  if (input.previewLayout === true && input.action === "booking" &&
+      accountRole === "client_user" && input.supabaseOverride === undefined) {
+    const { stagingRead } = await import("@/lib/auth/staging-inputs");
+    const checked = await stagingRead(input.user.id);
+    if (checked?.emptyLayout === true && checked.prepared?.subject === input.user.id &&
+        checked.inputs.subject === input.user.id && checked.inputs.profile.role === accountRole) {
+      const standard = buildStandardEntitlementTruth({ profileId: input.user.id, accountRole });
+      return enforceAccountRisk(standard, [], input.action);
+    }
+  }
   const supabase = input.supabaseOverride === undefined ? createSupabaseAdminClient() : input.supabaseOverride;
   const [entitlement, balanceRows] = await Promise.all([
     resolveServerEntitlementForUser({ user: input.user, supabaseOverride: supabase }),
     readBalanceRows(supabase, input.user)
   ]);
+  return enforceAccountRisk(entitlement, balanceRows, input.action);
+}
+
+function enforceAccountRisk(
+  entitlement: ServerEntitlementTruth | null, balanceRows: BillingBalanceLineRow[] | null, action: BillingRiskAction
+) {
   if (!entitlement) {
     throw new Pr34BillingServiceError("Server entitlement truth is unavailable for this account.", 403, "entitlement_unavailable");
   }
-  const access = checkBillingRiskAction(buildBillingBalanceSnapshot(balanceRows), input.action);
+  const access = checkBillingRiskAction(buildBillingBalanceSnapshot(balanceRows), action);
   if (!access.allowed) {
     throw new Pr34BillingServiceError(access.reason, 423, "account_balance_locked");
   }

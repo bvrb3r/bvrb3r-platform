@@ -1,6 +1,7 @@
 import { getCurrentUserFromServer } from "@/lib/auth/session";
 import { isRoleAllowed } from "@/lib/auth/roles";
 import { isDashboardPreview, startDashboardTiming } from "@/lib/community/dashboard-read";
+import { currentPhoto } from "@/lib/community/photo-hints";
 import { scopeFor } from "@/lib/community/model";
 import { community, FeedChanged, FeedDenied } from "@/lib/community/server";
 
@@ -16,6 +17,25 @@ export async function GET(req: Request) {
   const h = req.headers;
   if (h.get("sec-fetch-site") !== "same-origin" ||
       (h.has("origin") && h.get("origin") !== new URL(req.url).origin)) return fail(403);
+  const tag = new URL(req.url).searchParams.get("homePhoto");
+  if (tag !== null) {
+    if (h.get("sec-fetch-dest") !== "image" || !/^[a-f0-9]{32}$/.test(tag)) return fail(400);
+    try {
+      const { user, authenticated, mode } = await getCurrentUserFromServer();
+      if (mode !== "supabase" || !authenticated || user.accountStatus !== "active" ||
+          user.role !== "client_user") return fail(403);
+      // No caller-selected subject, key or redirect target. Re-evaluate the
+      // current Home feed without hints before returning a short-lived link.
+      const home = await community(user.id, "read", null, "", undefined, scopeFor("home"),
+        undefined, undefined, [], "home", startDashboardTiming(0), "");
+      const url = currentPhoto(user.id, tag, home.posts.flatMap(p => [p.avatar, p.media, ...(p.photos ?? [])]));
+      return url ? new Response(null, { status: 302, headers: {
+        ...headers, "Referrer-Policy": "no-referrer", Location: url,
+      } }) : fail(404);
+    } catch (error) {
+      return fail(error instanceof FeedDenied ? 403 : 503);
+    }
+  }
   const view = h.get("x-feed-view");
   const page = h.get("x-feed-page");
   const prefix = h.get("x-feed-prefix") ?? "";

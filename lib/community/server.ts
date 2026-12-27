@@ -1,5 +1,6 @@
 import type { PreparedRead } from "@/lib/auth/staging-inputs";
 import "server-only";
+import { splitHomePhotos } from "./photo-hints";
 import { batchSigning, isDashboardPreview, makeMediaResolver, type DashboardTiming, type PortraitRow } from "./dashboard-read";
 import { after } from "next/server";
 import {runWindowRead, runFeedRead} from "./read-queue.mjs";
@@ -142,6 +143,7 @@ export async function community(actor:string, op="read", target:string|null=null
     for (const candidate of result.suggested ?? []) authors.add(candidate.id);
   }
 
+  const hints = windowed && prepared?.view === "home" ? prepared.photoHints : undefined;
   const issueDashboard = batchSigning(async paths => {
     const signed = await bucket.createSignedUrls(paths, 300);
     return signed.error ? [] : signed.data ?? [];
@@ -163,7 +165,9 @@ export async function community(actor:string, op="read", target:string|null=null
     if (paths.length && dashboard) {
       const started = performance.now();
       const stats = { requested: 0, reused: 0 };
-      const urls = await resolvePortraits(actor, paths, issueDashboard, stats);
+      const { links: urls, remaining } = splitHomePhotos(actor, paths, hints);
+      const signed = await resolvePortraits(actor, remaining, issueDashboard, stats);
+      for (const [key, url] of signed) urls.set(key, url);
       for (const [path, url] of urls) photos.set(path.split("/")[0], url);
       dashboard.portraitMs = Math.round(performance.now() - started);
       dashboard.portraitsRequested = stats.requested;
@@ -182,7 +186,8 @@ export async function community(actor:string, op="read", target:string|null=null
 
   async function signMedia() {
     if (!keysToSign.length) return;
-    const urls = await resolveMedia(actor, keysToSign, async paths => {
+    const { links: urls, remaining } = splitHomePhotos(actor, keysToSign, hints);
+    const issued = await resolveMedia(actor, remaining, async paths => {
       if (!dashboard) return (await bucket.createSignedUrls(paths, 300)).data ?? [];
       const signed = await issueDashboard(paths);
       if (signed.length !== paths.length || signed.some(item => !item.signedUrl || !item.path)) {
@@ -190,6 +195,7 @@ export async function community(actor:string, op="read", target:string|null=null
       }
       return signed;
     }, dashboard);
+    for (const [key, url] of issued) urls.set(key, url);
     if (dashboard && urls.size !== keysToSign.length) throw Error("Media unavailable");
     for (const post of media) {
       post.photos = (post.photos ?? []).map(key => urls.get(key) ?? "").filter(Boolean);

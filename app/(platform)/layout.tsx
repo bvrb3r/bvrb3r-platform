@@ -1,3 +1,4 @@
+import { isDashboardPreview } from "@/lib/community/dashboard-read";
 import { DashboardReadUnavailable, withDashboardRecovery } from "@/lib/community/dashboard-recovery";
 import { DashboardRetry } from "@/components/client-experience/dashboard-retry";
 import { cookies } from "next/headers";
@@ -24,7 +25,9 @@ export default async function PlatformLayout({ children }: { children: React.Rea
     try {
       await assertPr34BillingRiskAction({
         user: { id: user.id, role: canonicalRole },
-        action: "booking"
+        action: "booking",
+        ...(session.mode === "supabase" && canonicalRole === "client_user" && isDashboardPreview()
+          ? { previewLayout: true } : {})
       });
     } catch {
       // The balance lock is global for canonical app shells. `/locked` lives

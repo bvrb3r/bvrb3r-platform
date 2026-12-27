@@ -1,3 +1,4 @@
+import { pictureTag } from "@/lib/community/photo-hints";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { renderToStaticMarkup } from "react-dom/server";
 import { render, waitFor } from "@testing-library/react";
@@ -68,4 +69,12 @@ describe("viewer-scoped compressed photos", () => {
     second.unmount();
     expect(released).toHaveBeenCalledWith("blob:fixture");
   });
+});
+
+it("maps every cached photo to the server fingerprint without exporting its URL", async()=>{
+  const key=photoKey("viewer",src)!;
+  const bytes=await crypto.subtle.digest("SHA-256",new TextEncoder().encode(key));
+  const tag=Array.from(new Uint8Array(bytes,0,16),x=>x.toString(16).padStart(2,"0")).join("");
+  expect(tag).toBe(pictureTag("viewer",id+"/"+id+".webp"));
+  expect(tag).not.toContain("fixture");
 });

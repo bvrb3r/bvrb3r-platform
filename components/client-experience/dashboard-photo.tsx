@@ -23,7 +23,28 @@ export function photoKey(viewer: string | undefined, src: ImageProps["src"]) {
   } catch { /* Native image handling for unsupported formats. */ }
 }
 
-export function createPhotoPool() {
+const localPath = "/api/community/feed?homePhoto=";
+const tags = new Map<string, string>();
+
+function cachedKey(viewer: string | undefined, src: ImageProps["src"]) {
+  if (!viewer || typeof src !== "string" || !src.startsWith(localPath)) return;
+  const key = tags.get(src.slice(localPath.length));
+  return key && JSON.parse(key)[0] === viewer ? key : undefined;
+}
+
+// Advertise only short, non-authorizing fingerprints of downloaded immutable photos. This is optional. A different window can recover via the image URL.
+async function advertise(key: string, active: () => boolean) {
+  try {
+    const hash = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(key));
+    if (!active()) return;
+    const tag = Array.from(new Uint8Array(hash, 0, 16), n => n.toString(16).padStart(2, "0")).join("");
+    tags.set(tag, key);
+    const recent = [...tags.keys()].slice(-6);
+    document.cookie = "__Host-b3-pictures=" + recent.join(".") + "; Max-Age=30; Path=/; SameSite=Strict; Secure";
+  } catch { /* Disabled cookies or unavailable digest support use normal signing. */ }
+}
+
+export function createPhotoPool(hints = false) {
   const items = new Map<string, { bytes: Blob; until: number; timer: ReturnType<typeof setTimeout> }>();
   const pending = new Map<string, Promise<Blob>>();
   let size = 0;
@@ -33,6 +54,7 @@ export function createPhotoPool() {
     clearTimeout(item.timer);
     size -= item.bytes.size;
     items.delete(key);
+    if (hints) for (const [tag, entry] of tags) if (entry === key) tags.delete(tag);
   }
   async function download(key: string, src: string) {
     const result = await fetch(src, {
@@ -50,6 +72,7 @@ export function createPhotoPool() {
     while (size + bytes.size > maxBytes || items.size >= 16) remove(items.keys().next().value!);
     size += bytes.size;
     items.set(key, { bytes, until: Date.now() + ttl, timer: setTimeout(() => remove(key), ttl) });
+    if (hints) void advertise(key, () => items.get(key)?.bytes === bytes);
     return bytes;
   }
   return {
@@ -57,6 +80,7 @@ export function createPhotoPool() {
       const hit = items.get(key);
       if (hit && hit.until > Date.now()) return Promise.resolve(hit.bytes);
       remove(key);
+      if (src.startsWith(localPath)) return Promise.reject(Error("Recheck image access"));
       const task = pending.get(key);
       if (task) return task;
       if (pending.size >= 4) return Promise.reject(Error("Use native image loading"));
@@ -68,7 +92,7 @@ export function createPhotoPool() {
   };
 }
 
-const pool = createPhotoPool();
+const pool = createPhotoPool(true);
 const subscribe = () => () => {};
 const ready = () => true;
 const server = () => false;
@@ -78,7 +102,7 @@ export function DashboardPhoto(props: ImageProps) {
   const interactive = useSyncExternalStore(subscribe, ready, server);
   // Leave server-rendered and already-hydrating images with the native loader.
   const [clientMount] = useState(interactive);
-  const id = clientMount && photoKey(viewer, props.src);
+  const id = clientMount && (cachedKey(viewer, props.src) ?? photoKey(viewer, props.src));
   if (!id || typeof props.src !== "string" || typeof URL.createObjectURL !== "function") {
     return <Image {...props} alt={props.alt} />;
   }

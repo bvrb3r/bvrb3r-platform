@@ -104,3 +104,28 @@ describe("private staging reads",()=>{
     expect(mock.rpc).not.toHaveBeenCalled();
   });
 });
+
+describe("request-local layout evidence", () => {
+  const evidence={version:1,subject:actor,noEntitlements:true,noBalanceLines:true};
+  it.each([
+    [evidence,true],
+    [{...evidence,subject:other},false],
+    [{...evidence,version:2},false],
+    [{...evidence,noBalanceLines:false},false],
+    [{...evidence,noEntitlements:false},false],
+    [{...evidence,noBalanceLines:"true"},false],
+    [undefined,false]
+  ] as const)("only accepts an explicit empty read for the authenticated subject %#",async(layoutRead,expected)=>{
+    mock.get.mockReturnValue("discover");
+    const data={inputs,view:"discover",payload:prepared().payload,layoutRead};
+    mock.rpc.mockReturnValue({abortSignal:async()=>({data})});
+    const read=await stagingRead(actor);
+    expect(read?.emptyLayout).toBe(expected);
+    expect(read?.prepared?.payload).not.toHaveProperty("layoutRead");
+  });
+  it("does not issue preview reads outside the isolated branch",async()=>{
+    vi.stubEnv("VERCEL_ENV","production");
+    expect(await stagingRead(actor)).toBeNull();
+    expect(mock.rpc).not.toHaveBeenCalled();
+  });
+});

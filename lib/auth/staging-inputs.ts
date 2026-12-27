@@ -1,5 +1,5 @@
 import "server-only";
-import { headers } from "next/headers";
+import { cookies, headers } from "next/headers";
 import { isDashboardView, viewHeader, type DashboardView } from "@/lib/community/dashboard-hint";
 import { DashboardReadUnavailable } from "@/lib/community/dashboard-recovery";
 import { ReadQueueError, runFeedRead, runWindowRead } from "@/lib/community/read-queue.mjs";
@@ -31,6 +31,7 @@ export type StagingInputs = z.infer<typeof schema>;
 
 export type PreparedRead = {
   subject: string;
+  photoHints?: string;
   view: DashboardView;
   payload: unknown;
   queueMs: number;
@@ -52,12 +53,22 @@ function validated(subject: string, value: unknown): StagingInputs | null {
 export const stagingRead = cache(async (subject: string): Promise<{
   inputs: StagingInputs;
   prepared?: PreparedRead;
+  emptyLayout?: boolean;
 } | null> => {
   if (!isDashboardPreview() || !id.safeParse(subject).success) return null;
   const db = createSupabaseAdminClient();
   if (!db) return null;
   let view: string | null;
-  try { view = (await headers()).get(viewHeader); } catch { view = null; }
+  let photoHints: string | undefined;
+  try {
+    const h = await headers();
+    view = h.get(viewHeader);
+    // A non-sensitive cache hint can only affect how authorized images arrive.
+    // Never defer native image loading for full document visits.
+    if (view === "home" && h.get("sec-fetch-dest") === "empty") {
+      photoHints = (await cookies()).get("__Host-b3-pictures")?.value;
+    }
+  } catch { view = null; }
   if (isDashboardView(view)) {
     const schedule = view === "home" || view === "discover" ? runWindowRead : runFeedRead;
     const queued = performance.now();
@@ -70,8 +81,12 @@ export const stagingRead = cache(async (subject: string): Promise<{
       if (!result.data) return null; // Mixed roles and controlled accounts use canonical guards.
       const inputs = validated(subject, result.data.inputs);
       if (!inputs || result.data.view !== view || !result.data.payload) throw new Error("Invalid dashboard bundle");
-      return { inputs, prepared: {
-        subject, view, payload: result.data.payload,
+      const evidence = result.data.layoutRead;
+      const emptyLayout = evidence?.version === 1 && evidence.subject === subject &&
+        evidence.noEntitlements === true && evidence.noBalanceLines === true &&
+        result.data.payload.gate === "eligible";
+      return { inputs, emptyLayout, prepared: {
+        subject, view, photoHints, payload: result.data.payload,
         queueMs: Math.round(start - queued), queryMs: Math.round(performance.now() - start),
       } };
     }).catch((error: unknown) => {

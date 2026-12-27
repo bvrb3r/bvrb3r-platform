@@ -1,3 +1,4 @@
+import { currentPhoto, pictureTag, splitHomePhotos } from "@/lib/community/photo-hints";
 import {beforeEach, expect, it, vi} from "vitest";
 import { GET } from "@/app/api/community/feed/route";
 const mock=vi.hoisted(()=>({get:vi.fn(),query:vi.fn(),preview:vi.fn()}));
@@ -39,4 +40,41 @@ it.each([["sec-fetch-site","cross-site"],["x-feed-viewer","other"],["x-feed-page
 it("does not replay errors",async()=>{
   mock.query.mockRejectedValue(new Error("offline"));
   expect((await read()).status).toBe(503);expect(mock.query).toHaveBeenCalledOnce();
+});
+
+const path=id+"/"+id+".webp";
+const signed="https://xtgothygxfdiifolfxwa.supabase.co/storage/v1/object/sign/client-community/"+path+"?token=fixture";
+const tag=pictureTag("viewer",path)!;
+function recover(hint=tag, dest="image"){
+  return GET(new Request("https://example.invalid/api/community/feed?homePhoto="+hint,{headers:{
+    "sec-fetch-site":"same-origin","sec-fetch-dest":dest
+  }}));
+}
+it("does not use hints for absent paths, videos, other viewers or overlong lists",()=>{
+  expect(splitHomePhotos("viewer",[path],tag).links.size).toBe(1);
+  expect(splitHomePhotos("other",[path],tag).links.size).toBe(0);
+  expect(splitHomePhotos("viewer",[],tag).links.size).toBe(0);
+  expect(splitHomePhotos("viewer",[path],tag.repeat(8)).remaining).toEqual([path]);
+  expect(pictureTag("viewer",path.replace("webp","mp4"))).toBeNull();
+  expect(currentPhoto("viewer",tag,[signed.replace("supabase.co","example.org")])).toBeNull();
+  expect(currentPhoto("viewer",tag,[signed.split("?")[0]])).toBeNull();
+});
+it("rechecks the current Home read for expired in-memory bytes",async()=>{
+  mock.query.mockResolvedValue({posts:[{avatar:signed}]});
+  const res=await recover();
+  expect(res.status).toBe(302);
+  expect(res.headers.get("location")).toBe(signed);
+  expect(res.headers.get("cache-control")).toBe("private, no-store");
+  expect(mock.query.mock.calls[0][0]).toBe("viewer");
+  expect(mock.query.mock.calls[0][5].surface).toBe("home");
+});
+it("rejects malformed hints, other viewers and newly unavailable photos",async()=>{
+  expect((await recover("malformed")).status).toBe(400);
+  expect((await recover(tag,"document")).status).toBe(400);
+  expect(mock.query).not.toHaveBeenCalled();
+  expect((await recover()).status).toBe(404);
+  mock.query.mockResolvedValue({posts:[{media:signed}]});
+  expect((await recover(pictureTag("other",path)!)).status).toBe(404);
+  mock.get.mockResolvedValue({mode:"supabase",authenticated:false});
+  expect((await recover()).status).toBe(403);
 });
