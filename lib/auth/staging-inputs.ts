@@ -10,7 +10,9 @@ import { createSupabaseAdminClient } from "@/lib/supabase/admin";
 
 // Backpressure is local to the isolated preview. A request acquires the
 // narrower limit before joining the shared pool, leaving room for pagination.
-const dashboardReads = createReadQueue(2, 32, 4000);
+// Keep the small staging database from taking multiple heavy plans at once
+// on this worker. The renderer still runs each active account independently.
+const dashboardReads = createReadQueue(1, 32, 4000);
 
 const id = z.string().uuid();
 const nullable = z.string().nullable();

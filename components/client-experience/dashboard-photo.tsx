@@ -26,6 +26,8 @@ export function photoKey(viewer: string | undefined, src: ImageProps["src"]) {
 const localPath = "/api/community/feed?homePhoto=";
 const tags = new Map<string, string>();
 const deadlines = new Map<string, number>();
+let advertised: string | undefined;
+let renewAt = 0;
 
 // Cookies can outlive a document. Only advertise bytes that are still in
 // memory for this viewer, including after a reload or a history restore.
@@ -36,9 +38,15 @@ export function syncPhotoHints(viewer?: string) {
       viewer && (deadlines.get(tag) ?? 0) > now + 2500 &&
         JSON.parse(tags.get(tag)!)[0] === viewer
     ).slice(-7);
+    const fingerprint = recent.join(".");
+    // Avoid synchronous cookie writes on every transition. Identical sets
+    // expire naturally unless this document still has the corresponding bytes.
+    if (advertised === fingerprint && now < renewAt) return;
     const until = Math.min(now + 30000, ...recent.map(tag => deadlines.get(tag)! - 2000));
     const seconds = recent.length ? Math.floor((until - now) / 1000) : 0;
-    document.cookie = "__Host-b3-pictures=" + recent.join(".") + "; Max-Age=" + seconds + "; Path=/; SameSite=Strict; Secure";
+    document.cookie = "__Host-b3-pictures=" + fingerprint + "; Max-Age=" + seconds + "; Path=/; SameSite=Strict; Secure";
+    advertised = fingerprint;
+    renewAt = seconds > 0 ? now + Math.max(0, seconds - 3) * 1000 : now + 5000;
   } catch { /* No hints when cookies are disabled. */ }
 }
 

@@ -86,9 +86,17 @@ export function enableSocialQaMetrics() {
 export function recordSocialQaPageReady(view: string) {
   if (!enabled || !pendingRoute || pendingRoute.view !== view) return;
   const sample = pendingRoute;
-  requestAnimationFrame(() => requestAnimationFrame(() => {
-    if (pendingRoute !== sample || route(location.href, location.origin)!==view) return;
-    pendingRoute=undefined;
-    add("routes",view,performance.now()-sample.started);
-  }));
+  // A streamed screen can commit before the browser updates its history.
+  // Retain the original click time. A later navigation invalidates this
+  // observation even when it targets the same screen.
+  const finish = (remaining: number) => {
+    if (!enabled || pendingRoute !== sample) return;
+    if (route(location.href, location.origin) !== view) {
+      if (remaining > 0) requestAnimationFrame(() => finish(remaining - 1));
+      return;
+    }
+    pendingRoute = undefined;
+    add("routes", view, performance.now() - sample.started);
+  };
+  requestAnimationFrame(() => requestAnimationFrame(() => finish(16)));
 }

@@ -143,7 +143,7 @@ describe("foreground dashboard reads", () => {
   });
 });
 
-it("bounds overlapping preview reads and keeps their results independent", async()=>{
+it("serializes database work per preview instance for overlapping requests and keeps their results independent", async()=>{
   mock.get.mockReturnValue("home");
   let live=0, peak=0;
   mock.rpc.mockImplementation(()=>({abortSignal:async()=>{
@@ -153,7 +153,7 @@ it("bounds overlapping preview reads and keeps their results independent", async
     return {data:{inputs,view:"home",payload:prepared().payload}};
   }}));
   const rows=await Promise.all(Array.from({length:7},()=>stagingRead(actor)));
-  expect(peak).toBe(2);
+  expect(peak).toBe(1);
   expect(mock.rpc).toHaveBeenCalledTimes(7);
   expect(new Set(rows.map(r=>r?.prepared?.payload)).size).toBe(7);
 });
