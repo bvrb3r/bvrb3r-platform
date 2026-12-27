@@ -157,3 +157,23 @@ it("serializes database work per preview instance for overlapping requests and k
   expect(mock.rpc).toHaveBeenCalledTimes(7);
   expect(new Set(rows.map(r=>r?.prepared?.payload)).size).toBe(7);
 });
+
+describe("freshly authorized WebP reuse",()=>{
+  it.each([["","webp",210000],["avatar-","webp",210000],["","mp4",150000],["draft-","webp",150000]] as const)(
+    "leaves delivery time for %s*.%s", async(prefix,ext,deadline)=>{
+      let clock=0;
+      const path=actor+"/"+prefix+other+"."+ext;
+      const resolver=makeMediaResolver(()=>clock,900000);
+      const issue=vi.fn(async(paths:string[])=>paths.map(key=>({path:key,signedUrl:"issued-"+clock})));
+      const read=(viewer:string,paths:string[])=>resolver(viewer,paths,issue,startDashboardTiming(0));
+      expect((await read(actor,[path])).get(path)).toBe("issued-0");
+      clock=deadline-1;
+      expect((await read(actor,[])).size).toBe(0);
+      expect((await read(other,[path])).get(path)).toBe("issued-"+clock);
+      expect((await read(actor,[path])).get(path)).toBe("issued-0");
+      clock=deadline;
+      expect((await read(actor,[path])).get(path)).toBe("issued-"+clock);
+      expect(issue).toHaveBeenCalledTimes(3);
+    }
+  );
+});

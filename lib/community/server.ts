@@ -10,10 +10,10 @@ import { scopeFor,type Scope,type Community } from "./model";
 import {preparePhoto,type PhotoOptions} from "./photo";
 
 // Only immutable, currently authorized paths can be reused across renders.
-const resolveMedia = makeMediaResolver(Date.now, 150000);
+const resolveMedia = makeMediaResolver(Date.now, 210000);
 // Keep the two bounded pools independent. A portrait is only reusable after
 // the current authorized result names its owner and exact immutable path.
-const resolvePortraits = makeMediaResolver(Date.now, 150000);
+const resolvePortraits = makeMediaResolver(Date.now, 210000);
 // Back off repeated empty background checks for the same profile. Synchronous
 // deletion, a nonempty queue and failed lookups always retain normal behavior.
 const emptyCleanupUntil = new Map<string, number>();

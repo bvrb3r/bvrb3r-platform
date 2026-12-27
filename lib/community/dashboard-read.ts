@@ -35,8 +35,12 @@ type Link = { path: string | null; signedUrl: string | null };
 // the paths returned by the database on THIS read. Never cache eligibility,
 // account records, feed results, drafts, messages or a decision to allow access.
 export function makeMediaResolver(now: () => number = Date.now, reuseMs = 45000) {
-  // Expire well before the 300-second signed lifetime. A hit never renews it.
-  const ttl = Math.min(150000, Math.max(0, reuseMs));
+  // Only server-assigned immutable photo paths can use the longer window.
+  // Signatures remain valid for 300 seconds. Reserve at least 90 seconds
+  // for delivery, and keep the original cap for videos and unknown paths.
+  const immutablePhoto = /^[a-f0-9-]{36}\/(?:avatar-)?[a-f0-9-]{36}\.webp$/;
+  const lifetime = (path: string) =>
+    Math.min(immutablePhoto.test(path) ? 210000 : 150000, Math.max(0, reuseMs));
   const pending = new Map<string, Promise<Link[]>>();
   const entries = new Map<string, { expires: number; url: string }>();
   return async function resolve(
@@ -87,9 +91,10 @@ export function makeMediaResolver(now: () => number = Date.now, reuseMs = 45000)
             if (!path || !signedUrl || !subset.has(path) || urls.has(path)) continue;
             urls.set(path, signedUrl);
             if (timing && !owner) timing.reused++;
-            if (timing && owner && now() < started + ttl) {
+            const expires = started + lifetime(path);
+            if (timing && owner && now() < expires) {
               if (entries.size >= 256) entries.delete(entries.keys().next().value!);
-              entries.set(key(path), { expires: started + ttl, url: signedUrl });
+              entries.set(key(path), { expires, url: signedUrl });
             }
           }
         } finally {
