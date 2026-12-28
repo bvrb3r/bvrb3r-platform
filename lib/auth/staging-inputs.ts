@@ -10,8 +10,8 @@ import { createSupabaseAdminClient } from "@/lib/supabase/admin";
 
 // Backpressure is local to the isolated preview. A request acquires the
 // narrower limit before joining the shared pool, leaving room for pagination.
-// Normally serialize per worker. If one authorized operation has been
-// outstanding for 110 ms, let one other caller proceed in the shared pool.
+// Normally serialize per worker. After a 110 ms read or accumulated
+// backlog, admit at most one extra independent read in the shared pool.
 // No retries, shared responses or changes to access and timeout checks.
 const dashboardReads = createReadQueue(1, 32, 4000, 110);
 

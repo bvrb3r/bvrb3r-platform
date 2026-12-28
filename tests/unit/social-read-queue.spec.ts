@@ -146,3 +146,28 @@ describe("staging dashboard queue", () => {
     } finally { vi.useRealTimers(); }
   });
 });
+
+it("opens only one extra slot for a backlog of fast reads in arrival order", async () => {
+  vi.useFakeTimers();
+  try {
+    const queue = createReadQueue(1, 32, 4000, 110);
+    const times: number[] = [], order: number[] = [];
+    const start = Date.now();
+    let active = 0, peak = 0;
+    const all = Array.from({length:7}, (_, id) => queue(async () => {
+      times.push(Date.now()-start);
+      order.push(id);
+      peak = Math.max(++active,peak);
+      await new Promise(resolve => setTimeout(resolve,60));
+      active--;
+      return id;
+    }));
+    await vi.advanceTimersByTimeAsync(600);
+    expect(await Promise.all(all)).toEqual([0,1,2,3,4,5,6]);
+    expect(order).toEqual([0,1,2,3,4,5,6]);
+    expect(times.slice(0,3)).toEqual([0,60,110]);
+    expect(times.at(-1)).toBeLessThan(300);
+    expect(peak).toBe(2);
+    expect(vi.getTimerCount()).toBe(0);
+  } finally { vi.useRealTimers(); }
+});

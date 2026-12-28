@@ -4,7 +4,7 @@ import { ClientCommunity } from "@/components/client-experience/client-community
 import { FeedPager } from "@/components/client-experience/feed-pager";
 import type { Community, Entry } from "@/lib/community/model";
 
-vi.mock("@/components/client-experience/social-signals", () => ({ subscribeToSignals: () => () => {} }));
+vi.mock("@/components/client-experience/social-signals", () => ({ resetDashboardSignals: () => {}, subscribeToSignals: () => () => {} }));
 vi.mock("@/components/client-experience/upload-draft", () => ({readDraft: async () => undefined}));
 const badges = {barber:false,shop:false};
 function entries(start: number, size: number): Entry[] {

@@ -6,7 +6,7 @@ import { ClientCommunity } from "@/components/client-experience/client-community
 import type { Community, Entry } from "@/lib/community/model";
 
 // Synthetic fixtures; this suite never requires credentials or remote services.
-vi.mock("@/components/client-experience/social-signals", () => ({ subscribeToSignals: () => () => {} }));
+vi.mock("@/components/client-experience/social-signals", () => ({ resetDashboardSignals: () => {}, subscribeToSignals: () => () => {} }));
 const drafts = vi.hoisted(() => ({readDraft: vi.fn().mockResolvedValue(undefined), forgetDraft: vi.fn(), rememberDraft: vi.fn()}));
 vi.mock("@/components/client-experience/upload-draft", () => drafts);
 

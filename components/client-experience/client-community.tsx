@@ -7,7 +7,7 @@ import { LogoutButton } from "@/components/auth/logout-button";
 import { FeedPager, type Chunk } from "./feed-pager";
 import { FeedEmpty } from "./feed-empty";
 import { CreatorInsights } from "./creator-insights";
-import { subscribeToSignals } from "./social-signals";
+import { resetDashboardSignals, subscribeToSignals } from "./social-signals";
 import { LiveRehearsal } from "./live-rehearsal";
 import { SafetyCenter, Report } from "./social-safety";
 import { SocialPrivacy } from "./social-privacy";
@@ -119,12 +119,13 @@ export function ClientCommunity({
   const [intents, setIntents] = useState<Record<string, { id: number; value: boolean }>>({});
   const [denied, deny] = useState(false);
   useEffect(() => {
+    resetDashboardSignals(dashboardTiming && !denied && initial ? viewerId : undefined);
     if (!dashboardTiming) return;
     const sync = () => syncPhotoHints(denied ? undefined : viewerId);
     sync();
     window.addEventListener("pageshow", sync);
     return () => window.removeEventListener("pageshow", sync);
-  }, [dashboardTiming, denied, viewerId]);
+  }, [dashboardTiming, denied, initial, viewerId]);
   function clearPrivateView() {
     ++revision.current;
     reactions.current.close();
@@ -295,7 +296,7 @@ export function ClientCommunity({
       }
     };
     if (view === "chat") void refresh();
-    const unsubscribe = subscribeToSignals(refresh);
+    const unsubscribe = subscribeToSignals(refresh, dashboardTiming ? viewerId : undefined);
     const timer = setInterval(refresh, view === "chat" ? 12000 : 180000);
     window.addEventListener("online", refresh);
     document.addEventListener("visibilitychange", refresh);
@@ -306,7 +307,7 @@ export function ClientCommunity({
       window.removeEventListener("online", refresh);
       document.removeEventListener("visibilitychange", refresh);
     };
-  }, [viewerId, denied, initial, busy, page, view, subject, term]);
+  }, [viewerId, dashboardTiming, denied, initial, busy, page, view, subject, term]);
   const initials = name
     .split(" ")
     .map((n) => n[0])
