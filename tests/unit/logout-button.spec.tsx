@@ -117,7 +117,7 @@ describe("logout button", () => {
   it("submits once, empties private caches and allows retry when revocation is unconfirmed", async () => {
     const request = vi.fn().mockResolvedValueOnce(new Response(JSON.stringify({
       error: "LOGOUT_FAILED", message: "Sign-out incomplete."
-    }), {status: 503})).mockResolvedValueOnce(new Response("{}", {status: 200}));
+    }), {status: 503})).mockResolvedValueOnce(new Response(JSON.stringify({ok:true}), {status: 200}));
     vi.stubGlobal("fetch", request);
     const queryClient = renderWithClient();
     window.sessionStorage.setItem("bvrb3r-signup-sms", "private");

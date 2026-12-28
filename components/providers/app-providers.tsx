@@ -3,6 +3,7 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { ReactNode, useState } from "react";
 import { PasswordRecoveryRedirectGuard } from "@/components/auth/password-reset-workspace";
+import { LogoutPrivacyBoundary } from "@/components/auth/logout-button";
 import { PwaProvider } from "@/components/pwa/pwa-provider";
 import { RuntimeResilienceProvider } from "@/components/providers/runtime-resilience-provider";
 import { ThemeProvider } from "@/components/providers/theme-provider";
@@ -37,7 +38,9 @@ export function AppProviders({ children }: { children: ReactNode }) {
       <PasswordRecoveryRedirectGuard />
       <ThemeProvider>
         <PwaProvider>
-          <RuntimeResilienceProvider>{children}</RuntimeResilienceProvider>
+          <RuntimeResilienceProvider>
+            <LogoutPrivacyBoundary>{children}</LogoutPrivacyBoundary>
+          </RuntimeResilienceProvider>
         </PwaProvider>
       </ThemeProvider>
     </QueryClientProvider>
