@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { beforeEach, describe, expect, expectTypeOf, it, vi } from "vitest";
 
 const {
   redirectMock,
@@ -34,6 +34,13 @@ vi.mock("@/lib/onboarding/service", () => ({
 import PostAuthPage from "@/app/post-auth/page";
 
 describe("post-auth page", () => {
+  it("requires a props object even when there are no query parameters", () => {
+    // Next's build-time PageProps constraint forbids an undefined first argument.
+    expectTypeOf<Parameters<typeof PostAuthPage>[0]>().toExtend<{
+      searchParams?: Promise<{ redirect?: string | string[] }>;
+    }>();
+  });
+
   beforeEach(() => {
     redirectMock.mockClear();
     getCurrentUserFromServerMock.mockReset();
@@ -55,7 +62,7 @@ describe("post-auth page", () => {
       }
     });
 
-    await expect(PostAuthPage()).rejects.toThrow("REDIRECT:/login");
+    await expect(PostAuthPage({})).rejects.toThrow("REDIRECT:/login");
   });
 
   it("redirects authenticated users to the resolved destination", async () => {
@@ -73,7 +80,7 @@ describe("post-auth page", () => {
     });
     resolvePostAuthDestinationMock.mockResolvedValue("/dashboard/client");
 
-    await expect(PostAuthPage()).rejects.toThrow("REDIRECT:/dashboard/client");
+    await expect(PostAuthPage({})).rejects.toThrow("REDIRECT:/dashboard/client");
   });
 
   it("uses the controlled recovery path when destination resolution fails", async () => {
@@ -92,14 +99,14 @@ describe("post-auth page", () => {
     resolvePostAuthDestinationMock.mockRejectedValue(new Error("broken optional onboarding row"));
     resolvePostAuthRecoveryDestinationMock.mockReturnValue("/dashboard/owner");
 
-    await expect(PostAuthPage()).rejects.toThrow("REDIRECT:/dashboard/owner");
+    await expect(PostAuthPage({})).rejects.toThrow("REDIRECT:/dashboard/owner");
     expect(resolvePostAuthRecoveryDestinationMock).toHaveBeenCalled();
   });
 
   it("fails closed to /login when session resolution throws", async () => {
     getCurrentUserFromServerMock.mockRejectedValue(new Error("session read failed"));
 
-    await expect(PostAuthPage()).rejects.toThrow("REDIRECT:/login");
+    await expect(PostAuthPage({})).rejects.toThrow("REDIRECT:/login");
     expect(resolvePostAuthDestinationMock).not.toHaveBeenCalled();
   });
 

@@ -40,6 +40,12 @@ After f1db11ba41c19c566c59bcd16c4272c1b7504ded the MSI ran a dedicated local san
 * The Chromium sandbox passed 21 checks including underage rejection, interrupted signup, login before confirmation, single-use mail exchange, wrong SMS, refresh, one-time acceptance, return, logout, protected history, password recovery, old and new sign-in and rejection of reused links. Re-run only affected checks after any source change. Use the exact final ledger for other engines.
 * Full repository type checking passed locally with a 3310 MiB Node heap after a 2350 MiB run exhausted its heap. The preview command's 32 test files passed 411 cases locally. The final scoped type check, lint and 24 privacy and recovery tests are clean. The two refreshed recovery suites replace their earlier results. These are local outcomes. A Vercel failure must not be marked resolved until a protected deployment succeeds.
 
+## Next.js build verification
+
+The deployment log for f1db11ba identified a second, independent build check on app/post-auth/page.tsx. The default argument allowed undefined in the page component's first parameter. Next's production build requires the props object even when searchParams is absent. The corrected entry point requires the object, callers in tests pass an empty object where appropriate, and a type-level regression test checks that the props parameter cannot become optional. This supersedes edd76d40 for the protected retest. Vercel success and hosted proof are still required.
+
+The offline 21-case run passed on Chromium, Firefox and WebKit with independent disposable accounts. A WebKit interception difference required checking the presence of the test cookie inside the sandbox document. No real session is inspected by the sandbox. Do not count these as hosted deliveries.
+
 ## How to resume without duplicating work
 
 Read the MSI QA Lab Reports/Identity-01 record for the immutable candidate, hosted result, evidence index and remaining gates. Check for intervening changes to the areas above before reusing evidence. Keep browser sessions in the existing QA7 process. Confirm deployment proof and user identity before testing. Changes to providers, eligibility, guards or cookie policy invalidate the affected evidence.

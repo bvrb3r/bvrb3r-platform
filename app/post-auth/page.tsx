@@ -9,7 +9,7 @@ export const dynamic = "force-dynamic";
 
 export default async function PostAuthPage({ searchParams }: {
   searchParams?: Promise<{ redirect?: string | string[] }>;
-} = {}) {
+}) {
   let session;
 
   try {
