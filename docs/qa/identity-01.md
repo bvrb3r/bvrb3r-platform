@@ -23,6 +23,10 @@ The scope is the one User Account journey defined by docs/social-experience-map.
 * supabase/tests/identity01_signup_lifecycle.sql passed the full transaction from signup through the restricted phone routine and age receipt to repeat access. Provider decisions and the activation write are synthetic. Only the server role can execute the four checked private routines among the three application database roles.
 * Read the final machine report for non-overlapping test counts. The previous parent results remain valid only for unchanged paths and dependencies.
 
+## Candidate correction
+
+The initial preview did not pass its build. Local reproduction with the generated Next.js route declarations identified TS2590 at the login redirect. This correction follows 6fcc1d3afc41d161039b1db145069d84f538a5bb. It uses two typed, fixed-origin router calls with the same server-validated return destination. The generated route check, lint and all 37 focused entry and routing tests passed. Future type checks must include .next/types/link.d.ts alongside next-env.d.ts as specified in tsconfig.typecheck.json.
+
 ## How to resume without duplicating work
 
 Read the MSI QA Lab Reports/Identity-01 record for the immutable candidate, hosted result, evidence index and remaining gates. Check for intervening changes to the areas above before reusing evidence. Keep browser sessions in the existing QA7 process. Confirm deployment proof and user identity before testing. Changes to providers, eligibility, guards or cookie policy invalidate the affected evidence.

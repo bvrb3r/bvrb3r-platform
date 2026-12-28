@@ -156,7 +156,7 @@ export function AuthEntryWorkspace({
   const nextPath = useMemo(
     () => normalizeSafePostAuthReturnPath(searchParams.get("redirect")) ?? "/post-auth",
     [searchParams],
-  ) as Route;
+  );
   const isProductionAuth = Boolean(supabase);
   const title = mode === "login" ? "Welcome back to BVRB3R." : "Join BVRB3R.";
   const subtitle =
@@ -331,8 +331,11 @@ export function AuthEntryWorkspace({
       if (unlockKiosk) {
         clearKioskDeviceState();
       }
-      router.replace(nextPath === "/post-auth" ? nextPath :
-        ("/post-auth?redirect=" + encodeURIComponent(nextPath)) as Route);
+      if (nextPath === "/post-auth") {
+        router.replace("/post-auth");
+      } else {
+        router.replace(`/post-auth?redirect=${encodeURIComponent(nextPath)}`);
+      }
     });
   }
 
