@@ -1,6 +1,6 @@
 import type { PreparedRead } from "@/lib/auth/staging-inputs";
 import "server-only";
-import { splitDashboardPhotos } from "./photo-hints";
+import { deliverDashboardPhoto, splitDashboardPhotos } from "./photo-hints";
 import { batchSigning, isDashboardPreview, makeMediaResolver, type DashboardTiming, type PortraitRow } from "./dashboard-read";
 import { after } from "next/server";
 import {runWindowRead, runFeedRead} from "./read-queue.mjs";
@@ -168,7 +168,8 @@ export async function community(actor:string, op="read", target:string|null=null
       const started = performance.now();
       const stats = { requested: 0, reused: 0 };
       const { links: urls, remaining } = splitDashboardPhotos(actor, paths, hints, photoView);
-      const signed = await resolvePortraits(actor, remaining, issueDashboard, stats);
+      const signed = await deliverDashboardPhoto(actor, photoView, remaining,
+        resolvePortraits(actor, remaining, issueDashboard, stats), task => after(task));
       for (const [key, url] of signed) urls.set(key, url);
       for (const [path, url] of urls) photos.set(path.split("/")[0], url);
       dashboard.portraitMs = Math.round(performance.now() - started);
@@ -189,7 +190,7 @@ export async function community(actor:string, op="read", target:string|null=null
   async function signMedia() {
     if (!keysToSign.length) return;
     const { links: urls, remaining } = splitDashboardPhotos(actor, keysToSign, hints, photoView);
-    const issued = await resolveMedia(actor, remaining, async paths => {
+    const signing = resolveMedia(actor, remaining, async paths => {
       if (!dashboard) return (await bucket.createSignedUrls(paths, 300)).data ?? [];
       const signed = await issueDashboard(paths);
       if (signed.length !== paths.length || signed.some(item => !item.signedUrl || !item.path)) {
@@ -197,6 +198,7 @@ export async function community(actor:string, op="read", target:string|null=null
       }
       return signed;
     }, dashboard);
+    const issued = await deliverDashboardPhoto(actor, photoView, remaining, signing, task => after(task));
     for (const [key, url] of issued) urls.set(key, url);
     if (dashboard && urls.size !== keysToSign.length) throw Error("Media unavailable");
     for (const post of media) {

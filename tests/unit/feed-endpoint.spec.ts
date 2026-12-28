@@ -1,4 +1,4 @@
-import { currentPhoto, pictureTag, splitDashboardPhotos } from "@/lib/community/photo-hints";
+import { currentPhoto, deliverDashboardPhoto, pictureTag, splitDashboardPhotos } from "@/lib/community/photo-hints";
 import {beforeEach, expect, it, vi} from "vitest";
 import { GET } from "@/app/api/community/feed/route";
 const mock=vi.hoisted(()=>({get:vi.fn(),query:vi.fn(),preview:vi.fn()}));
@@ -91,4 +91,58 @@ it.each(["profile","discover"] as const)("restricts a stale image to its %s sour
 it("never accepts arbitrary photo scopes",async()=>{
   expect((await recover(tag+"&from=chat")).status).toBe(400);
   expect(mock.query).not.toHaveBeenCalled();
+});
+
+it.each(["home","discover","profile"] as const)("keeps a slow %s photo scoped to its authorized viewer and source",async source=>{
+  vi.useFakeTimers();
+  try {
+    const retain=vi.fn();
+    let finish!:(value:Map<string,string>)=>void;
+    const signing=new Promise<Map<string,string>>(resolve=>{finish=resolve;});
+    const result=deliverDashboardPhoto("viewer",source,[path],signing,retain);
+    await vi.advanceTimersByTimeAsync(124);
+    expect(retain).not.toHaveBeenCalled();
+    await vi.advanceTimersByTimeAsync(1);
+    const url=(await result).get(path)!;
+    const ref=tag+(source==="home"?"":"&from="+source);
+    expect(url).toBe("/api/community/feed?homePhoto="+ref);
+    expect(url).not.toContain(path);
+    expect(retain).toHaveBeenCalledOnce();
+    finish(new Map([[path,signed]]));
+    await retain.mock.calls[0][0];
+    mock.query.mockResolvedValue({posts:[{media:signed}]});
+    expect((await recover(ref)).headers.get("location")).toBe(signed);
+    expect(mock.query.mock.calls[0][5].surface).toBe(source);
+    mock.query.mockResolvedValue({posts:[]});
+    expect((await recover(ref)).status).toBe(404);
+    mock.query.mockResolvedValue({posts:[{media:signed}]});
+    mock.get.mockResolvedValue({mode:"supabase",authenticated:true,user:{id:"other",role:"client_user",accountStatus:"active"}});
+    expect((await recover(ref)).status).toBe(404);
+  } finally {vi.useRealTimers();}
+});
+it("keeps immediate signing failures visible and cleans up fast completions",async()=>{
+  vi.useFakeTimers();
+  try {
+    const retain=vi.fn();
+    const urls=new Map([[path,signed]]);
+    expect(await deliverDashboardPhoto("viewer","home",[path],Promise.resolve(urls),retain)).toBe(urls);
+    await expect(deliverDashboardPhoto("viewer","home",[path],Promise.reject(Error("storage")),retain)).rejects.toThrow("storage");
+    expect(retain).not.toHaveBeenCalled();
+    expect(vi.getTimerCount()).toBe(0);
+  } finally {vi.useRealTimers();}
+});
+it("keeps videos, mixed batches, missing sources and unsupported paths on the normal signer",async()=>{
+  vi.useFakeTimers();
+  try {
+    const retain=vi.fn();
+    let finish!:(value:Map<string,string>)=>void;
+    const signing=new Promise<Map<string,string>>(resolve=>{finish=resolve;});
+    const pending=[deliverDashboardPhoto("viewer",undefined,[path],signing,retain),
+      ...[[path.replace("webp","mp4")],[path,path],["untrusted"],[]].map(keys=>deliverDashboardPhoto("viewer","home",keys,signing,retain))];
+    await vi.advanceTimersByTimeAsync(500);
+    expect(retain).not.toHaveBeenCalled();
+    const urls=new Map([[path,signed]]);
+    finish(urls);
+    for(const result of pending)expect(await result).toBe(urls);
+  } finally {vi.useRealTimers();}
 });

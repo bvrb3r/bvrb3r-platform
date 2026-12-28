@@ -5,9 +5,9 @@ import { community } from "@/lib/community/server";
 import { scopeFor } from "@/lib/community/model";
 import { makeMediaResolver, startDashboardTiming } from "@/lib/community/dashboard-read";
 
-const mock=vi.hoisted(()=>({rpc:vi.fn(), get:vi.fn(), after:vi.fn(), hint:vi.fn()}));
+const mock=vi.hoisted(()=>({sign:vi.fn(),rpc:vi.fn(), get:vi.fn(), after:vi.fn(), hint:vi.fn()}));
 vi.mock("next/headers",()=>({headers:async()=>({get:mock.get}),cookies:async()=>({get:mock.hint})}));
-vi.mock("@/lib/supabase/admin",()=>({createSupabaseAdminClient:()=>({rpc:mock.rpc,storage:{from:()=>({})}})}));
+vi.mock("@/lib/supabase/admin",()=>({createSupabaseAdminClient:()=>({rpc:mock.rpc,storage:{from:()=>({createSignedUrls:mock.sign})}})}));
 vi.mock("next/server",()=>({after:mock.after}));
 vi.mock("@/lib/config/runtime",()=>({isDemoMode:()=>false}));
 vi.mock("@/lib/community/photo",()=>({preparePhoto:vi.fn()}));
@@ -176,4 +176,36 @@ describe("freshly authorized WebP reuse",()=>{
       expect(issue).toHaveBeenCalledTimes(3);
     }
   );
+});
+
+describe("slow dashboard media",()=>{
+  it("retains one authorized signing operation and the real images on Discover",async()=>{
+    vi.useFakeTimers();
+    try {
+      const media=actor+"/"+other+".webp";
+      const portrait=actor+"/avatar-"+other+".webp";
+      const payload={gate:"eligible",portraits:[{id:actor,profile_photo_url:portrait}],
+        snapshot:{posts:[{author:actor,media,photos:[]}],feedMore:false,feedNext:false}};
+      const data:PreparedRead={...prepared(),view:"discover",payload};
+      let complete!:(res:unknown)=>void;
+      mock.sign.mockImplementation(()=>new Promise(resolve=>{complete=resolve;}));
+      const read=()=>community(actor,"read",null,"",undefined,scopeFor("discover"),undefined,undefined,[],
+        "discover",startDashboardTiming(0),"",data);
+      const first=read();
+      await vi.advanceTimersByTimeAsync(126);
+      const post=(await first).posts[0]!;
+      expect(post.media).toMatch(/^\/api\/community\/feed\?homePhoto=[a-f0-9]{32}&from=discover$/);
+      expect(post.avatar).toMatch(/^\/api\/community\/feed\?homePhoto=[a-f0-9]{32}&from=discover$/);
+      expect(post.avatar).not.toBe(post.media);
+      expect(mock.sign).toHaveBeenCalledOnce();
+      expect(new Set(mock.sign.mock.calls[0][0])).toEqual(new Set([portrait,media]));
+      expect(mock.after).toHaveBeenCalledTimes(2);
+      complete({data:[{path:media,signedUrl:"photo"},{path:portrait,signedUrl:"avatar"}]});
+      await Promise.all(mock.after.mock.calls.map(call=>call[0]));
+      const second=(await read()).posts[0]!;
+      expect(second.media).toBe("photo");
+      expect(second.avatar).toBe("avatar");
+      expect(mock.sign).toHaveBeenCalledOnce();
+    } finally {vi.useRealTimers();}
+  });
 });

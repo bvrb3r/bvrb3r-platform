@@ -13,15 +13,21 @@ export function pictureTag(viewer: string, path: string) {
 
 // No names, paths, credentials or access decisions are accepted from the hint.
 // The only candidates are immutable files in the current authorized screen.
+type PhotoSource = "home" | "discover" | "profile";
+
+function localImage(tag: string, source: PhotoSource) {
+  return "/api/community/feed?homePhoto=" + tag + (source === "home" ? "" : "&from=" + source);
+}
+
 export function splitDashboardPhotos(
   viewer: string, authorized: string[], hint?: string,
-  source: "home" | "discover" | "profile" = "home",
+  source: PhotoSource = "home",
 ) {
   const tags = new Set(hint && hint.length <= 230 ? hint.split(".").filter(x => digestPattern.test(x)) : []);
   const links = new Map<string, string>();
   if (tags.size) for (const path of authorized) {
     const tag = pictureTag(viewer, path);
-    if (tag && tags.has(tag)) links.set(path, "/api/community/feed?homePhoto=" + tag + (source === "home" ? "" : "&from=" + source));
+    if (tag && tags.has(tag)) links.set(path, localImage(tag, source));
   }
   return { links, remaining: authorized.filter(path => !links.has(path)) };
 }
@@ -39,4 +45,36 @@ export function currentPhoto(viewer: string, tag: string, urls: (string | null |
     } catch { /* Ignore a malformed URL. */ }
   }
   return null;
+}
+
+// The caller has already authenticated the viewer and checked the exact page.
+// If a single immutable image is still being signed, let the native image
+// request use the existing private route. That route verifies the viewer
+// and current snapshot afresh. It never supplies a source to this helper.
+// Keep multi-image work batched. Never fan out a gallery into extra reads.
+export async function deliverDashboardPhoto(
+  viewer: string,
+  source: PhotoSource | undefined,
+  paths: string[],
+  signing: Promise<Map<string, string>>,
+  retain: (task: Promise<void>) => void,
+) {
+  const path = paths.length === 1 ? paths[0] : undefined;
+  const tag = path && source ? pictureTag(viewer, path) : null;
+  if (!source || !tag || !path) return signing;
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  try {
+    const signed = await Promise.race([
+      signing,
+      new Promise<null>(resolve => { timer = setTimeout(() => resolve(null), 125); }),
+    ]);
+    if (signed !== null) return signed;
+    // Retain only the work already in progress. Never retry a failed signing
+    // here or turn an immediate error into a success. The image request will
+    // also fail closed if it cannot obtain an authorized URL.
+    retain(signing.then(() => undefined, () => undefined));
+    return new Map([[path, localImage(tag, source)]]);
+  } finally {
+    clearTimeout(timer);
+  }
 }
