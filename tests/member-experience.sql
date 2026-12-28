@@ -1,3 +1,4 @@
+-- Prepend supabase/tests/identity01_adult_fixture.sql inside the same rollback-only staging transaction.
 -- Run in a rollback-only isolated staging transaction.
 do $$
 declare a uuid:=gen_random_uuid(); b uuid:=gen_random_uuid(); c uuid:=gen_random_uuid();
@@ -6,7 +7,8 @@ begin
  if has_function_privilege('authenticated','public.user_social_v3(uuid,text,uuid,text,text,text,uuid,int,text)','execute')
  or has_function_privilege('anon','public.user_social_v3(uuid,text,uuid,text,text,text,uuid,int,text)','execute') then raise exception 'Exposed RPC'; end if;
  foreach u in array array[a,b,c] loop
-   insert into public.profiles(id,role,full_name,email,public_city,public_state) values(u,'client_user','Fixture',u||'@example.invalid','Tampa','FL');
+   perform pg_temp.qa_adult(u,array_position(array[a,b,c],u),'Fixture');
+   update public.profiles set public_city='Tampa',public_state='FL' where id=u;
  end loop;
  perform public.user_social_v3(a,'bio',null,'Public intro');
  perform public.user_social_v3(a,'post',null,'First post');

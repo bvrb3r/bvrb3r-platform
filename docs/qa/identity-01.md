@@ -46,6 +46,12 @@ The deployment log for f1db11ba identified a second, independent build check on 
 
 The offline 21-case run passed on Chromium, Firefox and WebKit with independent disposable accounts. A WebKit interception difference required checking the presence of the test cookie inside the sandbox document. No real session is inspected by the sandbox. Do not count these as hosted deliveries.
 
+## Staging SQL regression fixtures
+
+The six required rollback suites were run against the isolated staging database. The creator and store tests passed unchanged. Three older fixtures tried to use social features before satisfying the current age gate. Another expected visibility signals from accounts without eligibility. The eligibility checks correctly remained in force. Each affected test now creates disposable identities through the real database registration trigger, private phone transaction and age receipt. Email and SMS approval are test inputs. A second failure came from counting a pre-existing clip. The revised assertion requires exactly one extra clip, checks the new clip ID once and preserves the original clip IDs.
+
+Run each of tests/client-community.sql, tests/member-experience.sql, tests/social-first.sql and tests/social-signals.sql in its own transaction on isolated staging. After BEGIN, prepend supabase/tests/identity01_adult_fixture.sql to the chosen test in the same connection, then ROLLBACK. The helper belongs to pg_temp only. Never install it as a migration. The tests/creator-insights.sql and tests/client-store.sql transactions need no helper. All six checks passed after fixture corrections. The before and after counts still showed seven users, seven profiles, seven completed age checks, seven phone challenges and no shop or barber rows.
+
 ## How to resume without duplicating work
 
 Read the MSI QA Lab Reports/Identity-01 record for the immutable candidate, hosted result, evidence index and remaining gates. Check for intervening changes to the areas above before reusing evidence. Keep browser sessions in the existing QA7 process. Confirm deployment proof and user identity before testing. Changes to providers, eligibility, guards or cookie policy invalidate the affected evidence.

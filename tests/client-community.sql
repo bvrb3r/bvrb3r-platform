@@ -1,3 +1,4 @@
+-- Prepend supabase/tests/identity01_adult_fixture.sql inside the same rollback-only staging transaction.
 -- Only inside a transaction that ends in ROLLBACK on isolated staging.
 do $$
 declare a uuid; b uuid; i int; x jsonb; p uuid; other uuid;
@@ -5,8 +6,7 @@ begin
  if has_function_privilege('authenticated','public.user_social_v3(uuid,text,uuid,text,text,text,uuid,int,text)','execute') or has_function_privilege('anon','public.user_social_v3(uuid,text,uuid,text,text,text,uuid,int,text)','execute') then raise exception 'Unsafe grants'; end if;
  for i in 0..3 loop
  a:=gen_random_uuid();
- insert into auth.users(id,email) values(a,a||'@example.invalid');
- insert into public.profiles(id,role,email,full_name) values(a,'client_user',a||'@example.invalid','Fixture') on conflict(id) do nothing;
+ perform pg_temp.qa_adult(a,i,'Fixture');
  perform public.user_social_v3(a,'apply',null,'barber:Test request');
  perform public.user_social_v3(a,'apply',null,'shop:Test request');
  if client_space.badges(a)<> '{"barber":false,"shop":false}'::jsonb then raise exception 'Self approval'; end if;
