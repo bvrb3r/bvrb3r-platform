@@ -1,6 +1,10 @@
 // UI hints only. Never use a browser marker to authorize or advance an account.
-type Step = "inbox" | "sms" | "welcome";
-const lifetime = { inbox: 1800000, sms: 300000, welcome: 300000 };
+export const smsWaitSeconds = 60;
+type Step = "inbox" | "sms-request" | "sms-wait" | "sms" | "welcome";
+const lifetime = {
+  inbox: 1800000, "sms-request": smsWaitSeconds * 1000, "sms-wait": smsWaitSeconds * 1000,
+  sms: 300000, welcome: 300000
+};
 const key = (step: Step) => "bvrb3r-signup-" + step;
 
 export function clearStep(step: Step) {

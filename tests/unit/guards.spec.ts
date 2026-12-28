@@ -172,6 +172,15 @@ describe("authorized user guard", () => {
     await expect(getPlatformAdminUser()).rejects.toThrow("REDIRECT:/access-denied");
   });
 
+  it("keeps Architect closed when the audit store cannot confirm the denial", async () => {
+    recordIdentityAuditEventMock.mockResolvedValueOnce(false);
+    getCurrentUserFromServerMock.mockResolvedValue({
+      mode: "supabase", authenticated: true, user: resolveDemoUser("client@bvrb3r.demo")
+    });
+    await expect(getPlatformAdminUser()).rejects.toThrow("REDIRECT:/access-denied");
+    expect(recordIdentityAuditEventMock).toHaveBeenCalledTimes(1);
+  });
+
   it("redirects a normal owner away from the architect route", async () => {
     getCurrentUserFromServerMock.mockResolvedValue({ mode: "demo", user: resolveDemoUser("owner@bvrb3r.demo") });
 

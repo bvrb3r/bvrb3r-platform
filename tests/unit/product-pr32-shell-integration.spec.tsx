@@ -86,9 +86,9 @@ describe("Product PR32 shell integration", () => {
   it("renders reusable access-denied truth with a one-tap safe return", () => {
     render(<GlobalSafetyState state="access_denied" actionHref="/dashboard/client" />);
 
-    expect(screen.getByRole("heading", { name: "This isn't your door." })).toBeInTheDocument();
-    expect(screen.getByText(/row-level security remains enforced/i)).toBeInTheDocument();
-    expect(screen.getByText(/denied attempt was logged/i)).toBeInTheDocument();
+    expect(screen.getByRole("heading", { name: "Access restricted" })).toBeInTheDocument();
+    expect(screen.getByText(/this page isn't available to your account/i)).toBeInTheDocument();
+    expect(screen.queryByText(/was logged|incident|row-level security/i)).toBeNull();
     expect(screen.getByRole("link", { name: /Return to your home/ })).toHaveAttribute("href", "/dashboard/client");
   });
 

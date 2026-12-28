@@ -1001,20 +1001,27 @@ describe("production identity provisioning", () => {
       info.mockRestore();
     }
   });
-  it("resumes registration after each contact checkpoint and provisions exactly one returning account", async () => {
+  it.each([
+    {title: "resumes registration after each contact checkpoint and provisions exactly one returning account", addedLater: false},
+    {title: "adds the first phone after email confirmation and returns as one ordinary client", addedLater: true}
+  ])("$title", async ({addedLater}) => {
+    state.phone_verification_challenges = [];
     const id = "new-identity";
     const now = new Date().toISOString();
     const phone = "+18135550147";
     const signup = {id, email: "interrupted@example.invalid", phone: null,
-      phone_confirmed_at: null, email_confirmed_at: null, user_metadata: {full_name: "Test Pilot", phone}};
+      phone_confirmed_at: null, email_confirmed_at: null,
+      user_metadata: {full_name: "Test Pilot", ...(addedLater ? {} : {phone})}};
     // Mirror the staging signup trigger. It copies contact fields to a
     // single client profile and leaves the phone unverified.
     state.profiles.push({id, role: "client_user", full_name: "Test Pilot", email: signup.email,
-      phone, phone_verified_at: null, primary_onboarding_role: "client", onboarding_state: "awaiting_contact_verification"});
+      phone: addedLater ? null : phone, phone_verified_at: null, primary_onboarding_role: addedLater ? null : "client",
+      onboarding_state: "awaiting_contact_verification"});
     const confirmed = {...signup, email_confirmed_at: now};
     for (const identity of [signup, confirmed, confirmed]) {
-      const pending = await applySignupRoleIntentForAuthUser(identity, "client");
+      const pending = await applySignupRoleIntentForAuthUser(identity, addedLater ? undefined : "client");
       expect(pending.provisioned).toBe(false);
+      expect(pending.role).toBe("client");
       expect(state.clients).toHaveLength(0);
       expect(state.profiles).toHaveLength(1);
     }
@@ -1028,6 +1035,16 @@ describe("production identity provisioning", () => {
     provider.enabled = true;
     vi.stubGlobal("fetch", sms);
     try {
+      if (addedLater) {
+        const before = await getContactVerificationState(confirmed);
+        expect(before).toMatchObject({emailVerified: true, phoneVerified: false, canContinue: false});
+        expect(before.phone).toBeFalsy();
+        await expect(sendPhoneVerificationChallenge(confirmed, {phone: "invalid"}))
+          .rejects.toThrow("A valid phone number is required.");
+        expect(sms).not.toHaveBeenCalled();
+        expect(state.phone_verification_challenges).toHaveLength(0);
+        expect(state.profiles[0]?.phone).toBeFalsy();
+      }
       const sent = await sendPhoneVerificationChallenge(confirmed, {phone});
       expect(sent).toMatchObject({phoneVerified: false, canContinue: false});
       expect(sms).toHaveBeenCalledTimes(1);
@@ -1037,7 +1054,7 @@ describe("production identity provisioning", () => {
         id: "current", attempt_count: 0, created_at: now, consumed_at: null
       });
       await expect(verifyPhoneVerificationChallenge(confirmed, delivered, {phone}))
-        .resolves.toMatchObject({canContinue: true, phoneVerified: true});
+        .resolves.toMatchObject({canContinue: true, phoneVerified: true, requiresRoleSelection: false});
     } finally {
       provider.enabled = false;
       vi.unstubAllGlobals();

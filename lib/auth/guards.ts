@@ -1,3 +1,4 @@
+import { cache } from "react";
 import { redirect } from "next/navigation";
 import { getDefaultRouteForUser, isPlatformAdminUser } from "@/lib/auth/demo-auth";
 import { isRoleAllowed } from "@/lib/auth/roles";
@@ -52,7 +53,9 @@ export async function getAuthorizedUser(allowedRoles: Role[]) {
   return user;
 }
 
-export async function getPlatformAdminUser() {
+// Layout and page both enforce access. Share one decision and audit attempt
+// within this React server render only. A later request checks again.
+export const getPlatformAdminUser = cache(async () => {
   const session = await getCurrentUserFromServer();
   const { user } = session;
   if (!isAuthenticatedSession(session)) {
@@ -76,4 +79,4 @@ export async function getPlatformAdminUser() {
   }
 
   return user;
-}
+});

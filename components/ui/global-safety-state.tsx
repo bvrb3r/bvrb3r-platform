@@ -116,9 +116,9 @@ const copy: Record<GlobalSafetyStateKey, {
   },
   access_denied: {
     glyph: "×",
-    headline: "This isn't your door.",
-    reason: "The server role check denied this route, and row-level security remains enforced.",
-    truth: "No private record was returned. The denied attempt was logged.",
+    headline: "Access restricted",
+    reason: "This page isn't available to your account.",
+    truth: "You can continue from Home.",
     action: "Return to your home",
     tone: "neutral"
   },
@@ -213,6 +213,7 @@ const tones = {
 };
 
 const nonIncidentStates: GlobalSafetyStateKey[] = [
+  "access_denied",
   "loading",
   "empty",
   "no_search_results",
@@ -264,7 +265,9 @@ export function GlobalSafetyState({
       <p className="mt-3 max-w-xl text-[13.5px] leading-6 text-white/60">
         {detail ?? stateCopy.reason}
       </p>
-      <p className="mt-4 font-mono text-[9px] uppercase leading-5 tracking-[0.12em] text-white/38">
+      <p className={state === "access_denied"
+        ? "mt-2 text-sm leading-6 text-white/80"
+        : "mt-4 font-mono text-[9px] uppercase leading-5 tracking-[0.12em] text-white/38"}>
         {stateCopy.truth}
       </p>
       {reference ? (

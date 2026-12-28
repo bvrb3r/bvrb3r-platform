@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState, type FormEvent } from "react";
-import { clearStep, readStep, rememberStep } from "./signup-progress-state";
+import { clearStep, readStep, rememberStep, smsWaitSeconds } from "./signup-progress-state";
 import { SignupProgress } from "./signup-progress";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
@@ -13,6 +13,11 @@ import {
 } from "@/lib/onboarding/client";
 import { openAfterVerification } from "./open-after-verification";
 import { PendingEmail } from "./pending-email";
+
+const uncertainDelivery = "We couldn’t confirm delivery. Check the number. If a code arrived, enter it below.";
+const limited = "Too many requests. Wait before requesting another code.";
+const loginRequired = "Please log in again to verify your phone.";
+const smsUnavailable = "Text delivery is unavailable. Please try again later.";
 
 type Details = {
   email: string;
@@ -51,11 +56,24 @@ export function ContactVerificationWorkspace({initial, accountId}: {initial: Det
   useEffect(() => {
     if (!initial.emailVerified || !accountId) return;
     clearStep("inbox");
+    const request = readStep("sms-request");
+    const cooldown = readStep("sms-wait");
     const saved = readStep("sms");
-    if (saved?.value === accountId && initial.phone && initial.fullName.trim()) {
+    const pending = request?.value === accountId;
+    const confirmed = saved?.value === accountId;
+    const attempt = pending ? request : cooldown?.value === accountId ? cooldown : confirmed ? saved : null;
+    if (!attempt) return;
+    setWait(Math.max(0, smsWaitSeconds - Math.floor(attempt.elapsed / 1000)));
+    if (attempt === cooldown) {
+      setError(limited);
+      return;
+    }
+    const canEnterCode = Boolean(initial.phone && initial.fullName.trim());
+    if (pending) setError(canEnterCode ? uncertainDelivery :
+      "We couldn’t confirm delivery. Check your details and enter your phone number again before retrying.");
+    if (canEnterCode) {
       setEntering(true);
-      setSent(true);
-      setWait(Math.max(0, 60 - Math.floor(saved.elapsed / 1000)));
+      setSent(confirmed && !pending);
     }
   }, [accountId, initial.emailVerified, initial.phone, initial.fullName]);
 
@@ -65,6 +83,8 @@ export function ContactVerificationWorkspace({initial, accountId}: {initial: Det
 
   function finish() {
     clearStep("inbox");
+    clearStep("sms-request");
+    clearStep("sms-wait");
     clearStep("sms");
     if (accountId) rememberStep("welcome", accountId);
     setLeaving(true);
@@ -89,27 +109,62 @@ export function ContactVerificationWorkspace({initial, accountId}: {initial: Det
         setNeedsName(false);
         if (result.canContinue) { finish(); return; }
       }
-      setWait(60);
+      setWait(smsWaitSeconds);
+      // A refresh can interrupt the response after delivery has already begun.
+      // Keep just the subject and time. Only a valid response acknowledges a send.
+      if (accountId) {
+        clearStep("sms");
+        clearStep("sms-wait");
+        rememberStep("sms-request", accountId);
+      }
+      setSent(false);
+      setCode("");
       requested = true;
       const result = await send.mutateAsync({phone: phone.trim()});
       if (result.degraded) {
-        setError("Text delivery is unavailable. Please try again later.");
+        clearStep("sms-request");
+        setError(smsUnavailable);
         return;
       }
+      if (typeof result.phone !== "string" || !result.phone.trim()) throw new Error("Missing phone confirmation");
+      clearStep("sms-request");
       if (accountId) rememberStep("sms", accountId);
-      setPhone(result.phone || phone);
+      setPhone(result.phone);
       setEditing(false);
       setSent(true);
       setEntering(true);
-      setCode("");
-    } catch {
+    } catch (failure) {
+      // The onboarding client preserves HTTP status. Never echo provider diagnostics.
+      const status = failure instanceof Error && "status" in failure ? failure.status : undefined;
+      const invalidPhone = status === 400 && failure instanceof Error &&
+        failure.message === "A valid phone number is required.";
+      if (requested && status === 503 && failure instanceof Error &&
+          failure.message === "SMS verification is unavailable. Please try again later.") {
+        clearStep("sms-request");
+        setError(smsUnavailable);
+        return;
+      }
+      if (invalidPhone || status === 401 || status === 403 || status === 429) {
+        if (requested) clearStep("sms-request");
+        if (status === 429) {
+          if (accountId) rememberStep("sms-wait", accountId);
+          setWait(smsWaitSeconds);
+          setError(limited);
+        } else {
+          setWait(0);
+          if (invalidPhone) setEditing(true);
+          setError(invalidPhone ? "Enter a valid phone number and try again." :
+            status === 401 ? loginRequired : "Confirm your email before requesting a code.");
+        }
+        return;
+      }
       if (!requested) {
         setError("We couldn’t save your details. Check your connection and try again.");
         return;
       }
       setEntering(true);
       setEditing(false);
-      setError("We couldn’t confirm delivery. Check the number. If a code arrived, enter it below.");
+      setError(uncertainDelivery);
     } finally {
       locked.current = false;
     }
@@ -127,6 +182,8 @@ export function ContactVerificationWorkspace({initial, accountId}: {initial: Det
         finish();
       } else if (result.phoneVerified) {
         setCode("");
+        clearStep("sms-request");
+        clearStep("sms-wait");
         clearStep("sms");
         setError("Phone confirmed. Reload to finish checking your account.");
       } else {
@@ -155,7 +212,7 @@ export function ContactVerificationWorkspace({initial, accountId}: {initial: Det
         </label> : <div className="flex flex-wrap items-center justify-between gap-2">
           <p role="status">{sent ? "Code sent to" : "Text a code to"} •••• {phone.slice(-4)}</p>
           <button type="button" disabled={busy} className="min-h-11 text-sm text-[#c4f24e]"
-            onClick={()=>{clearStep("sms");setEditing(true);setError("");}}>Change number</button>
+            onClick={()=>{setEditing(true);setError("");}}>Change number</button>
         </div>}
       </form>
       {entering && !needsName && !editing && <form onSubmit={checkCode} className="mt-5 grid gap-4">
@@ -174,6 +231,7 @@ export function ContactVerificationWorkspace({initial, accountId}: {initial: Det
       {!entering && !needsName && !editing && <button type="button" className="mt-3 min-h-11 text-sm text-[#c4f24e]"
         onClick={()=>setEntering(true)}>I already have a code</button>}
       {error && <p role="alert" className="mt-4 text-sm text-[#ffabab]">{error}</p>}
+      {error === loginRequired && <a href="/login" className="mt-2 inline-flex min-h-11 items-center text-[#c4f24e]">Log in to continue</a>}
     </Card>
   </main>;
 }

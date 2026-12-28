@@ -225,6 +225,19 @@ describe("auth entry workspace", () => {
     expect(signInWithOAuthMock).not.toHaveBeenCalled();
   });
 
+  it.each([{}, {receipt: " "}, {receipt: true}])("rejects an unusable age receipt and explains how to retry (%#)", async body => {
+    const check = vi.fn().mockResolvedValue({ok:true, json:async()=>body});
+    vi.stubGlobal("fetch", check);
+    render(<AuthEntryWorkspace mode="signup" />);
+    fireEvent.change(screen.getByLabelText(/date of birth/i), {target:{value:"1990-05-12"}});
+    const start = screen.getByRole("button", {name:"Continue with Google"});
+    fireEvent.click(start);
+    await waitFor(() => expect(start).toBeEnabled());
+    expect(screen.getByRole("alert")).toHaveTextContent(/try again/i);
+    expect(check).toHaveBeenCalledTimes(1);
+    expect(signInWithOAuthMock).not.toHaveBeenCalled();
+  });
+
   it("persists signup role intent before starting Google OAuth from signup", async () => {
     const fetchMock = vi.fn().mockResolvedValue({
       ok: true,

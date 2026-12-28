@@ -126,7 +126,13 @@ export function AuthEntryWorkspace({
         : "We couldn’t check your date of birth. Please try again.");
       return null;
     }
-    return (await response.json()).receipt;
+    const body: unknown = await response.json().catch(() => null);
+    const receipt = body && typeof body === "object" && "receipt" in body ? body.receipt : null;
+    if (typeof receipt !== "string" || !receipt.trim()) {
+      setErrorMessage("We couldn’t check your date of birth. Please try again.");
+      return null;
+    }
+    return receipt;
   }
   const [showPassword, setShowPassword] = useState(false);
   const [passwordLength, setPasswordLength] = useState(0);

@@ -69,9 +69,154 @@ describe("sequential contact verification", () => {
 describe("signup continuity", () => {
   beforeEach(() => {
     vi.resetAllMocks();
+    clearStep("sms-request");
+    clearStep("sms-wait");
     clearStep("sms");
     clearStep("inbox");
     clearStep("welcome");
+  });
+
+  it.each(["interrupted", "unacknowledged", "in flight"])("preserves the resend wait across refresh with %s delivery", async outcome => {
+    if (outcome === "interrupted") send.mockRejectedValue(new Error("offline"));
+    if (outcome === "unacknowledged") send.mockResolvedValue({});
+    if (outcome === "in flight") send.mockImplementation(() => new Promise(() => {}));
+    const screenFor = (id: string) => render(<ContactVerificationWorkspace initial={initial} accountId={id} />);
+    const first = screenFor("test-a");
+    fireEvent.click(screen.getByRole("button", {name:"Send code"}));
+    if (outcome !== "in flight") await screen.findByLabelText("Verification code");
+    first.unmount();
+    const other = screenFor("test-b");
+    expect(screen.getByRole("button", {name:"Send code"})).toBeEnabled();
+    other.unmount();
+    screenFor("test-a");
+    expect(screen.getByRole("button", {name:/Resend in/})).toBeDisabled();
+    expect(screen.getByRole("alert")).toHaveTextContent(/confirm delivery/i);
+    expect(screen.queryByText(/Code sent to/)).toBeNull();
+    expect(screen.getByLabelText("Verification code")).toHaveValue("");
+    expect(send).toHaveBeenCalledTimes(1);
+    expect(openHome).not.toHaveBeenCalled();
+  });
+
+  it("lets a new client correct a rejected first number immediately, then verify once", async () => {
+    send.mockRejectedValueOnce(Object.assign(new Error("A valid phone number is required."), {status: 400}))
+      .mockResolvedValueOnce({phone: initial.phone});
+    verify.mockResolvedValueOnce({phoneVerified: true, canContinue: true});
+    render(<ContactVerificationWorkspace initial={{...initial, phone: ""}} accountId="test-a" />);
+    const phone = screen.getByLabelText("Phone number");
+    const request = screen.getByRole("button", {name: "Send code"});
+    expect(request).toBeDisabled();
+    fireEvent.change(phone, {target: {value: "invalid"}});
+    fireEvent.click(request);
+    expect(await screen.findByRole("alert")).toHaveTextContent(/valid phone number/i);
+    expect(screen.getByLabelText("Phone number")).toHaveValue("invalid");
+    expect(screen.queryByLabelText("Verification code")).toBeNull();
+    expect(readStep("sms-request")).toBeNull();
+    expect(readStep("sms")).toBeNull();
+    expect(request).toBeEnabled();
+    fireEvent.change(phone, {target: {value: initial.phone}});
+    fireEvent.click(request);
+    const code = await screen.findByLabelText("Verification code");
+    expect(send).toHaveBeenCalledTimes(2);
+    expect(send).toHaveBeenLastCalledWith({phone: initial.phone});
+    expect(screen.queryByRole("alert")).toBeNull();
+    fireEvent.change(code, {target: {value: "123456"}});
+    fireEvent.click(screen.getByRole("button", {name: /verify and open/i}));
+    await waitFor(() => expect(openHome).toHaveBeenCalledTimes(1));
+    expect(verify).toHaveBeenCalledTimes(1);
+  });
+
+  it.each([[401, /log in/i], [403, /confirm your email/i], [429, /too many/i]] as const)(
+    "does not imply a text was sent after a %i rejection", async (status, message) => {
+      send.mockRejectedValueOnce(Object.assign(new Error("private diagnostics"), {status}));
+      render(<ContactVerificationWorkspace initial={initial} accountId="test-a" />);
+      fireEvent.click(screen.getByRole("button", {name: "Send code"}));
+      const alert = await screen.findByRole("alert");
+      expect(alert).toHaveTextContent(message);
+      expect(alert).not.toHaveTextContent(/private diagnostics|delivery/i);
+      expect(screen.queryByLabelText("Verification code")).toBeNull();
+      expect(readStep("sms-request")).toBeNull();
+      if (status === 401) expect(screen.getByRole("link", {name: /log in/i})).toHaveAttribute("href", "/login");
+      if (status === 429) expect(screen.getByRole("button", {name: /Resend in/})).toBeDisabled();
+      expect(openHome).not.toHaveBeenCalled();
+    }
+  );
+
+  it("keeps first phone entry visible if SMS is explicitly unavailable", async () => {
+    send.mockRejectedValueOnce(Object.assign(
+      new Error("SMS verification is unavailable. Please try again later."), {status: 503}
+    ));
+    render(<ContactVerificationWorkspace initial={{...initial, phone: ""}} accountId="test-a" />);
+    fireEvent.change(screen.getByLabelText("Phone number"), {target: {value: initial.phone}});
+    fireEvent.click(screen.getByRole("button", {name: "Send code"}));
+    expect(await screen.findByRole("alert")).toHaveTextContent(/unavailable/i);
+    expect(screen.getByLabelText("Phone number")).toHaveValue(initial.phone);
+    expect(screen.queryByLabelText("Verification code")).toBeNull();
+    expect(readStep("sms-request")).toBeNull();
+    expect(openHome).not.toHaveBeenCalled();
+  });
+
+  it("keeps the rate limit across reload without sending again or claiming delivery", () => {
+    rememberStep("sms-wait", "test-a");
+    render(<ContactVerificationWorkspace initial={initial} accountId="test-a" />);
+    expect(screen.getByRole("button", {name: /Resend in/})).toBeDisabled();
+    expect(screen.getByRole("alert")).toHaveTextContent(/too many/i);
+    expect(screen.queryByLabelText("Verification code")).toBeNull();
+    expect(send).not.toHaveBeenCalled();
+  });
+
+  it("preserves an acknowledged send when editing is abandoned by refresh", async () => {
+    send.mockResolvedValue({phone: initial.phone});
+    const first = render(<ContactVerificationWorkspace initial={initial} accountId="test-a" />);
+    fireEvent.click(screen.getByRole("button", {name: "Send code"}));
+    await screen.findByText(/Code sent to/);
+    fireEvent.click(screen.getByRole("button", {name: "Change number"}));
+    fireEvent.change(screen.getByLabelText("Phone number"), {target: {value: "unsaved"}});
+    first.unmount();
+    render(<ContactVerificationWorkspace initial={initial} accountId="test-a" />);
+    expect(screen.getByRole("button", {name: /Resend in/})).toBeDisabled();
+    expect(screen.getByLabelText("Verification code")).toHaveValue("");
+    expect(screen.getByText(/Code sent to/)).toHaveTextContent(initial.phone.slice(-4));
+    expect(send).toHaveBeenCalledTimes(1);
+  });
+
+  it("does not direct someone to a missing code field after reload with no saved phone", () => {
+    rememberStep("sms-request", "test-a");
+    render(<ContactVerificationWorkspace initial={{...initial, phone: ""}} accountId="test-a" />);
+    expect(screen.getByRole("alert")).toHaveTextContent(/number again/i);
+    expect(screen.getByRole("alert")).not.toHaveTextContent(/enter it below/i);
+    expect(screen.getByLabelText("Phone number")).toBeEnabled();
+    expect(screen.getByRole("button", {name: /Resend in/})).toBeDisabled();
+    expect(send).not.toHaveBeenCalled();
+  });
+
+  it("expires an unconfirmed send after the wait without resending or claiming delivery", () => {
+    const now = Date.now();
+    const clock = vi.spyOn(Date, "now").mockReturnValue(now);
+    try {
+      rememberStep("sms-request", "test-a");
+      clock.mockReturnValue(now + 60_000);
+      render(<ContactVerificationWorkspace initial={initial} accountId="test-a" />);
+      expect(screen.getByRole("button", {name:"Send code"})).toBeEnabled();
+      expect(readStep("sms-request")).toBeNull();
+      expect(screen.queryByText(/Code sent to/)).toBeNull();
+      expect(send).not.toHaveBeenCalled();
+    } finally {
+      clock.mockRestore();
+    }
+  });
+
+  it("replaces the pending hint with one acknowledged send on success", async () => {
+    send.mockResolvedValue({phone: initial.phone});
+    const first = render(<ContactVerificationWorkspace initial={initial} accountId="test-a" />);
+    fireEvent.click(screen.getByRole("button", {name:"Send code"}));
+    await screen.findByText(/Code sent to/);
+    expect(readStep("sms-request")).toBeNull();
+    first.unmount();
+    render(<ContactVerificationWorkspace initial={initial} accountId="test-a" />);
+    expect(screen.getByRole("button", {name:/Resend in/})).toBeDisabled();
+    expect(screen.getByText(/Code sent to/)).toBeVisible();
+    expect(screen.queryByRole("alert")).toBeNull();
+    expect(send).toHaveBeenCalledTimes(1);
   });
 
   it("only restores a code entry for the matching account and never requests another text", async () => {
