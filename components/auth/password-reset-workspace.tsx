@@ -572,7 +572,7 @@ export function ResetPasswordWorkspace() {
     const { error } = await supabase.auth.updateUser({ password: newPassword });
     if (error) {
       setStatus("ready");
-      setMessage(error.message);
+      setMessage("We couldn’t update your password. Check the password requirements and try again.");
       return;
     }
 
@@ -658,59 +658,44 @@ export function ResetPasswordWorkspace() {
 }
 
 export function PasswordRecoveryRedirectGuard() {
-  const supabase = useMemo(() => createSupabaseBrowserClient(), []);
-
   useEffect(() => {
-    if (!supabase || typeof window === "undefined" || window.location.pathname === RESET_PASSWORD_PATH) {
-      return;
-    }
-
+    if (typeof window === "undefined" || window.location.pathname === RESET_PASSWORD_PATH) return;
     const params = new URLSearchParams(window.location.search);
-    const queryType = params.get("type");
     const code = params.get("code");
-    if (queryType === "recovery" && code) {
-      const resetSearch = new URLSearchParams({
-        code,
-        type: "recovery"
-      });
+    if (params.get("type") === "recovery" && code) {
+      if (params.has("error") || params.has("error_code")) {
+        redirectBrowser("/forgot-password?retry=expired");
+        return;
+      }
+      const resetSearch = new URLSearchParams({ code, type: "recovery" });
       redirectBrowser(`${RESET_PASSWORD_PATH}?${resetSearch.toString()}`);
       return;
     }
 
     const hash = parseRecoveryHash(window.location.hash);
-    if (hash.type !== "recovery") {
+    if (hash.type !== "recovery") return;
+    window.history.replaceState({}, document.title, window.location.pathname + window.location.search);
+    const { accessToken, refreshToken } = hash;
+    if (hash.error || !accessToken || !refreshToken) {
+      redirectBrowser("/forgot-password?retry=expired");
       return;
     }
-
-    async function routeRecoveryHashToReset() {
-      if (hash.error) {
-        window.history.replaceState({}, document.title, `${window.location.pathname}${window.location.search}`);
-        redirectBrowser(`/login?error=${encodeURIComponent(hash.errorDescription ?? hash.error)}`);
+    async function restore(access_token: string, refresh_token: string) {
+      const supabase = createSupabaseBrowserClient();
+      if (!supabase) {
+        redirectBrowser("/login?error=recovery");
         return;
       }
-
-      if (!hash.accessToken || !hash.refreshToken) {
-        redirectBrowser(RESET_PASSWORD_PATH);
-        return;
-      }
-
-      const { error } = await supabase!.auth.setSession({
-        access_token: hash.accessToken,
-        refresh_token: hash.refreshToken
-      });
-
-      window.history.replaceState({}, document.title, `${window.location.pathname}${window.location.search}`);
+      const { error } = await supabase.auth.setSession({ access_token, refresh_token });
       if (error) {
-        redirectBrowser(`/login?error=${encodeURIComponent(error.message)}`);
+        redirectBrowser("/login?error=recovery");
         return;
       }
-
       markRecoverySessionVerified();
       redirectBrowser(`${RESET_PASSWORD_PATH}?recovery=1`);
     }
-
-    void routeRecoveryHashToReset();
-  }, [supabase]);
+    void restore(accessToken, refreshToken).catch(() => redirectBrowser("/login?error=recovery"));
+  }, []);
 
   return null;
 }

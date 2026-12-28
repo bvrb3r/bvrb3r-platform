@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useState } from "react";
 import { Badge } from "@/components/ui/badge";
 import { Card } from "@/components/ui/card";
 import { createSupabaseBrowserClient } from "@/lib/supabase/browser";
@@ -13,8 +13,7 @@ function parseAuthHash(hash: string) {
     accessToken: params.get("access_token"),
     refreshToken: params.get("refresh_token"),
     type: params.get("type"),
-    error: params.get("error"),
-    errorDescription: params.get("error_description")
+    error: params.has("error") || params.has("error_code")
   };
 }
 
@@ -44,9 +43,12 @@ function getOAuthSearchRedirect() {
     return null;
   }
 
-  if (params.get("type") === "recovery" && params.has("code")) {
+  if (params.has("error") || params.has("error_code")) {
+    return params.get("type") === "recovery" ? "/forgot-password?retry=expired" : "/login?error=callback";
+  }
+  if (params.get("type") === "recovery") {
     const resetSearch = new URLSearchParams();
-    for (const key of ["code", "type", "error", "error_description", "error_code"]) {
+    for (const key of ["code", "type"]) {
       const value = params.get(key);
       if (value) {
         resetSearch.set(key, value);
@@ -57,7 +59,7 @@ function getOAuthSearchRedirect() {
   }
 
   const callbackSearch = new URLSearchParams();
-  for (const key of ["code", "error", "error_description", "error_code", "state", "next", "type"]) {
+  for (const key of ["code", "state", "next", "type"]) {
     const value = params.get(key);
     if (value) {
       callbackSearch.set(key, value);
@@ -85,7 +87,6 @@ export function redirectTo(path: string) {
 }
 
 export function AuthSessionRecovery({ mode }: { mode: AuthSessionRecoveryMode }) {
-  const supabase = useMemo(() => createSupabaseBrowserClient(), []);
   const [status, setStatus] = useState<"idle" | "recovering" | "failed">("idle");
   const [message, setMessage] = useState<string | null>(null);
 
@@ -93,31 +94,23 @@ export function AuthSessionRecovery({ mode }: { mode: AuthSessionRecoveryMode })
     let cancelled = false;
 
     async function recoverSession() {
-      if (!supabase) {
-        if (mode === "callback") {
-          redirectTo("/login");
-        }
-        return;
-      }
-
+      // The server owns code exchange. Initializing the browser SDK first can
+      // consume the verifier before the callback reaches the exchange route.
       const oauthSearchRedirect = getOAuthSearchRedirect();
       if (oauthSearchRedirect) {
-        console.info("[auth] routing OAuth query callback through canonical callback path", {
-          pathname: window.location.pathname,
-          target: oauthSearchRedirect
-        });
         redirectTo(oauthSearchRedirect);
         return;
       }
 
-      const { accessToken, refreshToken, type, error, errorDescription } = parseAuthHash(window.location.hash);
-      if (error) {
-        console.error("[auth] OAuth hash callback returned an error", {
-          error,
-          errorDescription
-        });
-        removeHashFromUrl();
-        redirectTo(`/login?error=${encodeURIComponent(errorDescription ?? error)}`);
+      const { accessToken, refreshToken, type, error } = parseAuthHash(window.location.hash);
+      if (error || accessToken || refreshToken) removeHashFromUrl();
+      if (error || Boolean(accessToken) !== Boolean(refreshToken)) {
+        redirectTo(type === "recovery" ? "/forgot-password?retry=expired" : "/login?error=callback");
+        return;
+      }
+      const supabase = createSupabaseBrowserClient();
+      if (!supabase) {
+        if (mode === "callback") redirectTo("/login");
         return;
       }
 
@@ -125,23 +118,17 @@ export function AuthSessionRecovery({ mode }: { mode: AuthSessionRecoveryMode })
       if (hasHashTokens) {
         setStatus("recovering");
         const isPasswordRecovery = type === "recovery";
-        console.info("[auth] recovering browser session from auth hash fragment", {
-          pathname: window.location.pathname,
-          isPasswordRecovery
-        });
-        removeHashFromUrl();
         const { error: setSessionError } = await supabase.auth.setSession({
           access_token: accessToken as string,
           refresh_token: refreshToken as string
         });
 
         if (setSessionError) {
-          console.error("[auth] failed to restore session from OAuth hash fragment", setSessionError);
           if (!cancelled) {
             setStatus("failed");
-            setMessage(setSessionError.message);
+            setMessage("Sign-in failed. Request a new link.");
           }
-          redirectTo(`/login?error=${encodeURIComponent(setSessionError.message)}`);
+          redirectTo("/login?error=callback");
           return;
         }
 
@@ -155,8 +142,8 @@ export function AuthSessionRecovery({ mode }: { mode: AuthSessionRecoveryMode })
         return;
       }
 
-      const { data } = await supabase.auth.getSession();
-      if (data.session) {
+      const { data, error: readError } = await supabase.auth.getSession();
+      if (!readError && data.session) {
         console.info("[auth] browser session recovered; routing through post-auth", {
           pathname: window.location.pathname
         });
@@ -175,12 +162,14 @@ export function AuthSessionRecovery({ mode }: { mode: AuthSessionRecoveryMode })
       }
     }
 
-    void recoverSession();
+    void recoverSession().catch(() => {
+      if (!cancelled && mode === "callback") redirectTo("/login?error=callback");
+    });
 
     return () => {
       cancelled = true;
     };
-  }, [mode, supabase]);
+  }, [mode]);
 
   if (mode !== "callback") {
     return null;

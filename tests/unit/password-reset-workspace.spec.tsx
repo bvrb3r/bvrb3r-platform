@@ -305,6 +305,22 @@ describe("password reset workspaces", () => {
     expect(updateUserMock).not.toHaveBeenCalled();
   });
 
+  it("defers browser SDK creation until the recovery query reaches the server", async () => {
+    window.history.replaceState({}, "", "/?type=recovery&code=single-use");
+    render(<PasswordRecoveryRedirectGuard />);
+    await waitFor(() => expect(window.location.pathname).toBe("/reset-password"));
+    expect(createSupabaseBrowserClientMock).not.toHaveBeenCalled();
+  });
+
+  it("strips failed recovery fragments without forwarding provider diagnostics", async () => {
+    window.history.replaceState({}, "", "/#type=recovery&error=expired&error_description=private-marker");
+    render(<PasswordRecoveryRedirectGuard />);
+    await waitFor(() => expect(window.location.pathname).toBe("/forgot-password"));
+    expect(window.location.hash).toBe("");
+    expect(window.location.search).toBe("?retry=expired");
+    expect(createSupabaseBrowserClientMock).not.toHaveBeenCalled();
+  });
+
   it("routes recovery hash fragments on protected pages into reset-password", async () => {
     window.history.replaceState(
       {},

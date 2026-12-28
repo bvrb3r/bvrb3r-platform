@@ -14,19 +14,6 @@ export interface OnboardingApiError extends Error {
 }
 
 const requestJson = async <T,>(input: RequestInfo, init?: RequestInit): Promise<T> => {
-  const inputLabel = typeof input === "string" ? input : input.toString();
-  const isInstrumentedOnboardingRequest = inputLabel.startsWith("/api/auth/")
-    || inputLabel.startsWith("/api/onboarding/");
-  if (isInstrumentedOnboardingRequest) {
-    console.info("[onboarding-client] request started", {
-      input: inputLabel,
-      method: init?.method ?? "GET",
-      body: typeof init?.body === "string"
-        ? init.body.replace(/"code"\s*:\s*"([^"]*)"/, (_, code: string) => `"code":"[${code.length} chars]"`)
-        : undefined
-    });
-  }
-
   const response = await fetch(input, {
     ...init,
     cache: "no-store",
@@ -36,14 +23,6 @@ const requestJson = async <T,>(input: RequestInfo, init?: RequestInit): Promise<
     }
   });
   const body = (await response.json().catch(() => ({}))) as Record<string, unknown>;
-  if (isInstrumentedOnboardingRequest) {
-    console.info("[onboarding-client] response received", {
-      input: inputLabel,
-      status: response.status,
-      ok: response.ok,
-      body
-    });
-  }
 
   if (!response.ok) {
     const error = new Error(

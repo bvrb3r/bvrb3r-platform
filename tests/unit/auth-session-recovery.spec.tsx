@@ -97,6 +97,7 @@ describe("auth session recovery", () => {
       expect(window.location.pathname).toBe("/auth/callback");
       expect(window.location.search).toBe("?code=oauth-code");
     });
+    expect(createSupabaseBrowserClientMock).not.toHaveBeenCalled();
     expect(getSessionMock).not.toHaveBeenCalled();
   });
 
@@ -124,5 +125,34 @@ describe("auth session recovery", () => {
       expect(window.location.pathname).toBe("/");
       expect(window.location.search).toBe("?error=otp_expired&error_description=Email+link+is+invalid");
     });
+  });
+
+  it("does not include the provider message in redirects, markup or diagnostics", async () => {
+    window.history.replaceState({}, "", "/auth/callback#access_token=one&refresh_token=two");
+    setSessionMock.mockResolvedValueOnce({ error: { message: "private-provider-marker" } });
+    const log = vi.spyOn(console, "error").mockImplementation(() => {});
+    try {
+      const { container } = render(<AuthSessionRecovery mode="callback" />);
+      await waitFor(() => expect(window.location.pathname).toBe("/login"));
+      expect(window.location.hash).toBe("");
+      expect(JSON.stringify([log.mock.calls, window.location.href, container.textContent]))
+        .not.toContain("private-provider-marker");
+    } finally {
+      log.mockRestore();
+    }
+  });
+
+  it("discards a code delivered with a provider failure before starting the browser SDK", async () => {
+    window.history.replaceState({}, "", "/?code=unused&error=expired&error_description=private");
+    render(<AuthSessionRecovery mode="public" />);
+    await waitFor(() => expect(window.location.pathname).toBe("/login"));
+    expect(window.location.search).toBe("?error=callback");
+    expect(createSupabaseBrowserClientMock).not.toHaveBeenCalled();
+  });
+
+  it("does not trust a stale session when the provider reports a read error", async () => {
+    getSessionMock.mockResolvedValue({ data: { session: {} }, error: { message: "unavailable" } });
+    render(<AuthSessionRecovery mode="callback" />);
+    await waitFor(() => expect(window.location.pathname).toBe("/login"));
   });
 });
