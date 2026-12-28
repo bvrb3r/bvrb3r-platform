@@ -471,7 +471,7 @@ export function AuthEntryWorkspace({
           ) : (
             <p className="mt-6 text-sm leading-7 text-white/52">
               {mode === "login" ? "Need an account?" : "Already have an account?"}{" "}
-              <Link href={mode === "login" ? "/signup" : "/login"} className="text-[#e0f6a0]">
+              <Link href={mode === "login" ? "/signup" : "/login"} className="min-w-12 justify-center text-[#e0f6a0]">
                 {mode === "login" ? "Create account" : "Log in"}
               </Link>
             </p>

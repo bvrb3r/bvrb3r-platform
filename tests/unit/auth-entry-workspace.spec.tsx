@@ -313,4 +313,10 @@ describe("auth entry workspace", () => {
     fireEvent.click(screen.getByRole("button",{name:"Log in"}));
     await waitFor(()=>expect(replaceMock).toHaveBeenCalledWith("/post-auth?redirect=%2Fdashboard%2Fclient%3Fview%3Ddiscover"));
   });
+  it("reserves touch width for the short login link on signup", () => {
+    render(<AuthEntryWorkspace mode="signup" />);
+    const link = screen.getByRole("link", {name: "Log in"});
+    expect(link).toHaveAttribute("href", "/login");
+    expect(link).toHaveClass("min-w-12");
+  });
 });

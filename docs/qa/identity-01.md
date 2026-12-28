@@ -27,6 +27,10 @@ The scope is the one User Account journey defined by docs/social-experience-map.
 
 The initial preview did not pass its build. Local reproduction with the generated Next.js route declarations identified TS2590 at the login redirect. This correction follows 6fcc1d3afc41d161039b1db145069d84f538a5bb. It uses two typed, fixed-origin router calls with the same server-validated return destination. The generated route check, lint and all 37 focused entry and routing tests passed. Future type checks must include .next/types/link.d.ts alongside next-env.d.ts as specified in tsconfig.typecheck.json.
 
+## Touch target correction
+
+The first geometry run checked control heights but missed link width. A contrast and width audit found the signup login link at 42.1 pixels on Chromium and Firefox. The final change after 5018c7c5e57fe8130724584f621b5e4b6577dd39 reserves a minimum width and covers it with a regression test. On the corrected source the 90 browser checks pass including dimensions, input labels and font size, normal text contrast, reduced motion, visible keyboard focus, long names and enlarged text. The smallest interactive width was 48 pixels and smallest height was 44 pixels. Input text was at least 16 pixels. The 17 final entry tests replace the prior 16 in the 269-test run. Count 270 distinct tests across the 29 focused suites. Generated route type and lint checks passed again.
+
 ## How to resume without duplicating work
 
 Read the MSI QA Lab Reports/Identity-01 record for the immutable candidate, hosted result, evidence index and remaining gates. Check for intervening changes to the areas above before reusing evidence. Keep browser sessions in the existing QA7 process. Confirm deployment proof and user identity before testing. Changes to providers, eligibility, guards or cookie policy invalidate the affected evidence.
