@@ -2,11 +2,11 @@
 
 ## Execution record · 28 December 2026 UTC
 
-**Certification remains open.** The candidate containing this file is identified by its Git commit. Its parent is 3ca8c542f87bf573fbc892377ddb7187981ffc03 on staging/client-first-20261221. Use the exact deployed commit, database migration and dated run evidence together. A navigation timing score or a user with a pre-existing session cannot certify registration.
+**Certification remains open.** The candidate containing this file is identified by its Git commit. The initial implementation 6329ca7d53c46d9a2aa95b40b33839e45337f4e8 follows 3ca8c542f87bf573fbc892377ddb7187981ffc03 on staging/client-first-20261221. Use the exact deployed commit, database migration and dated run evidence together. A navigation timing score or a user with a pre-existing session cannot certify registration.
 
 The scope is the one User Account journey defined by docs/social-experience-map.md, docs/social-first-staging.md and docs/HOME-DESIGN-STANDARD.md. Keep existing sessions open. Never place credentials, callback URLs, phone numbers, session cookies, OTPs or birth dates in evidence.
 
-## Completed on this source
+## Completed in this candidate series
 
 * Fixed safe failure and redirect handling, unconfirmed-email continuation, interrupted contact entry, phone verification and disabled-account routing. Account approval takes precedence over explicit return paths.
 * Hosted health requires a provider identity even if a local demo selection remains. Sign-out clears private viewer data and scoped age receipts and distinguishes uncertain server revocation from success.
@@ -15,6 +15,13 @@ The scope is the one User Account journey defined by docs/social-experience-map.
 * 218 passing tests in 24 focused suites, scoped TypeScript and lint clean. Earlier independent evidence includes 186 passing tests in 19 additional suites on the parent. Some suites were subsequently rerun. Do not sum the totals.
 * Three rollback-only database checks passed. supabase/tests/signup_age_receipt.sql covers the age boundary, missing contacts, receipt reuse and access after refresh. supabase/tests/identity01_contact.sql covers privileges, attempt bounds, expiry, replacement, number change, atomic consumption and replay. supabase/tests/identity01_approvals.sql covers sixteen combinations of department approvals and states plus expiration. These fixtures send no email or SMS.
 * The browser component checks compiled the actual forms and styles. Chromium, Firefox and WebKit each exercised five states at six viewport and text settings. All 90 cases passed. Router and delivery adapters were test fixtures. This does not establish real delivery, physical device behavior or a hosted login.
+
+## Verification follow-up
+
+* The server no longer upgrades incomplete registration to active through the default platform overlay. A returned provider error disqualifies stale user data. The registration and onboarding log paths no longer emit contact records, database rows or raw provider failures. Removed the queries used only to populate those logs.
+* A new interrupted-registration test first exposed a missing signup trigger in the test fixture. A rollback query confirmed that staging stores the unconfirmed phone and name on the one client profile. The corrected fixture exercises the actual send, verification, provisioning and return logic with a simulated SMS transport and confirms exactly one client and no additional privileges. All 30 provisioning cases passed and scoped type and lint checks are clean.
+* supabase/tests/identity01_signup_lifecycle.sql passed the full transaction from signup through the restricted phone routine and age receipt to repeat access. Provider decisions and the activation write are synthetic. Only the server role can execute the four checked private routines among the three application database roles.
+* Read the final machine report for non-overlapping test counts. The previous parent results remain valid only for unchanged paths and dependencies.
 
 ## How to resume without duplicating work
 

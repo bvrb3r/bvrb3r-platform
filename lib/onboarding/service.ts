@@ -111,7 +111,8 @@ function hasVerifiedContactData(user: UserAccount) {
 }
 
 function logLaneLaunch(event: string, details: Record<string, unknown>) {
-  console.info(`[onboarding] ${event}`, details);
+  // Never log lane payloads, seed data, persisted rows or provider messages.
+  console.info(`[onboarding] ${event}`, { degraded: details.degraded === true });
 }
 
 function getStepDefinitions(role: OnboardingRole) {
@@ -457,16 +458,10 @@ function logPostAuthDecision(
   details: Record<string, unknown> = {}
 ) {
   console.info("[auth] post-auth destination resolved", {
-    userId: user.id,
-    runtimeRole: user.role,
-    primaryOnboardingRole: user.primaryOnboardingRole ?? null,
-    accountStatus: user.accountStatus ?? null,
-    clientId: user.clientId ?? null,
-    barberId: user.barberId ?? null,
-    ownedShopId: user.ownedShopId ?? null,
-    destination,
     reason,
-    ...details
+    destination: destination.split("?")[0],
+    accountStatus: user.accountStatus ?? null,
+    hasOnboardingSummary: details.hasOnboardingSummary === true
   });
 }
 
@@ -506,11 +501,8 @@ async function readPostAuthOnboardingSummary(
 
   try {
     return await getOnboardingSummaryForRuntimeUser(user.id);
-  } catch (error) {
-    console.error("[auth] post-auth onboarding summary read failed", {
-      userId: user.id,
-      error: describeOnboardingError(error)
-    });
+  } catch {
+    console.error("[auth] post-auth onboarding summary read failed");
     return null;
   }
 }

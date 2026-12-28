@@ -19,9 +19,7 @@ export default async function PostAuthPage({ searchParams }: {
       throw error;
     }
 
-    console.error("[auth] /post-auth session read failed", {
-      error: error instanceof Error ? error.message : `${error ?? "unknown error"}`
-    });
+    console.error("[auth] /post-auth session read failed");
     redirect("/login");
   }
 
@@ -44,11 +42,7 @@ export default async function PostAuthPage({ searchParams }: {
     }
 
     const fallbackDestination = resolvePostAuthRecoveryDestination(user);
-    console.error("[auth] /post-auth resolution failed; using recovery destination", {
-      userId: user.id,
-      error: error instanceof Error ? error.message : `${error ?? "unknown error"}`,
-      fallbackDestination
-    });
+    console.error("[auth] /post-auth resolution failed; using recovery destination");
     redirect(fallbackDestination);
   }
 }

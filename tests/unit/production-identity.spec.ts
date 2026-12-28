@@ -12,9 +12,11 @@ const { createSupabaseAdminClientMock, createSupabaseServerClientMock } = vi.hoi
   createSupabaseServerClientMock: vi.fn()
 }));
 
+const provider = vi.hoisted(() => ({ enabled: false }));
+
 vi.mock("@/lib/config/runtime", () => ({
   isSupabaseEnabled: () => true,
-  hasPhoneVerificationConfig: () => false,
+  hasPhoneVerificationConfig: () => provider.enabled,
   runtimeConfig: {
     twilioAccountSid: "",
     twilioAuthToken: "",
@@ -978,4 +980,75 @@ describe("production identity provisioning", () => {
       }
     }
   );
+  it("keeps contact and account records out of signup diagnostics", async () => {
+    const info = vi.spyOn(console, "info").mockImplementation(() => {});
+    try {
+      const id = "private-subject";
+      const email = "identity-contact@example.invalid";
+      const phone = "+18135550144";
+      const fullName = "Unique Private Display";
+      const now = new Date().toISOString();
+      state.profiles.push({id, role: "client", full_name: fullName, email, phone,
+        phone_verified_at: now, onboarding_state: "awaiting_role_selection", primary_onboarding_role: null});
+      await initializeProductionRoleSelection({
+        id, email, phone, email_confirmed_at: now, phone_confirmed_at: now, user_metadata: {full_name: fullName}
+      }, {role: "client"});
+      expect(info).toHaveBeenCalled();
+      for (const value of [email, phone, fullName]) {
+        expect(JSON.stringify(info.mock.calls)).not.toContain(value);
+      }
+    } finally {
+      info.mockRestore();
+    }
+  });
+  it("resumes registration after each contact checkpoint and provisions exactly one returning account", async () => {
+    const id = "new-identity";
+    const now = new Date().toISOString();
+    const phone = "+18135550147";
+    const signup = {id, email: "interrupted@example.invalid", phone: null,
+      phone_confirmed_at: null, email_confirmed_at: null, user_metadata: {full_name: "Test Pilot", phone}};
+    // Mirror the staging signup trigger. It copies contact fields to a
+    // single client profile and leaves the phone unverified.
+    state.profiles.push({id, role: "client_user", full_name: "Test Pilot", email: signup.email,
+      phone, phone_verified_at: null, primary_onboarding_role: "client", onboarding_state: "awaiting_contact_verification"});
+    const confirmed = {...signup, email_confirmed_at: now};
+    for (const identity of [signup, confirmed, confirmed]) {
+      const pending = await applySignupRoleIntentForAuthUser(identity, "client");
+      expect(pending.provisioned).toBe(false);
+      expect(state.clients).toHaveLength(0);
+      expect(state.profiles).toHaveLength(1);
+    }
+    let delivered = "";
+    const sms = vi.fn(async (_url: string, init: RequestInit) => {
+      const data = new URLSearchParams(String(init.body));
+      if (data.get("To") !== phone) return new Response(null, {status: 400});
+      delivered = data.get("Body")?.match(/\b\d{6}\b/)?.[0] ?? "";
+      return new Response(null, {status: 201});
+    });
+    provider.enabled = true;
+    vi.stubGlobal("fetch", sms);
+    try {
+      const sent = await sendPhoneVerificationChallenge(confirmed, {phone});
+      expect(sent).toMatchObject({phoneVerified: false, canContinue: false});
+      expect(sms).toHaveBeenCalledTimes(1);
+      expect(delivered.length).toBe(6);
+      // Mirror the database defaults the table mock does not generate.
+      Object.assign(state.phone_verification_challenges[0], {
+        id: "current", attempt_count: 0, created_at: now, consumed_at: null
+      });
+      await expect(verifyPhoneVerificationChallenge(confirmed, delivered, {phone}))
+        .resolves.toMatchObject({canContinue: true, phoneVerified: true});
+    } finally {
+      provider.enabled = false;
+      vi.unstubAllGlobals();
+    }
+    for (let i = 0; i < 2; i++) {
+      const user = await resolveSessionIdentity(confirmed);
+      expect(user).toMatchObject({id, role: "client_user", accountStatus: "active", emailVerified: true, phoneVerified: true});
+      expect(state.profiles).toHaveLength(1);
+      expect(state.clients).toHaveLength(1);
+      expect(state.barbers).toHaveLength(0);
+      expect(state.shops).toHaveLength(0);
+    }
+  });
 });

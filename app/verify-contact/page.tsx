@@ -10,7 +10,7 @@ import { createSupabaseServerClient } from "@/lib/supabase/server";
 export default async function VerifyContactPage() {
   const supabase = await createSupabaseServerClient();
   const result = await supabase?.auth.getUser();
-  const authUser = result?.data.user;
+  const authUser = result?.error ? null : result?.data.user;
 
   if (!authUser) {
     redirect("/login");

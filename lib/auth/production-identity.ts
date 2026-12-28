@@ -210,8 +210,8 @@ async function getSupabaseWithMode(): Promise<{
       client: serverClient,
       mode: serverClient ? "authenticated" : "unavailable"
     };
-  } catch (error) {
-    console.warn("[auth] unable to create authenticated Supabase fallback client", { error });
+  } catch {
+    console.warn("[auth] unable to create authenticated Supabase fallback client");
     return { client: null, mode: "unavailable" };
   }
 }
@@ -266,10 +266,7 @@ function describeSupabaseError(error: unknown) {
 
 function throwSupabaseLaneError(action: string, error: unknown): never {
   const message = describeSupabaseError(error);
-  console.error("[auth] lane bootstrap failed", {
-    action,
-    error: message
-  });
+  console.error("[auth] lane bootstrap failed");
   throw new Error(`SERVER_WRITE_FAILED: ${action}: ${message}`);
 }
 
@@ -349,9 +346,7 @@ async function ensureVerificationProfileQueued(profileId: string, role: Verifica
     }
 
     console.info("[auth] verification profile queued", {
-      profileId,
       role,
-      verificationProfileId: existing.data.id,
       supabaseMode,
       existed: true
     });
@@ -367,7 +362,6 @@ async function ensureVerificationProfileQueued(profileId: string, role: Verifica
   }
 
   console.info("[auth] verification profile queued", {
-    profileId,
     role,
     supabaseMode,
     existed: false
@@ -690,10 +684,7 @@ async function readClientBundle(id: string, capture: (client: ClientRow) => void
 async function syncProfileFromAuth(authUser: AuthUserLike, capture?: (client:ClientRow)=>void, inputs?: StagingInputs) {
   const supabase = await getSupabase();
   if (!supabase) {
-    console.error("[auth] canonical profile sync skipped because no Supabase profile client is available", {
-      userId: authUser.id,
-      hasEmail: Boolean(authUser.email)
-    });
+    console.error("[auth] canonical profile sync skipped because no Supabase profile client is available");
     return;
   }
 
@@ -742,10 +733,7 @@ async function syncProfileFromAuth(authUser: AuthUserLike, capture?: (client:Cli
 
     if (update.error) {
       if (!isSchemaError(update.error)) {
-        console.error("[auth] canonical profile sync update failed", {
-          userId: authUser.id,
-          error: describeSupabaseError(update.error)
-        });
+        console.error("[auth] canonical profile sync update failed");
         throw new Error(`Profile sync failed: ${describeSupabaseError(update.error)}`);
       }
 
@@ -759,10 +747,7 @@ async function syncProfileFromAuth(authUser: AuthUserLike, capture?: (client:Cli
         .eq("id", authUser.id);
 
       if (fallback.error && !isSchemaError(fallback.error)) {
-        console.error("[auth] canonical profile sync fallback update failed", {
-          userId: authUser.id,
-          error: describeSupabaseError(fallback.error)
-        });
+        console.error("[auth] canonical profile sync fallback update failed");
         throw new Error(`Profile sync fallback failed: ${describeSupabaseError(fallback.error)}`);
       }
     }
@@ -785,10 +770,7 @@ async function syncProfileFromAuth(authUser: AuthUserLike, capture?: (client:Cli
 
   if (insert.error) {
     if (!isSchemaError(insert.error)) {
-      console.error("[auth] canonical profile sync insert failed", {
-        userId: authUser.id,
-        error: describeSupabaseError(insert.error)
-      });
+      console.error("[auth] canonical profile sync insert failed");
       throw new Error(`Profile bootstrap failed: ${describeSupabaseError(insert.error)}`);
     }
 
@@ -803,10 +785,7 @@ async function syncProfileFromAuth(authUser: AuthUserLike, capture?: (client:Cli
       }, { onConflict: "id" });
 
     if (fallback.error && !isSchemaError(fallback.error)) {
-      console.error("[auth] canonical profile sync fallback insert failed", {
-        userId: authUser.id,
-        error: describeSupabaseError(fallback.error)
-      });
+      console.error("[auth] canonical profile sync fallback insert failed");
       throw new Error(`Profile bootstrap fallback failed: ${describeSupabaseError(fallback.error)}`);
     }
   }
@@ -815,10 +794,7 @@ async function syncProfileFromAuth(authUser: AuthUserLike, capture?: (client:Cli
 export async function ensureCanonicalProfileForAuthUser(authUser: AuthUserLike) {
   await syncProfileFromAuth(authUser);
   const profile = await readProfile(authUser.id);
-  console.info("[auth] canonical profile ensured", {
-    userId: authUser.id,
-    profile
-  });
+  console.info("[auth] canonical profile ensured");
 
   if (!profile?.id) {
     throw new Error("canonical_profile_missing");
@@ -898,10 +874,7 @@ async function writeSignupRoleIntentToProfile(authUser: AuthUserLike, role: Sign
     }
   }
 
-  console.info("[auth] signup role intent persisted", {
-    userId: authUser.id,
-    role
-  });
+  console.info("[auth] signup role intent persisted");
   return role;
 }
 
@@ -982,7 +955,6 @@ async function resolveSignup(
   const contactState = await readContactState(authUser);
   if (!contactState.canContinue) {
     console.info("[auth] signup role intent deferred until contact verification", {
-      userId: authUser.id,
       role: persistedRole,
       missingFields: contactState.missingFields
     });
@@ -996,11 +968,7 @@ async function resolveSignup(
   if (persistedRole === "shop_owner") {
     const shopName = getShopNameIntent(authUser);
     if (!shopName) {
-      console.info("[auth] shop owner signup role intent deferred until shop setup", {
-        userId: authUser.id,
-        role: persistedRole,
-        profile
-      });
+      console.info("[auth] shop owner signup role intent deferred until shop setup");
       return {
         role: persistedRole,
         provisioned: false,
@@ -1039,10 +1007,7 @@ async function readProfile(authUserId: string) {
   }
 
   if (preferred.error && !isSchemaError(preferred.error)) {
-    console.error("[auth] canonical profile read failed", {
-      userId: authUserId,
-      error: describeSupabaseError(preferred.error)
-    });
+    console.error("[auth] canonical profile read failed");
     throw preferred.error;
   }
 
@@ -1238,12 +1203,8 @@ async function safeHasLaneRecord(profileId: string, primaryRole: IdentityLane | 
     if (primaryRole === "shop_owner") {
       return Boolean(await readOwnedShopByProfile(profileId));
     }
-  } catch (error) {
-    console.warn("[auth] unable to resolve lane record during contact-state check", {
-      profileId,
-      primaryRole,
-      error
-    });
+  } catch {
+    console.warn("[auth] unable to resolve lane record during contact-state check");
   }
 
   return false;
@@ -1369,18 +1330,7 @@ async function resetStaleOnboardingState(input: {
 
   deleted.userRoles = await deleteWhereEq("user_roles", "user_email", input.email, "Stale user role cleanup");
 
-  console.info("[auth] Recovered stale onboarding state", {
-    profileId: input.profileId,
-    email: input.email,
-    selectedLane: input.selectedLane,
-    reason: input.reason,
-    rowsBeforeReset: {
-      client: input.rows.client,
-      barber: input.rows.barber,
-      shop: input.rows.shop
-    },
-    deleted
-  });
+  console.info("[auth] Recovered stale onboarding state");
 }
 
 function isOfficialLaneLocked(profile: ProfileRow | null, rows: LaneRecordSnapshot) {
@@ -1445,11 +1395,7 @@ async function readCanonicalContactSnapshot(
   }
 
   if (!profile?.id) {
-    console.error("[auth] canonical profile missing after sync", {
-      userId: authUser.id,
-      skipSync: Boolean(options?.skipSync),
-      beforeSyncProfile
-    });
+    console.error("[auth] canonical profile missing after sync");
     throw new Error("canonical_profile_missing");
   }
 
@@ -1623,7 +1569,6 @@ async function resolveRuntimeUser(authUser: AuthUserLike, snapshot?: ClientRead)
     });
 
     console.info("[auth] production identity resolved", {
-      userId: authUser.id,
       primaryRole,
       runtimeRole,
       hasLaneRecord,
@@ -1658,8 +1603,8 @@ async function resolveRuntimeUser(authUser: AuthUserLike, snapshot?: ClientRead)
         : barber?.app_approval_status ?? undefined,
       shopApprovalStatus: barber?.shop_approval_status ?? undefined
     };
-  } catch (error) {
-    console.error("[auth] production identity resolution failed", error);
+  } catch {
+    console.error("[auth] production identity resolution failed");
     return buildMinimalRuntimeUser(authUser);
   }
 }
@@ -1878,10 +1823,7 @@ async function readLatestPhoneChallenge(profileId: string) {
         .filter((entry) => entry.profileId === profileId && !entry.consumedAt)
         .sort((left, right) => right.createdAt.localeCompare(left.createdAt))[0] ?? null;
     }
-    console.error("[auth] phone challenge lookup failed", {
-      profileId,
-      error: describeSupabaseError(result.error)
-    });
+    console.error("[auth] phone challenge lookup failed");
     throw new Error(`Phone verify failed: challenge lookup failed: ${describeSupabaseError(result.error)}`);
   }
 
@@ -1939,20 +1881,12 @@ async function markPhoneChallengeVerified(challengeId: string, profileId: string
   ]);
 
   if (challengeUpdate.error && !isSchemaError(challengeUpdate.error)) {
-    console.error("[auth] phone verification challenge update failed", {
-      profileId,
-      challengeId,
-      error: describeSupabaseError(challengeUpdate.error)
-    });
+    console.error("[auth] phone verification challenge update failed");
     throw new Error(`Phone verify failed: challenge update failed: ${describeSupabaseError(challengeUpdate.error)}`);
   }
 
   if (profileUpdate.error && !isSchemaError(profileUpdate.error)) {
-    console.error("[auth] phone verification profile update failed", {
-      profileId,
-      challengeId,
-      error: describeSupabaseError(profileUpdate.error)
-    });
+    console.error("[auth] phone verification profile update failed");
     throw new Error(`Phone verify failed: phone_verified_at did not persist: ${describeSupabaseError(profileUpdate.error)}`);
   }
 
@@ -2211,21 +2145,13 @@ async function upsertProfileForLane(input: {
     last_onboarded_at: now
   };
 
-  console.info("[auth] lane profile upsert requested", {
-    profileId: input.profileId,
-    selectedLane: input.primaryOnboardingRole,
-    payload
-  });
+  console.info("[auth] lane profile upsert requested");
 
   const upsert = await supabase
     .from("profiles")
     .upsert(payload, { onConflict: "id" });
 
-  console.info("[auth] lane profile upsert result", {
-    profileId: input.profileId,
-    selectedLane: input.primaryOnboardingRole,
-    error: upsert.error ? describeSupabaseError(upsert.error) : null
-  });
+  console.info("[auth] lane profile upsert result");
 
   if (upsert.error) {
     if (!isSchemaError(upsert.error)) {
@@ -2243,12 +2169,7 @@ async function upsertProfileForLane(input: {
       .from("profiles")
       .upsert(fallbackPayload, { onConflict: "id" });
 
-    console.info("[auth] lane profile fallback upsert result", {
-      profileId: input.profileId,
-      selectedLane: input.primaryOnboardingRole,
-      payload: fallbackPayload,
-      error: fallback.error ? describeSupabaseError(fallback.error) : null
-    });
+    console.info("[auth] lane profile fallback upsert result");
 
     if (fallback.error) {
       throwSupabaseLaneError("Lane profile fallback upsert", fallback.error);
@@ -2259,14 +2180,7 @@ async function upsertProfileForLane(input: {
 async function ensureClientLane(profileId: string, identity: { email: string; name: string; phone: string; }) {
   const supabase = await getSupabase();
   const clientReference = `client-${profileId.slice(0, 8)}`;
-  console.info("[auth] client lane bootstrap requested", {
-    profileId,
-    payload: {
-      profile_id: profileId,
-      reference_code: clientReference,
-      identity
-    }
-  });
+  console.info("[auth] client lane bootstrap requested");
 
   if (!supabase) {
     return {
@@ -2344,11 +2258,7 @@ async function ensureClientLane(profileId: string, identity: { email: string; na
     throwSupabaseLaneError("Client user role bootstrap upsert", userRoleUpsert.error);
   }
 
-  console.info("[auth] client lane bootstrap completed", {
-    profileId,
-    clientId,
-    existed: Boolean(existing.data)
-  });
+  console.info("[auth] client lane bootstrap completed");
 
   return {
     clientId,
@@ -2371,17 +2281,7 @@ async function ensureBarberLaneBootstrap(
 ) {
   const supabase = await getSupabase();
   const barberReference = `barber-${profileId.slice(0, 8)}`;
-  console.info("[auth] barber lane bootstrap requested", {
-    profileId,
-    payload: {
-      profile_id: profileId,
-      reference_code: barberReference,
-      compensation_model: "booth_rent",
-      barber_subtype: "freelance",
-      app_approval_status: "pending",
-      shop_approval_status: "not_required"
-    }
-  });
+  console.info("[auth] barber lane bootstrap requested");
 
   if (!supabase) {
     return {
@@ -2444,19 +2344,11 @@ async function ensureBarberLaneBootstrap(
     fullName: identity.name,
     phone: identity.phone,
     preferredUsername: effectiveBarberReference
-  }).catch((error) => {
-    console.error("[auth] barber profile bootstrap repair failed", {
-      profileId,
-      barberId: effectiveBarberReference,
-      message: error instanceof Error ? error.message : String(error)
-    });
+  }).catch(() => {
+    console.error("[auth] barber profile bootstrap repair failed");
   });
   await ensureVerificationProfileQueued(profileId, "barber");
-  console.info("[auth] barber lane bootstrap completed", {
-    profileId,
-    barberId: effectiveBarberReference,
-    existed: Boolean(existing.data)
-  });
+  console.info("[auth] barber lane bootstrap completed");
 
   return {
     barberId: effectiveBarberReference,
@@ -2479,18 +2371,7 @@ async function ensureBarberLane(
   const compensationModel = toBarberCompensation(subtype);
   const normalizedSubtype = normalizeBarberSubtype(subtype);
   const runtimeRole: Role = "barber_user";
-  console.info("[auth] barber subtype lane bootstrap requested", {
-    profileId,
-    subtype: normalizedSubtype,
-    payload: {
-      profile_id: profileId,
-      reference_code: barberReference,
-      compensation_model: compensationModel,
-      barber_subtype: normalizedSubtype,
-      app_approval_status: "pending",
-      shop_approval_status: normalizedSubtype === "freelance" ? "not_required" : "pending"
-    }
-  });
+  console.info("[auth] barber subtype lane bootstrap requested");
 
   if (!supabase) {
     return {
@@ -2603,13 +2484,7 @@ async function ensureBarberLane(
   }
 
   await ensureVerificationProfileQueued(profileId, "barber");
-  console.info("[auth] barber subtype lane bootstrap completed", {
-    profileId,
-    barberId: effectiveBarberReference,
-    subtype: normalizedSubtype,
-    runtimeRole,
-    existed: Boolean(existing.data)
-  });
+  console.info("[auth] barber subtype lane bootstrap completed");
 
   return {
     role: runtimeRole,
@@ -2628,20 +2503,9 @@ async function ensureBarberLane(
 }
 
 async function ensureOwnerLane(profileId: string, identity: { email: string; name: string; phone: string; }, shopName: string) {
-  const { client: supabase, mode: supabaseMode } = await getSupabaseWithMode();
+  const { client: supabase } = await getSupabaseWithMode();
   const shopId = `shop-${slugify(shopName)}-${profileId.slice(0, 6)}`;
-  console.info("[auth] owner lane bootstrap requested", {
-    profileId,
-    shopName,
-    supabaseMode,
-    payload: {
-      id: shopId,
-      name: shopName,
-      owner_profile_id: profileId,
-      app_approval_status: "pending",
-      phonePresent: Boolean(identity.phone)
-    }
-  });
+  console.info("[auth] owner lane bootstrap requested");
 
   if (!supabase) {
     return {
@@ -2672,11 +2536,7 @@ async function ensureOwnerLane(profileId: string, identity: { email: string; nam
 
   const effectiveShopId = (existingShop.data as ShopRow | null)?.id ?? shopId;
   if (!existingShop.data) {
-    console.info("[auth] owner lane shop insert step", {
-      profileId,
-      shopId: effectiveShopId,
-      supabaseMode
-    });
+    console.info("[auth] owner lane shop insert step");
     const insertShop = await supabase
       .from("shops")
       .insert({
@@ -2693,20 +2553,11 @@ async function ensureOwnerLane(profileId: string, identity: { email: string; nam
         app_approval_status: "pending"
       });
     if (insertShop.error) {
-      console.error("[auth] owner lane shop insert failed", {
-        profileId,
-        shopId: effectiveShopId,
-        supabaseMode,
-        error: describeSupabaseError(insertShop.error)
-      });
+      console.error("[auth] owner lane shop insert failed");
       throwSupabaseLaneError("Owner lane shop insert", insertShop.error);
     }
   } else {
-    console.info("[auth] owner lane shop update step", {
-      profileId,
-      shopId: effectiveShopId,
-      supabaseMode
-    });
+    console.info("[auth] owner lane shop update step");
     const updateShop = await supabase
       .from("shops")
       .update({
@@ -2717,12 +2568,7 @@ async function ensureOwnerLane(profileId: string, identity: { email: string; nam
       })
       .eq("id", effectiveShopId);
     if (updateShop.error && !isSchemaError(updateShop.error)) {
-      console.error("[auth] owner lane shop update failed", {
-        profileId,
-        shopId: effectiveShopId,
-        supabaseMode,
-        error: describeSupabaseError(updateShop.error)
-      });
+      console.error("[auth] owner lane shop update failed");
       throwSupabaseLaneError("Owner lane shop update", updateShop.error);
     }
   }
@@ -2740,12 +2586,7 @@ async function ensureOwnerLane(profileId: string, identity: { email: string; nam
 
   if (existingLocation.data?.id) {
     locationId = existingLocation.data.id as string;
-    console.info("[auth] owner lane location update step", {
-      profileId,
-      shopId: effectiveShopId,
-      locationId,
-      supabaseMode
-    });
+    console.info("[auth] owner lane location update step");
     const updateLocation = await supabase
       .from("locations")
       .update({
@@ -2757,13 +2598,7 @@ async function ensureOwnerLane(profileId: string, identity: { email: string; nam
       })
       .eq("id", locationId);
     if (updateLocation.error && !isSchemaError(updateLocation.error)) {
-      console.error("[auth] owner lane location update failed", {
-        profileId,
-        shopId: effectiveShopId,
-        locationId,
-        supabaseMode,
-        error: describeSupabaseError(updateLocation.error)
-      });
+      console.error("[auth] owner lane location update failed");
       throwSupabaseLaneError("Owner lane location update", updateLocation.error);
     }
   } else {
@@ -2775,12 +2610,7 @@ async function ensureOwnerLane(profileId: string, identity: { email: string; nam
       state: "Pending",
       phonePresent: Boolean(identity.phone)
     };
-    console.info("[auth] owner lane location insert step", {
-      profileId,
-      shopId: effectiveShopId,
-      supabaseMode,
-      payload: locationPayload
-    });
+    console.info("[auth] owner lane location insert step");
     const insertLocation = await supabase
       .from("locations")
       .insert({
@@ -2794,24 +2624,13 @@ async function ensureOwnerLane(profileId: string, identity: { email: string; nam
       .select("id")
       .single();
     if (insertLocation.error) {
-      console.error("[auth] owner lane location insert failed", {
-        profileId,
-        shopId: effectiveShopId,
-        supabaseMode,
-        payload: locationPayload,
-        error: describeSupabaseError(insertLocation.error)
-      });
+      console.error("[auth] owner lane location insert failed");
       throwSupabaseLaneError("Owner lane location insert", insertLocation.error);
     }
     locationId = insertLocation.data.id as string;
   }
 
-  console.info("[auth] owner lane staff membership upsert step", {
-    profileId,
-    shopId: effectiveShopId,
-    locationId,
-    supabaseMode
-  });
+  console.info("[auth] owner lane staff membership upsert step");
   const membership = await supabase
     .from("staff_locations")
     .upsert({
@@ -2820,21 +2639,11 @@ async function ensureOwnerLane(profileId: string, identity: { email: string; nam
     }, { onConflict: "profile_id,location_id" });
 
   if (membership.error && !isSchemaError(membership.error)) {
-    console.error("[auth] owner lane staff membership upsert failed", {
-      profileId,
-      shopId: effectiveShopId,
-      locationId,
-      supabaseMode,
-      error: describeSupabaseError(membership.error)
-    });
+    console.error("[auth] owner lane staff membership upsert failed");
     throwSupabaseLaneError("Owner lane staff membership upsert", membership.error);
   }
 
-  console.info("[auth] owner lane user role upsert step", {
-    profileId,
-    shopId: effectiveShopId,
-    supabaseMode
-  });
+  console.info("[auth] owner lane user role upsert step");
   const userRoleUpsert = await supabase
     .from("user_roles")
     .upsert({
@@ -2846,23 +2655,12 @@ async function ensureOwnerLane(profileId: string, identity: { email: string; nam
     }, { onConflict: "user_email" });
 
   if (userRoleUpsert.error && !isSchemaError(userRoleUpsert.error)) {
-    console.error("[auth] owner lane user role upsert failed", {
-      profileId,
-      shopId: effectiveShopId,
-      supabaseMode,
-      error: describeSupabaseError(userRoleUpsert.error)
-    });
+    console.error("[auth] owner lane user role upsert failed");
     throwSupabaseLaneError("Owner user role bootstrap upsert", userRoleUpsert.error);
   }
 
   await ensureVerificationProfileQueued(profileId, "shop_owner");
-  console.info("[auth] owner lane bootstrap completed", {
-    profileId,
-    shopId: effectiveShopId,
-    locationId,
-    supabaseMode,
-    existed: Boolean(existingShop.data)
-  });
+  console.info("[auth] owner lane bootstrap completed");
 
   return {
     ownedShopId: effectiveShopId,
@@ -2882,16 +2680,10 @@ export async function initializeProductionRoleSelection(
   authUser: AuthUserLike,
   input: RoleSelectionInput
 ): Promise<RoleSelectionResult> {
-  console.info("[auth] lane launch requested", {
-    userId: authUser.id,
-    selectedLane: input.role,
-    hasBarberSubtype: Boolean(input.barberSubtype),
-    hasShopName: Boolean(input.shopName?.trim())
-  });
+  console.info("[auth] lane launch requested");
 
   const contactState = await readContactState(authUser);
   console.info("[auth] lane launch contact gate", {
-    userId: authUser.id,
     selectedLane: input.role,
     contactComplete: contactState.canContinue,
     missingFields: contactState.missingFields,
@@ -2909,22 +2701,9 @@ export async function initializeProductionRoleSelection(
     phone: normalizePhoneNumber(contactState.phone)
   };
   const profileId = await resolveProfileId(authUser);
-  let profileBeforeLaunch = await readProfile(profileId);
-  let rowsBeforeLaunch = await readLaneRecordSnapshot(profileId);
-  const userRolesBeforeLaunch = await readUserRolesByEmail(identity.email);
-  console.info("[auth] lane launch canonical state before write", {
-    userId: authUser.id,
-    profileId,
-    selectedLane: input.role,
-    profile: profileBeforeLaunch,
-    laneRows: {
-      clientExists: Boolean(rowsBeforeLaunch.client),
-      barberExists: Boolean(rowsBeforeLaunch.barber),
-      ownerShopExists: Boolean(rowsBeforeLaunch.shop),
-      barberSubtype: rowsBeforeLaunch.barber?.barber_subtype ?? null
-    },
-    userRoles: userRolesBeforeLaunch
-  });
+  const profileBeforeLaunch = await readProfile(profileId);
+  const rowsBeforeLaunch = await readLaneRecordSnapshot(profileId);
+  console.info("[auth] lane launch state checked");
 
   const primaryRoleBeforeLaunch = profileBeforeLaunch?.primary_onboarding_role ?? null;
   if (!primaryRoleBeforeLaunch) {
@@ -2935,18 +2714,9 @@ export async function initializeProductionRoleSelection(
       selectedLane: input.role,
       reason: "primary_onboarding_role_null"
     });
-    rowsBeforeLaunch = await readLaneRecordSnapshot(profileId);
-    profileBeforeLaunch = await readProfile(profileId);
   } else if (primaryRoleBeforeLaunch !== input.role) {
     if (isOfficialLaneLocked(profileBeforeLaunch, rowsBeforeLaunch)) {
-      console.warn("[auth] lane launch blocked by active official lane", {
-        userId: authUser.id,
-        profileId,
-        selectedLane: input.role,
-        primaryRoleBeforeLaunch,
-        profileBeforeLaunch,
-        rowsBeforeLaunch
-      });
+      console.warn("[auth] lane launch blocked by active official lane");
       throw new Error("ACTIVE_LANE_LOCKED");
     }
 
@@ -2957,22 +2727,8 @@ export async function initializeProductionRoleSelection(
       selectedLane: input.role,
       reason: "incomplete_official_lane_switch"
     });
-    rowsBeforeLaunch = await readLaneRecordSnapshot(profileId);
-    profileBeforeLaunch = await readProfile(profileId);
   }
 
-  console.info("[auth] lane launch canonical state after stale reset", {
-    userId: authUser.id,
-    profileId,
-    selectedLane: input.role,
-    profile: profileBeforeLaunch,
-    laneRows: {
-      clientExists: Boolean(rowsBeforeLaunch.client),
-      barberExists: Boolean(rowsBeforeLaunch.barber),
-      ownerShopExists: Boolean(rowsBeforeLaunch.shop)
-    },
-    userRoles: await readUserRolesByEmail(identity.email)
-  });
 
   if (input.role === "client") {
     await upsertProfileForLane({
@@ -2987,13 +2743,7 @@ export async function initializeProductionRoleSelection(
 
     const client = await ensureClientLane(profileId, identity);
     const user = await buildRuntimeUserFromProductionAuth(authUser);
-    const profileAfterLaunch = await readProfile(profileId);
-    console.info("[auth] lane launch completed", {
-      userId: authUser.id,
-      selectedLane: input.role,
-      profileAfterLaunch,
-      seedProfileData: client.seedProfileData
-    });
+    console.info("[auth] lane launch completed");
     return {
       user,
       seedProfileData: client.seedProfileData
@@ -3014,14 +2764,7 @@ export async function initializeProductionRoleSelection(
 
       const lane = await ensureBarberLaneBootstrap(profileId, identity);
       const user = await buildRuntimeUserFromProductionAuth(authUser);
-      const profileAfterLaunch = await readProfile(profileId);
-      console.info("[auth] lane launch completed", {
-        userId: authUser.id,
-        selectedLane: input.role,
-        profileAfterLaunch,
-        seedProfileData: lane.seedProfileData,
-        nextExpectedStep: "/dashboard/barber"
-      });
+      console.info("[auth] lane launch completed");
       return {
         user,
         seedProfileData: lane.seedProfileData
@@ -3041,13 +2784,7 @@ export async function initializeProductionRoleSelection(
     });
 
     const user = await buildRuntimeUserFromProductionAuth(authUser);
-    const profileAfterLaunch = await readProfile(profileId);
-    console.info("[auth] lane launch completed", {
-      userId: authUser.id,
-      selectedLane: input.role,
-      profileAfterLaunch,
-      seedProfileData: lane.seedProfileData
-    });
+    console.info("[auth] lane launch completed");
     return {
       user: {
         ...user,
@@ -3077,13 +2814,7 @@ export async function initializeProductionRoleSelection(
   const lane = await ensureOwnerLane(profileId, identity, shopName);
 
   const user = await buildRuntimeUserFromProductionAuth(authUser);
-  const profileAfterLaunch = await readProfile(profileId);
-  console.info("[auth] lane launch completed", {
-    userId: authUser.id,
-    selectedLane: input.role,
-    profileAfterLaunch,
-    seedProfileData: lane.seedProfileData
-  });
+  console.info("[auth] lane launch completed");
   return {
     user: {
       ...user,

@@ -134,7 +134,7 @@ export async function GET(request: Request) {
   });
 
   const { data: userData, error: userError } = await supabase.auth.getUser();
-  const authUser = userData.user;
+  const authUser = userError ? null : userData.user;
   if (!authUser) {
     if (stagingRecovery) return retryRecovery("expired");
     console.error("[auth] OAuth exchange completed but no server session user was available", {

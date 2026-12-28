@@ -21,9 +21,19 @@ const unauthenticatedUser: UserAccount = {
   accountStatus: "profile_only"
 };
 
+// Platform controls can restrict an identity. Their default "active" status
+// cannot fill in missing onboarding data or promote a partial account.
+function preserveIncompleteAccount(identity: UserAccount, controlled: UserAccount): UserAccount {
+  if (identity.accountStatus === "profile_only" && controlled.accountStatus === "active" &&
+      !isPlatformAdminUser(controlled) && !isDemoMode()) {
+    return { ...controlled, accountStatus: "profile_only" };
+  }
+  return controlled;
+}
+
 async function applySessionOverlays(user: UserAccount) {
   const operatorResolvedUser = await applyInternalOperatorAccessOverlay(user);
-  return applyPlatformAdminOverlay(operatorResolvedUser);
+  return preserveIncompleteAccount(user, await applyPlatformAdminOverlay(operatorResolvedUser));
 }
 
 // React scopes this to one server render. Always resolve again on the next request.
@@ -31,7 +41,7 @@ const renderSession = cache(resolveServerSession);
 async function readVerifiedUser() {
   const supabase = await createSupabaseServerClient();
   const result = await supabase?.auth.getUser();
-  return result?.data.user;
+  return result?.error ? null : result?.data.user;
 }
 const requestUser = cache(readVerifiedUser);
 
@@ -89,7 +99,7 @@ async function resolveServerSession() {
     if (identity.id!==authUser.id) throw new Error("Session identity changed");
     const resolved=applyInternalOperatorAccessRecord(identity,operator);
     const user: UserAccount={...resolved,accountStatus:isPlatformAdminUser(resolved)?"active":status};
-    return {mode:"supabase" as const,authenticated:true,user};
+    return {mode:"supabase" as const,authenticated:true,user:preserveIncompleteAccount(identity,user)};
   }
   const runtimeUser = await resolveSessionIdentity(identityUser,roleIntent);
 

@@ -97,7 +97,7 @@ export default async function AuthCallbackPage({
 
   const supabase = await createSupabaseServerClient();
   const result = await supabase?.auth.getUser();
-  const authUser = result?.data.user;
+  const authUser = result?.error ? null : result?.data.user;
 
   if (params.type === "recovery") {
     redirect("/reset-password?recovery=1");
@@ -121,9 +121,6 @@ export default async function AuthCallbackPage({
   const runtimeUser = await buildRuntimeUserFromProductionAuth(identityUser);
 
   const destination = await resolvePostAuthDestination(runtimeUser);
-  console.info("[auth] callback resolved destination", {
-    userId: runtimeUser.id,
-    destination
-  });
+  console.info("[auth] callback resolved destination");
   redirect(destination);
 }

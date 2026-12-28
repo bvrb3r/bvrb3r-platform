@@ -105,7 +105,7 @@ export async function getAuthenticatedAuthUser(): Promise<AuthUserLike> {
 
   const supabase = await createSupabaseServerClient();
   const result = await supabase?.auth.getUser();
-  if (!result?.data.user) {
+  if (result?.error || !result?.data.user) {
     throw new Error("auth_required");
   }
 

@@ -85,4 +85,29 @@ describe("server session resolution", () => {
     expect(result.mode).toBe("supabase");
     expect(result.user.email).toBe("client@bvrb3r.demo");
   });
+
+  it("rejects an errored identity lookup even when stale data is present", async () => {
+    isDemoModeMock.mockReturnValue(false);
+    cookiesMock.mockResolvedValue({get: () => undefined});
+    authGetUserMock.mockResolvedValue({
+      data: {user: {id: "stale", email: "test@example.invalid"}}, error: {status: 401}
+    });
+    createSupabaseServerClientMock.mockResolvedValue({auth: {getUser: authGetUserMock}});
+    const result = await getCurrentUserFromServer();
+    expect(result.authenticated).toBe(false);
+    expect(result.user.id).toBe("guest-user");
+  });
+
+  it("does not turn an incomplete identity active when platform controls are clear", async () => {
+    isDemoModeMock.mockReturnValue(false);
+    isSupabaseEnabledMock.mockReturnValue(false);
+    cookiesMock.mockResolvedValue({get: () => undefined});
+    authGetUserMock.mockResolvedValue({
+      data: {user: {id: "partial", email: "partial@example.invalid", email_confirmed_at: null}}
+    });
+    createSupabaseServerClientMock.mockResolvedValue({auth: {getUser: authGetUserMock}});
+    const result = await getCurrentUserFromServer();
+    expect(result.authenticated).toBe(true);
+    expect(result.user).toMatchObject({id: "partial", accountStatus: "profile_only", emailVerified: false});
+  });
 });
