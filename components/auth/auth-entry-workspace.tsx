@@ -57,7 +57,8 @@ function getUnlockShopId(searchParams: ReturnType<typeof useSearchParams>) {
   }
 
   const [, , shopId] = redirect.split("/");
-  return shopId ? decodeURIComponent(shopId) : null;
+  if (!shopId) return null;
+  try { return decodeURIComponent(shopId); } catch { return null; }
 }
 
 function getSearchFeedback(searchParams: ReturnType<typeof useSearchParams>) {
@@ -65,7 +66,7 @@ function getSearchFeedback(searchParams: ReturnType<typeof useSearchParams>) {
   if (authError) {
     return {
       kind: "error" as const,
-      message: decodeURIComponent(authError),
+      message: "We couldn’t finish signing you in. Use the newest link or log in again.",
     };
   }
 
@@ -195,8 +196,8 @@ export function AuthEntryWorkspace({
       try {
         if (!(await requestAgeReceipt(provider))) return;
         await persistSignupRoleIntent("client");
-      } catch (error) {
-        setErrorMessage(error instanceof Error ? error.message : "Unable to start signup.");
+      } catch {
+        setErrorMessage("Unable to start signup. Check your connection and try again.");
         return;
       }
     }
@@ -207,10 +208,7 @@ export function AuthEntryWorkspace({
     }
     const redirectTo = callbackUrl.toString();
     clearBrowserAccountState();
-    console.info("[auth] OAuth sign-in started", {
-      provider,
-      redirectTo,
-    });
+    console.info("[auth] OAuth sign-in started", { provider });
 
     const { error } = await supabase.auth.signInWithOAuth({
       provider,
@@ -221,7 +219,7 @@ export function AuthEntryWorkspace({
     });
 
     if (error) {
-      setErrorMessage(error.message);
+      setErrorMessage("We couldn’t start sign-in. Try again.");
     }
   }
 
@@ -288,7 +286,7 @@ export function AuthEntryWorkspace({
       });
 
       if (error) {
-        if (await username.verify()) setErrorMessage(error.message);
+        if (await username.verify()) setErrorMessage("We couldn’t confirm signup. Check your inbox before trying again.");
         return;
       }
 
@@ -314,20 +312,27 @@ export function AuthEntryWorkspace({
 
     const { error } = await supabase.auth.signInWithPassword({ email, password });
     if (error?.code === "email_not_confirmed") {
+      rememberStep("inbox", email);
+      setPasswordLength(0);
+      setShowPassword(false);
       form.reset();
       setPendingEmail(email);
       return;
     }
     if (error) {
-      setErrorMessage(error.message);
+      setErrorMessage(error.status === 429
+        ? "Too many attempts. Wait before trying again."
+        : "We couldn’t sign you in. Check your email and password or use Forgot password.");
       return;
     }
 
+    clearStep("inbox");
     startTransition(() => {
       if (unlockKiosk) {
         clearKioskDeviceState();
       }
-      router.replace(nextPath);
+      router.replace(nextPath === "/post-auth" ? nextPath :
+        ("/post-auth?redirect=" + encodeURIComponent(nextPath)) as Route);
     });
   }
 

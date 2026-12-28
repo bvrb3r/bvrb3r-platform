@@ -48,4 +48,9 @@ describe("session isolation helpers", () => {
     expect(document.cookie).not.toContain("sb-project-auth-token");
     expect(document.cookie).not.toContain("bvrb3r-demo-email");
   });
+
+  it("recognizes viewer-specific photos and preserves deployment access",()=>{
+    expect(isSessionIsolationCookieName("__Host-b3-pictures")).toBe(true);
+    expect(isSessionIsolationCookieName("_vercel_jwt")).toBe(false);
+  });
 });

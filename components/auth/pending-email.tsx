@@ -23,14 +23,24 @@ export function PendingEmail({email, onBack}:{email:string; onBack:()=>void}) {
 
   useEffect(() => {
     let active = true;
+    let pending = false;
+    let followUp = false;
     const client = createSupabaseBrowserClient();
     async function resume() {
-      if (!client || document.hidden) return;
-      const {data} = await client.auth.getUser();
-      if (active && data.user?.email_confirmed_at &&
-          data.user.email?.toLowerCase() === email.toLowerCase()) {
-        clearStep("inbox");
-        window.location.replace("/verify-contact");
+      if (!active || !client || document.hidden) return;
+      if (pending) { followUp = true; return; }
+      pending = true;
+      try {
+        const { data, error } = await client.auth.getUser();
+        if (active && !error && data.user?.email_confirmed_at &&
+            data.user.email?.toLowerCase() === email.toLowerCase()) {
+          active = false;
+          clearStep("inbox");
+          window.location.replace("/verify-contact");
+        }
+      } finally {
+        pending = false;
+        if (active && followUp) { followUp = false; check(); }
       }
     }
     const check = () => { void resume().catch(() => undefined); };
@@ -38,12 +48,14 @@ export function PendingEmail({email, onBack}:{email:string; onBack:()=>void}) {
       if (event === "SIGNED_IN") window.setTimeout(check, 0);
     });
     window.addEventListener("focus", check);
+    window.addEventListener("online", check);
     document.addEventListener("visibilitychange", check);
     check();
     return () => {
       active = false;
       listener?.data.subscription.unsubscribe();
       window.removeEventListener("focus", check);
+      window.removeEventListener("online", check);
       document.removeEventListener("visibilitychange", check);
     };
   }, [email]);

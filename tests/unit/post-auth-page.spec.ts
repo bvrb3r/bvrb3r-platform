@@ -102,4 +102,16 @@ describe("post-auth page", () => {
     await expect(PostAuthPage()).rejects.toThrow("REDIRECT:/login");
     expect(resolvePostAuthDestinationMock).not.toHaveBeenCalled();
   });
+
+  it.each([
+    ["/dashboard/client","/dashboard/client?view=discover","/dashboard/client?view=discover"],
+    ["/verify-contact","/dashboard/client","/verify-contact"],
+    ["/dashboard/client","/dashboard/owner","/dashboard/client"],
+    ["/dashboard/client","https://example.invalid","/dashboard/client"],
+    ["/login?account=disabled","/dashboard/client","/login?account=disabled"]
+  ])("keeps canonical %s in control of %s",async(destination,redirect,expected)=>{
+    getCurrentUserFromServerMock.mockResolvedValue({authenticated:true,user:{role:"client_user",accountStatus:"active"}});
+    resolvePostAuthDestinationMock.mockResolvedValue(destination);
+    await expect(PostAuthPage({searchParams:Promise.resolve({redirect})})).rejects.toThrow("REDIRECT:"+expected);
+  });
 });

@@ -277,4 +277,40 @@ describe("auth entry workspace", () => {
     expect(await screen.findByRole("alert")).toHaveTextContent("connection");
     expect(screen.getByRole("button", { name: "Log in" })).toBeEnabled();
   });
+
+  it("handles a literal percent in a failure message without rendering external details",()=>{
+    searchParamsMock.mockReturnValue(new URLSearchParams({error:"test-provider-detail%",unlock:"true",redirect:"/kiosk/bad%"}));
+    render(<AuthEntryWorkspace mode="login" />);
+    expect(screen.getByRole("alert")).not.toHaveTextContent("test-provider-detail");
+    expect(screen.getByLabelText("Email")).toBeEnabled();
+  });
+
+  it("resumes an unconfirmed email without persisting credentials or resending",async()=>{
+    const resend=vi.fn();
+    createSupabaseBrowserClientMock.mockReturnValue({auth:{
+      resend,signInWithPassword:vi.fn().mockResolvedValue({error:{code:"email_not_confirmed"}}),
+      getUser:vi.fn().mockResolvedValue({data:{user:null}}),
+      onAuthStateChange:vi.fn(()=>({data:{subscription:{unsubscribe:vi.fn()}}}))
+    }});
+    const screenOne=render(<AuthEntryWorkspace mode="login" />);
+    fireEvent.change(screen.getByLabelText("Email"),{target:{value:"resume@example.invalid"}});
+    fireEvent.change(screen.getByLabelText("Password"),{target:{value:"test-only-value"}});
+    fireEvent.click(screen.getByRole("button",{name:"Log in"}));
+    await screen.findByText("Confirm your email");
+    expect(JSON.stringify(sessionStorage)).not.toContain("test-only-value");
+    screenOne.unmount();
+    render(<AuthEntryWorkspace mode="signup" />);
+    expect(await screen.findByText("resume@example.invalid")).toBeTruthy();
+    expect(resend).not.toHaveBeenCalled();
+  });
+
+  it("submits a requested destination for server approval first",async()=>{
+    searchParamsMock.mockReturnValue(new URLSearchParams({redirect:"/dashboard/client?view=discover"}));
+    createSupabaseBrowserClientMock.mockReturnValue({auth:{signInWithPassword:vi.fn().mockResolvedValue({error:null})}});
+    render(<AuthEntryWorkspace mode="login" />);
+    fireEvent.change(screen.getByLabelText("Email"),{target:{value:"resume@example.invalid"}});
+    fireEvent.change(screen.getByLabelText("Password"),{target:{value:"test-only-value"}});
+    fireEvent.click(screen.getByRole("button",{name:"Log in"}));
+    await waitFor(()=>expect(replaceMock).toHaveBeenCalledWith("/post-auth?redirect=%2Fdashboard%2Fclient%3Fview%3Ddiscover"));
+  });
 });

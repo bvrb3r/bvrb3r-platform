@@ -78,6 +78,7 @@ export function ContactVerificationWorkspace({initial, accountId}: {initial: Det
     const details = new FormData(event.currentTarget);
     locked.current = true;
     setError("");
+    let requested = false;
     try {
       if (needsName) {
         const result = await update.mutateAsync({
@@ -89,6 +90,7 @@ export function ContactVerificationWorkspace({initial, accountId}: {initial: Det
         if (result.canContinue) { finish(); return; }
       }
       setWait(60);
+      requested = true;
       const result = await send.mutateAsync({phone: phone.trim()});
       if (result.degraded) {
         setError("Text delivery is unavailable. Please try again later.");
@@ -101,7 +103,12 @@ export function ContactVerificationWorkspace({initial, accountId}: {initial: Det
       setEntering(true);
       setCode("");
     } catch {
-      if (!needsName && phone.trim()) { setEntering(true); setEditing(false); }
+      if (!requested) {
+        setError("We couldn’t save your details. Check your connection and try again.");
+        return;
+      }
+      setEntering(true);
+      setEditing(false);
       setError("We couldn’t confirm delivery. Check the number. If a code arrived, enter it below.");
     } finally {
       locked.current = false;
@@ -110,14 +117,18 @@ export function ContactVerificationWorkspace({initial, accountId}: {initial: Det
 
   async function checkCode(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (locked.current || busy || !code.trim() || !phone.trim() || needsName) return;
+    if (locked.current || busy || !/^\d{4,8}$/.test(code.trim()) || !phone.trim() || needsName) return;
     locked.current = true;
     setError("");
     try {
       const result = await verify.mutateAsync({code: code.trim(), phone});
-      if (result.phoneVerified || result.canContinue) {
+      if (result.phoneVerified && result.canContinue) {
         setCode("");
         finish();
+      } else if (result.phoneVerified) {
+        setCode("");
+        clearStep("sms");
+        setError("Phone confirmed. Reload to finish checking your account.");
       } else {
         setError("We couldn’t verify that code. Check the latest text and try again.");
       }
@@ -149,10 +160,10 @@ export function ContactVerificationWorkspace({initial, accountId}: {initial: Det
       </form>
       {entering && !needsName && !editing && <form onSubmit={checkCode} className="mt-5 grid gap-4">
         <label className="grid gap-2">Verification code
-          <Input ref={focusCode} required inputMode="numeric" autoComplete="one-time-code" minLength={4} maxLength={8}
+          <Input ref={focusCode} required inputMode="numeric" autoComplete="one-time-code" minLength={4} maxLength={8} pattern="[0-9]{4,8}"
             placeholder="Enter code" value={code} onChange={e=>setCode(e.target.value.trim())} />
         </label>
-        <Button type="submit" className="h-12 w-full" disabled={busy || code.length<4}>
+        <Button type="submit" className="h-12 w-full" disabled={busy || !/^\d{4,8}$/.test(code)}>
           {leaving?"Opening Home…":verify.isPending?"Verifying…":"Verify and open Home"}
         </Button>
       </form>}

@@ -1,3 +1,4 @@
+import { resolveSafePostAuthReturnPath } from "@/lib/auth/post-auth-return";
 import { redirect } from "next/navigation";
 import { isRedirectError } from "next/dist/client/components/redirect-error";
 import { isDynamicServerError } from "next/dist/client/components/hooks-server-context";
@@ -6,7 +7,9 @@ import { resolvePostAuthDestination, resolvePostAuthRecoveryDestination } from "
 
 export const dynamic = "force-dynamic";
 
-export default async function PostAuthPage() {
+export default async function PostAuthPage({ searchParams }: {
+  searchParams?: Promise<{ redirect?: string | string[] }>;
+} = {}) {
   let session;
 
   try {
@@ -30,10 +33,10 @@ export default async function PostAuthPage() {
 
   try {
     const destination = await resolvePostAuthDestination(user);
-    console.info("[auth] /post-auth redirecting authenticated user", {
-      userId: user.id,
-      destination
-    });
+    const requested = (await searchParams)?.redirect;
+    const allowed = user.accountStatus === "active" && destination.startsWith("/dashboard/") &&
+      typeof requested === "string" ? resolveSafePostAuthReturnPath(user, requested) : null;
+    if (allowed) redirect(allowed as Parameters<typeof redirect>[0]);
     redirect(destination);
   } catch (error) {
     if (isRedirectError(error) || isDynamicServerError(error)) {

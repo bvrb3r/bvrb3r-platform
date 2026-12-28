@@ -220,6 +220,18 @@ describe("auth callback exchange route", () => {
       "https://bvrb3r.app/login?error=OAuth+succeeded+but+the+server+session+could+not+be+established."
     );
   });
+
+  it("does not forward provider details to the retry location",async()=>{
+    const res=await getAuthCallbackExchange(new Request("https://example.invalid/auth/callback/exchange?error=provider-private&error_description=private-data"));
+    expect(res.headers.get("location")).not.toContain("private");
+    expect(new URL(res.headers.get("location")!).pathname).toBe("/login");
+  });
+  it("keeps contact verification ahead of an explicit next path",async()=>{
+    exchangeCodeForSessionMock.mockResolvedValue({error:null});
+    const res=await getAuthCallbackExchange(new Request("https://example.invalid/auth/callback/exchange?code=fixture&next=/dashboard/client"));
+    expect(new URL(res.headers.get("location")!).pathname).toBe("/verify-contact");
+    expect(res.headers.get("cache-control")).toContain("no-store");
+  });
 });
 
 describe("isolated staging recovery", () => {

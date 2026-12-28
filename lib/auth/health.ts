@@ -29,7 +29,7 @@ export async function readSessionHealthFromServer(): Promise<SessionHealthSummar
   const selectedDemoUser = findDemoUserByEmail(cookieStore.get(DEMO_SESSION_COOKIE)?.value);
   const supabase = await createSupabaseServerClient();
   const result = await supabase?.auth.getUser();
-  const email = result?.data.user?.email ?? undefined;
+  const email = result?.error ? undefined : result?.data.user?.email ?? undefined;
   const mappedUser = email ? findDemoUserByEmail(email) : undefined;
 
   if (email) {
@@ -43,7 +43,10 @@ export async function readSessionHealthFromServer(): Promise<SessionHealthSummar
     };
   }
 
-  if (selectedDemoUser) {
+  // Only the local development launcher may use a demo selection without
+  // a real Supabase identity. Hosted health must agree with the route guard.
+  const localLauncher = !process.env.VERCEL_ENV && process.env.NODE_ENV !== "production";
+  if (localLauncher && selectedDemoUser && !result?.error) {
     return {
       mode: "supabase",
       authenticated: true,

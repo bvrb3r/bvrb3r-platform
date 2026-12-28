@@ -111,4 +111,15 @@ describe("auth entry page routing", () => {
 
     await expect(LoginPage()).rejects.toThrow("REDIRECT:/role-select");
   });
+
+  it.each(["banned", "suspended", "deactivated"])("ends the disabled-account redirect on login for %s", async status => {
+    getCurrentUserFromServerMock.mockResolvedValue({
+      mode: "supabase", authenticated: true, user: { accountStatus: status }
+    });
+    resolvePostAuthDestinationMock.mockResolvedValue("/login?account=disabled");
+    const page = await LoginPage();
+    expect(page.type).toBe("main");
+    expect(redirectMock).not.toHaveBeenCalled();
+    await expect(SignupPage()).rejects.toThrow("REDIRECT:/login?account=disabled");
+  });
 });

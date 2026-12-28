@@ -920,4 +920,62 @@ describe("production identity provisioning", () => {
     expect(state.barbers).toHaveLength(0);
     expect(state.shops).toHaveLength(0);
   });
+
+  it.each(["approved", "expired", "malformed", "consumed", "mismatch", "wrong", "limited", "changed", "offline"])(
+    "protects the staging canonical phone transaction when %s", async (scenario) => {
+      vi.stubEnv("VERCEL_ENV", "preview");
+      vi.stubEnv("VERCEL_GIT_COMMIT_REF", "staging/client-first-20261221");
+      vi.stubEnv("NEXT_PUBLIC_SUPABASE_URL", "https://xtgothygxfdiifolfxwa.supabase.co");
+      try {
+        const id = "qa-phone";
+        const phone = "+18135550142";
+        const code = "617384";
+        const email = "pilot@example.invalid";
+        const profile = {
+          id, role: "client", email, phone: scenario === "mismatch" ? "+18135550143" : phone,
+          full_name: "Test Pilot", phone_verified_at: null as string | null,
+          onboarding_state: "awaiting_contact_verification", primary_onboarding_role: null
+        };
+        state.profiles.push(profile);
+        const now = new Date().toISOString();
+        state.phone_verification_challenges = [{
+          id: "trial", profile_id: id, phone, attempt_count: 0, created_at: now,
+          consumed_at: scenario === "consumed" ? now : null,
+          expires_at: scenario === "malformed" ? "never" : scenario === "expired" ? now :
+            new Date(Date.now() + 60_000).toISOString(),
+          code_hash: createHash("sha256").update(`${id}:${phone}:${code}`).digest("hex")
+        }];
+        const rpc = vi.fn(async (_name: string, payload: {completed_attempt: number}) => {
+          if (scenario === "limited") return {data: -1};
+          if (scenario === "offline") return {error: {message: "unavailable"}};
+          if (payload.completed_attempt) {
+            if (scenario === "changed") return {data: 0};
+            profile.phone_verified_at = now;
+          }
+          return {data: 1};
+        });
+        createSupabaseAdminClientMock.mockReturnValue({...createSupabaseAdminMock(state), rpc});
+        const result = verifyPhoneVerificationChallenge({
+          id, email, phone: null, email_confirmed_at: now, phone_confirmed_at: null,
+          user_metadata: { full_name: profile.full_name }
+        }, scenario === "wrong" ? "000000" : code, {phone});
+        if (scenario === "approved") {
+          await expect(result).resolves.toMatchObject({phoneVerified: true, canContinue: true});
+        } else {
+          await expect(result).rejects.toThrow();
+          expect(profile.phone_verified_at).toBeNull();
+        }
+        const calls = ["approved", "changed"].includes(scenario) ? 2 :
+          ["wrong", "limited", "offline"].includes(scenario) ? 1 : 0;
+        expect(rpc).toHaveBeenCalledTimes(calls);
+        for (let index = 0; index < calls; index++) {
+          expect(rpc).toHaveBeenNthCalledWith(index + 1, "staging_contact_check_v1", {
+            subject_id: id, request_id: "trial", destination: phone, completed_attempt: index
+          });
+        }
+      } finally {
+        vi.unstubAllEnvs();
+      }
+    }
+  );
 });

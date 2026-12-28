@@ -1848,11 +1848,7 @@ async function writePhoneChallenge(profileId: string, phone: string, codeHash: s
       });
       return false;
     }
-    console.error("[auth] phone challenge insert failed", {
-      profileId,
-      phone,
-      error: describeSupabaseError(result.error)
-    });
+    console.error("[auth] phone challenge insert failed");
     throw new Error(`SMS send failed: challenge insert failed: ${describeSupabaseError(result.error)}`);
   }
 
@@ -1867,14 +1863,14 @@ async function readLatestPhoneChallenge(profileId: string) {
       .sort((left, right) => right.createdAt.localeCompare(left.createdAt))[0] ?? null;
   }
 
-  const result = await supabase
+  const query = supabase
     .from("phone_verification_challenges")
     .select("id, profile_id, phone, code_hash, attempt_count, expires_at, consumed_at, created_at")
-    .eq("profile_id", profileId)
-    .is("consumed_at", null)
-    .order("created_at", { ascending: false })
-    .limit(1)
-    .maybeSingle();
+    .eq("profile_id", profileId);
+  // A used or expired latest challenge must never uncover a previous one.
+  const result = isIsolatedClientPreview()
+    ? await query.order("created_at", { ascending: false }).order("id", { ascending: false }).limit(1).maybeSingle()
+    : await query.is("consumed_at", null).order("created_at", { ascending: false }).limit(1).maybeSingle();
 
   if (result.error) {
     if (isSchemaError(result.error)) {
@@ -1898,6 +1894,22 @@ function getPhoneChallengePhone(challenge: AnyPhoneChallenge) {
 
 function getPhoneChallengeHash(challenge: AnyPhoneChallenge) {
   return "code_hash" in challenge ? challenge.code_hash : challenge.codeHash;
+}
+
+// Staging only. Reserve a bounded attempt before the provider call, then
+// atomically consume the same request and mark the matching profile.
+async function stagingContactCheck(profileId: string, requestId: string, phone: string, completed: number) {
+  const admin = createSupabaseAdminClient();
+  if (!admin) throw new Error("SMS verification is unavailable. Please try again later.");
+  const { data, error } = await admin.rpc("staging_contact_check_v1", {
+    subject_id: profileId, request_id: requestId, destination: phone, completed_attempt: completed
+  });
+  if (error) throw new Error("SMS verification is unavailable. Please try again later.");
+  if (data === -1) throw new Error("Too many requests. Please wait before trying again.");
+  if (typeof data !== "number" || !Number.isInteger(data) || data < 1 || data > 5 || (completed && completed !== data)) {
+    throw new Error("No active SMS verification code was found.");
+  }
+  return data;
 }
 
 async function markPhoneChallengeVerified(challengeId: string, profileId: string, phone: string) {
@@ -2089,15 +2101,15 @@ export async function verifyPhoneVerificationChallenge(
     throw new Error("Phone verify failed: canonical profile row is missing.");
   }
 
+  const guarded = isIsolatedClientPreview();
+  if (guarded && (!authUser.email_confirmed_at || authUser.id !== profileId)) throw new Error("auth_required");
   const challenge = await readLatestPhoneChallenge(profileId);
-
-
-  if (!challenge) {
+  if (!challenge || (guarded && (!("consumed_at" in challenge) || challenge.consumed_at))) {
     throw new Error("No active SMS verification code was found.");
   }
 
   const expiresAt = "expires_at" in challenge ? challenge.expires_at : challenge.expiresAt;
-  if (new Date(expiresAt).getTime() < Date.now()) {
+  if (!Number.isFinite(Date.parse(expiresAt)) || Date.parse(expiresAt) <= Date.now()) {
     throw new Error("That verification code has expired. Request a new SMS code.");
   }
 
@@ -2116,6 +2128,8 @@ export async function verifyPhoneVerificationChallenge(
   if (normalizePhoneNumber(profileBeforeVerify.phone) !== phone) {
     throw new Error("Phone number changed. Request a new verification code.");
   }
+  if (!/^\d{4,8}$/.test(code.trim())) throw new Error("That verification code is not valid.");
+  const attempt = guarded ? await stagingContactCheck(profileId, challenge.id, phone, 0) : 0;
   const reference = getPhoneChallengeHash(challenge);
   const valid = reference.startsWith("verify:")
     ? await checkVerification(phone, reference.slice(7), code.trim())
@@ -2124,7 +2138,8 @@ export async function verifyPhoneVerificationChallenge(
     throw new Error("That verification code is not valid.");
   }
 
-  await markPhoneChallengeVerified(challenge.id, profileId, phone);
+  if (guarded) await stagingContactCheck(profileId, challenge.id, phone, attempt);
+  else await markPhoneChallengeVerified(challenge.id, profileId, phone);
   const snapshot = await readCanonicalContactSnapshot({
     ...authUser,
     phone
@@ -2132,7 +2147,7 @@ export async function verifyPhoneVerificationChallenge(
 
 
 
-  if (!normalizePhoneNumber(snapshot.profile?.phone ?? null) || !snapshot.profile?.phone_verified_at) {
+  if (normalizePhoneNumber(snapshot.profile?.phone ?? null) !== phone || !snapshot.profile?.phone_verified_at) {
     throw new Error("Phone verification did not persist to the canonical profile row. Please request a new code.");
   }
 

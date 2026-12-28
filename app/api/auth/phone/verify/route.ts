@@ -12,7 +12,7 @@ import {
 } from "@/app/api/auth/_shared";
 
 const schema = z.object({
-  code: z.string().trim().min(4).max(8),
+  code: z.string().trim().regex(/^\d{4,8}$/),
   phone: z.string().trim().min(7).optional()
 });
 

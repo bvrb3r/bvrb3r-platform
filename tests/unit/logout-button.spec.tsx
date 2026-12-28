@@ -113,4 +113,24 @@ describe("logout button", () => {
     expect(await screen.findByRole("alert")).toHaveTextContent("Unable to clear auth cookies.");
     expect(replaceMock).not.toHaveBeenCalled();
   });
+
+  it("submits once, empties private caches and allows retry when revocation is unconfirmed", async () => {
+    const request = vi.fn().mockResolvedValueOnce(new Response(JSON.stringify({
+      error: "LOGOUT_FAILED", message: "Sign-out incomplete."
+    }), {status: 503})).mockResolvedValueOnce(new Response("{}", {status: 200}));
+    vi.stubGlobal("fetch", request);
+    const queryClient = renderWithClient();
+    window.sessionStorage.setItem("bvrb3r-signup-sms", "private");
+    const button = screen.getByRole("button", {name: "Log out"});
+    fireEvent.click(button);
+    fireEvent.click(button);
+    expect(await screen.findByRole("alert")).toHaveTextContent("Sign-out incomplete.");
+    expect(request).toHaveBeenCalledTimes(1);
+    expect(queryClient.getQueryCache().getAll()).toHaveLength(0);
+    expect(window.sessionStorage.getItem("bvrb3r-signup-sms")).toBeNull();
+    expect(replaceMock).not.toHaveBeenCalled();
+    fireEvent.click(button);
+    await waitFor(() => expect(replaceMock).toHaveBeenCalledWith("/login?logged_out=1"));
+    expect(request).toHaveBeenCalledTimes(2);
+  });
 });

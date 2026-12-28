@@ -25,21 +25,10 @@ function toLoginUrl(origin: string, message: string) {
   return loginUrl;
 }
 
-function describeAuthError(error: unknown) {
-  if (!error || typeof error !== "object") {
-    return `${error ?? "unknown error"}`;
-  }
-
-  const candidate = error as { message?: string | null; code?: string | null; status?: number | null };
-  return [
-    candidate.message,
-    candidate.code ? `code=${candidate.code}` : null,
-    candidate.status ? `status=${candidate.status}` : null
-  ].filter(Boolean).join(" | ") || "unknown error";
-}
-
 function redirectWithAuthCookies(url: URL, cookiesToSet: AuthCookie[], options?: { clearSignupRoleIntent?: boolean }) {
   const response = NextResponse.redirect(url);
+  response.headers.set("Cache-Control", "private, no-store");
+  response.headers.set("Referrer-Policy", "no-referrer");
   for (const { name, value, options } of cookiesToSet) {
     response.cookies.set(name, value, options);
   }
@@ -57,7 +46,6 @@ export async function GET(request: Request) {
   const requestId = createRequestId();
   const code = requestUrl.searchParams.get("code");
   const error = requestUrl.searchParams.get("error");
-  const errorDescription = requestUrl.searchParams.get("error_description");
   const callbackType = requestUrl.searchParams.get("type");
   const isPasswordRecovery = callbackType === "recovery";
 
@@ -76,16 +64,14 @@ export async function GET(request: Request) {
     hasCode: Boolean(code),
     hasError: Boolean(error),
     hasNext: requestUrl.searchParams.has("next"),
-    callbackType
+    isPasswordRecovery
   });
 
   if (error) {
     console.error("[auth] OAuth callback exchange received provider error", {
-      requestId,
-      error,
-      errorDescription
+      requestId
     });
-    return NextResponse.redirect(toLoginUrl(requestUrl.origin, errorDescription ?? error));
+    return NextResponse.redirect(toLoginUrl(requestUrl.origin, "Sign-in link unavailable."));
   }
 
   const callbackUrl = new URL(CALLBACK_REDIRECT_PATH, requestUrl.origin);
@@ -137,9 +123,9 @@ export async function GET(request: Request) {
     }
     console.error("[auth] Supabase OAuth code exchange failed", {
       requestId,
-      error: describeAuthError(exchangeError)
+      status: exchangeError.status
     });
-    return redirectWithAuthCookies(toLoginUrl(requestUrl.origin, exchangeError.message), authCookiesToSet);
+    return redirectWithAuthCookies(toLoginUrl(requestUrl.origin, "OAuth exchange failed"), authCookiesToSet);
   }
 
   console.info("[auth] Supabase OAuth code exchange succeeded", {
@@ -153,7 +139,7 @@ export async function GET(request: Request) {
     if (stagingRecovery) return retryRecovery("expired");
     console.error("[auth] OAuth exchange completed but no server session user was available", {
       requestId,
-      error: userError ? describeAuthError(userError) : null
+      status: userError?.status
     });
     return redirectWithAuthCookies(
       toLoginUrl(requestUrl.origin, "OAuth succeeded but the server session could not be established."),
@@ -163,8 +149,6 @@ export async function GET(request: Request) {
 
   console.info("[auth] OAuth session established", {
     requestId,
-    userId: authUser.id,
-    email: authUser.email ?? null,
     isPasswordRecovery
   });
 
@@ -187,25 +171,16 @@ export async function GET(request: Request) {
     const runtimeUser = await buildRuntimeUserFromProductionAuth(identityUser);
     const fallbackDestination = await resolvePostAuthDestination(runtimeUser);
     const requestedDestination = resolveSafePostAuthReturnPath(runtimeUser, requestUrl.searchParams.get("next"));
-    const destination = requestedDestination ?? fallbackDestination;
+    const destination = runtimeUser.accountStatus === "active" && fallbackDestination.startsWith("/dashboard/")
+      ? requestedDestination ?? fallbackDestination : fallbackDestination;
 
-    console.info("[auth] OAuth callback next path resolved", {
-      requestId,
-      userId: authUser.id,
-      destination,
-      fallbackDestination,
-      requestedDestination
-    });
+    console.info("[auth] OAuth callback next path resolved", { requestId });
 
     return redirectWithAuthCookies(new URL(destination, requestUrl.origin), authCookiesToSet, {
       clearSignupRoleIntent: Boolean(signupRoleIntent)
     });
-  } catch (routingError) {
-    console.error("[auth] OAuth callback post-auth resolution failed; falling back to /post-auth", {
-      requestId,
-      userId: authUser.id,
-      error: describeAuthError(routingError)
-    });
+  } catch {
+    console.error("[auth] OAuth routing failed", { requestId });
     return redirectWithAuthCookies(new URL("/post-auth", requestUrl.origin), authCookiesToSet, {
       clearSignupRoleIntent: Boolean(signupRoleIntent)
     });

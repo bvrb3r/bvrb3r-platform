@@ -67,14 +67,13 @@ export default async function AuthCallbackPage({
   console.info("[auth] callback page entered", {
     hasCode: Boolean(params.code),
     hasError: Boolean(params.error),
-    type: params.type ?? null
+    recovery: params.type === "recovery"
   });
 
   if (params.error) {
     return (
       <AuthCallbackError
-        message={params.error_description ?? params.error}
-        code={params.error_code ?? params.error}
+        message="The link may be invalid or expired. Use the newest email or request another link."
       />
     );
   }

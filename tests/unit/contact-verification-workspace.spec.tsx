@@ -121,4 +121,29 @@ describe("signup continuity", () => {
     expect(passwordHint(7)).toContain("1 more character");
     expect(passwordHint(8)).toContain("Minimum length met");
   });
+
+  it("keeps code entry available after saving a missing name and an interrupted delivery",async()=>{
+    update.mockResolvedValue({canContinue:false});
+    send.mockRejectedValue(new Error("offline"));
+    render(<ContactVerificationWorkspace initial={{...initial,fullName:""}}/>);
+    fireEvent.change(screen.getByLabelText("First name"),{target:{value:"Test"}});
+    fireEvent.change(screen.getByLabelText("Last name"),{target:{value:"Pilot"}});
+    fireEvent.click(screen.getByRole("button",{name:"Send code"}));
+    expect(await screen.findByLabelText("Verification code")).toBeEnabled();
+    expect(send).toHaveBeenCalledTimes(1);
+    expect(openHome).not.toHaveBeenCalled();
+  });
+  it("does not mark signup complete from partial confirmation",async()=>{
+    verify.mockResolvedValue({phoneVerified:true,canContinue:false});
+    render(<ContactVerificationWorkspace accountId="test-user" initial={initial}/>);
+    fireEvent.click(screen.getByRole("button",{name:/already have a code/i}));
+    const input=screen.getByLabelText("Verification code");
+    fireEvent.change(input,{target:{value:"abcd"}});
+    expect(screen.getByRole("button",{name:/verify and open/i})).toBeDisabled();
+    fireEvent.change(input,{target:{value:"123456"}});
+    fireEvent.click(screen.getByRole("button",{name:/verify and open/i}));
+    expect(await screen.findByRole("alert")).toHaveTextContent("Reload");
+    expect(openHome).not.toHaveBeenCalled();
+    expect(readStep("welcome")).toBeNull();
+  });
 });

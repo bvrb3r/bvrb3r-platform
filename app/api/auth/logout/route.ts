@@ -16,7 +16,7 @@ function expireCookie(response: NextResponse, name: string) {
     path: "/",
     maxAge: 0,
     expires: new Date(0),
-    sameSite: "lax"
+    sameSite: "lax", secure: name.startsWith("__Host-")
   });
 }
 
@@ -27,18 +27,21 @@ function expireSessionCookies(request: NextRequest, response: NextResponse) {
   ]);
 
   cookieNames.forEach((name) => expireCookie(response, name));
-  return [...cookieNames];
+  // This httpOnly receipt is scoped to the dashboard and is not included
+  // in the request to /api/auth/logout. Expire it using its original path.
+  response.cookies.set("signup-age", "", {
+    path: "/dashboard/client", secure: true, httpOnly: true, sameSite: "lax", maxAge: 0
+  });
 }
 
 export async function POST(request: NextRequest) {
   const response = noStore(NextResponse.json({ ok: true }));
-  const expiredCookieNames = expireSessionCookies(request, response);
+  expireSessionCookies(request, response);
 
   const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
   const anonKey = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
 
   if (!url || !anonKey) {
-    console.info("[auth] logout completed without Supabase config", { expiredCookieNames });
     return response;
   }
 
@@ -57,24 +60,16 @@ export async function POST(request: NextRequest) {
     });
 
     const { error } = await supabase.auth.signOut();
-    if (error) {
-      console.warn("[auth] logout signOut returned a non-fatal error", {
-        message: error.message,
-        status: error.status,
-        expiredCookieNames
-      });
-    } else {
-      console.info("[auth] logout completed", { expiredCookieNames });
-    }
-  } catch (error) {
-    console.error("[auth] logout failed before cookies could be fully cleared", error);
-    const errorResponse = noStore(NextResponse.json({
-      ok: false,
-      error: "LOGOUT_FAILED",
-      message: error instanceof Error ? error.message : "Unable to complete logout."
-    }, { status: 500 }));
-    expireSessionCookies(request, errorResponse);
-    return errorResponse;
+    // Never report remote revocation as successful if the provider failed.
+    if (error && error.name !== "AuthSessionMissingError") throw error;
+    expireSessionCookies(request, response);
+  } catch {
+    const failed = noStore(NextResponse.json({
+      ok: false, error: "LOGOUT_FAILED",
+      message: "This browser was cleared. We couldn’t confirm sign-out on the server."
+    }, { status: 503 }));
+    expireSessionCookies(request, failed);
+    return failed;
   }
 
   return response;

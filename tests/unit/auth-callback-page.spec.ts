@@ -147,4 +147,9 @@ describe("auth callback page", () => {
     ).rejects.toThrow("REDIRECT:/role-select");
     expect(applySignupRoleIntentForAuthUserMock).toHaveBeenCalledWith(expect.objectContaining({ id: "auth-user-1" }));
   });
+
+  it("never displays arbitrary callback text or verification material",async()=>{
+    const view=await AuthCallbackPage({searchParams:Promise.resolve({error:"private-string",error_description:"provider-private-string",error_code:"private-string"})});
+    expect(JSON.stringify(view.props)).not.toContain("private-string");
+  });
 });

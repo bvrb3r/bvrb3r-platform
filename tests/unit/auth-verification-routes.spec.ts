@@ -262,4 +262,20 @@ describe("auth verification routes", () => {
     expect(body.computed.contactComplete).toBe(true);
     expect(body.nextPath).toBe("/role-select");
   });
+
+  it("requires confirmation of email before either SMS operation",async()=>{
+    getAuthenticatedAuthUserForRouteMock.mockResolvedValue({id:"new",email_confirmed_at:null});
+    for (const post of [postSendPhone,postVerifyPhone]) {
+      const res=await post(new NextRequest("https://example.invalid/",{method:"POST",
+        body:JSON.stringify({phone:"+18135550100",code:"123456"})}));
+      expect(res.status).toBe(403);
+    }
+    expect(sendPhoneVerificationChallengeMock).not.toHaveBeenCalled();
+    expect(verifyPhoneVerificationChallengeMock).not.toHaveBeenCalled();
+  });
+  it("rejects a malformed code before invoking the SMS service",async()=>{
+    const res=await postVerifyPhone(new NextRequest("https://example.invalid/",{method:"POST",body:JSON.stringify({code:"abcd"})}));
+    expect(res.status).toBe(400);
+    expect(verifyPhoneVerificationChallengeMock).not.toHaveBeenCalled();
+  });
 });

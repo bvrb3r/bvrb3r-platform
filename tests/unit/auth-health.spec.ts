@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 const { cookiesMock, isDemoModeMock, createSupabaseServerClientMock, authGetUserMock } = vi.hoisted(() => ({
   cookiesMock: vi.fn(),
@@ -25,14 +25,16 @@ vi.mock("@/lib/supabase/server", () => ({
 import { readSessionHealthFromServer } from "@/lib/auth/health";
 
 describe("server session health", () => {
+  afterEach(() => { vi.unstubAllEnvs(); });
   beforeEach(() => {
+    vi.stubEnv("VERCEL_ENV", undefined);
     cookiesMock.mockReset();
     isDemoModeMock.mockReset();
     createSupabaseServerClientMock.mockReset();
     authGetUserMock.mockReset();
   });
 
-  it("treats a selected demo cookie as authenticated in supabase mode when the auth user is unavailable", async () => {
+  it("treats a local demo launcher selection as authenticated during development when the auth user is unavailable", async () => {
     isDemoModeMock.mockReturnValue(false);
     cookiesMock.mockResolvedValue({
       get: vi.fn(() => ({ value: "client%40bvrb3r.demo" }))
@@ -91,5 +93,24 @@ describe("server session health", () => {
     expect(result.email).toBe("wave@bvrb3r.demo");
     expect(result.role).toBe("manager");
     expect(result.reason).toBe("authenticated");
+  });
+
+  it.each([false, true])("requires a real hosted session even with a demo selection (provider error=%s)", async failed => {
+    vi.stubEnv("VERCEL_ENV", "preview");
+    try {
+      isDemoModeMock.mockReturnValue(false);
+      cookiesMock.mockResolvedValue({get: () => ({value: "client%40bvrb3r.demo"})});
+      authGetUserMock.mockResolvedValue({
+        data: {user: failed ? {email: "test@example.invalid"} : null},
+        error: failed ? {message: "unconfirmed session"} : null
+      });
+      createSupabaseServerClientMock.mockResolvedValue({auth: {getUser: authGetUserMock}});
+      const result = await readSessionHealthFromServer();
+      expect(result).toMatchObject({mode: "supabase", authenticated: false, reason: "missing_session"});
+      expect(result.email).toBeUndefined();
+      expect(result.role).toBeUndefined();
+    } finally {
+      vi.unstubAllEnvs();
+    }
   });
 });

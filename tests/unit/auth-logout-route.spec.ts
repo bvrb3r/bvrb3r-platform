@@ -63,4 +63,17 @@ describe("auth logout route", () => {
     expect(signOutMock).not.toHaveBeenCalled();
     expect(response.headers.get("set-cookie")).toContain(`${DEMO_SESSION_COOKIE}=`);
   });
+
+  it("expires path-bound and private hints even when the provider cannot confirm logout",async()=>{
+    signOutMock.mockResolvedValue({error:{message:"provider-detail"}});
+    const response=await postLogout(new NextRequest("https://example.invalid/api/auth/logout",{
+      method:"POST", headers:{cookie:"__Host-b3-pictures=fixture; sb-current=demo"}
+    }));
+    expect(response.status).toBe(503);
+    expect(await response.text()).not.toContain("provider-detail");
+    expect(response.cookies.get("signup-age")).toMatchObject({path:"/dashboard/client",httpOnly:true,maxAge:0,secure:true});
+    expect(response.cookies.get("__Host-b3-pictures")).toMatchObject({path:"/",secure:true,maxAge:0});
+    expect(response.cookies.get("sb-current")?.maxAge).toBe(0);
+    expect(response.headers.get("cache-control")).toContain("no-store");
+  });
 });

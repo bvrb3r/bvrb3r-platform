@@ -1,7 +1,8 @@
 const KNOWN_AUTH_COOKIE_NAMES = new Set([
   "bvrb3r-demo-email",
   "supabase.auth.token",
-  "supabase-auth-token"
+  "supabase-auth-token",
+  "__Host-b3-pictures"
 ]);
 
 function normalizeName(name: string) {
@@ -40,6 +41,7 @@ function expireBrowserCookie(name: string) {
   const base = `${encodedName}=; Max-Age=0; expires=Thu, 01 Jan 1970 00:00:00 GMT; path=/; SameSite=Lax${secure}`;
   document.cookie = base;
 
+  if (name.startsWith("__Host-")) return;
   const hostname = window.location.hostname;
   if (!hostname || hostname === "localhost") {
     return;

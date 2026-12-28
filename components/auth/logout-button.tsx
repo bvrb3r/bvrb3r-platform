@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { useRouter } from "next/navigation";
 import { LogOut } from "lucide-react";
@@ -30,11 +30,13 @@ export function LogoutButton({
   const [isLoggingOut, setIsLoggingOut] = useState(false);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
 
+  const pending = useRef(false);
   async function handleLogout() {
-    if (isLoggingOut) {
+    if (pending.current) {
       return;
     }
 
+    pending.current = true;
     setIsLoggingOut(true);
     setErrorMessage(null);
 
@@ -46,25 +48,22 @@ export function LogoutButton({
       });
 
       if (!response.ok) {
+        queryClient.clear();
+        clearBrowserAccountState();
         throw new Error(await readLogoutError(response));
       }
-
-      const supabase = createSupabaseBrowserClient();
-      if (supabase) {
-        const { error } = await supabase.auth.signOut({ scope: "local" });
-        if (error) {
-          console.warn("[auth] browser local signOut returned a non-fatal error", {
-            message: error.message
-          });
-        }
+      try {
+        await createSupabaseBrowserClient()?.auth.signOut({ scope: "local" });
+      } catch {
+        // The server already signed out. Still clear this browser's private data.
       }
-
       queryClient.clear();
       clearBrowserAccountState();
       router.replace("/login?logged_out=1");
       router.refresh();
     } catch (error) {
       setErrorMessage(error instanceof Error ? error.message : "Unable to log out.");
+      pending.current = false;
       setIsLoggingOut(false);
     }
   }
